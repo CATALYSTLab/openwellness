@@ -8,9 +8,10 @@ hand-rolled ``app.state.repos`` map.
 
 The exceptions are the event-handler routes, which read
 ``app.state.event_handler_deps`` (see :mod:`openwellness_api.event_handlers`),
-and frame's ``POST /api/participants``, which reads
+frame's ``POST /api/participants``, which reads
 ``app.state.frame_participant_deps`` (see
-:mod:`openwellness_api.frame_participants`).
+:mod:`openwellness_api.frame_participants`), and frame's deprecated routes,
+which read ``app.state.compat_deps`` (see :mod:`openwellness_api.compat`).
 """
 
 import logging
@@ -20,13 +21,18 @@ from typing import AsyncIterator
 from dependency_injector import providers
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
 
+from .compat import build_compat_router
+from .compat.shared.deps import CompatDeps
 from .config import APISettings, AppConfig
 from .container import ApplicationContainer
-from .deps.auth_container import AuthContainer
+from .deps.auth_container import AuthContainer, default_clock
 from .errors.handlers import register_exception_handlers
 from .event_handlers import build_event_handler_deps, build_event_handlers_router
 from .event_handlers.celery_producer import ProducerSettings
+from .event_handlers.hapi import HapiReply
 from .frame_participants import build_frame_participant_deps, build_frame_participants_router
 from .google_health import (
     build_bridge_deps,
@@ -180,10 +186,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # The producer connects lazily, so an unset CELERY_BROKER_URL does
         # not stop boot; it logs one warning and every publish answers 500.
         entity_repository = container.repositories.entity_repository()
+        bucket = entity_repository.cluster.bucket(entity_repository.bucket_name)
         app.state.event_handler_deps = build_event_handler_deps(
-            bucket=entity_repository.cluster.bucket(entity_repository.bucket_name),
+            bucket=bucket,
             db=collection_repository,
             producer_settings=ProducerSettings(),
+        )
+
+        # frame's deprecated routes (COMPAT-02, D-01): frame's ``sessions``,
+        # ``users``, ``admins`` and data collections on the same Mongo
+        # handle, and the same Couchbase bucket. ``clock`` stamps
+        # ``sessions.lastActive`` (D-05).
+        app.state.compat_deps = CompatDeps(
+            db=collection_repository, bucket=bucket, clock=default_clock
         )
 
         # Frame's participant creation (HOOK-03): the same Mongo handle, and
@@ -229,6 +244,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         container.unwire()
 
 
+async def _hapi_reply(request: Request, exc: Exception) -> Response:
+    if not isinstance(exc, HapiReply):  # pragma: no cover - registered for HapiReply only
+        raise exc
+    return exc.response
+
+
 def create_app() -> FastAPI:
     settings = APISettings()
     app = FastAPI(title=settings.title, lifespan=lifespan)
@@ -240,9 +261,15 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
         # Browsers hide non-safelisted response headers from JS unless exposed;
         # the dashboard reads Retry-After for the 429 resend-cooldown fallback.
-        expose_headers=["Retry-After"],
+        # WWW-Authenticate and Server-Authorization are what frame's hapi
+        # ``cors: true`` exposes, so a compat route exposes at least as much
+        # as frame did (research Pitfall 1).
+        expose_headers=["Retry-After", "WWW-Authenticate", "Server-Authorization"],
     )
     register_exception_handlers(app)
+    # A HapiReply raised from a dependency (the frame-session refusals)
+    # answers its ready Boom response, as a thrown Boom does in hapi.
+    app.add_exception_handler(HapiReply, _hapi_reply)
     app.include_router(build_v1_router())
     # Externally registered vendor and Sync Gateway contracts (HOOK-01/02),
     # outside /v1 so require_write_principal never applies. Unauthenticated by
@@ -259,6 +286,10 @@ def create_app() -> FastAPI:
     # require_write_principal, and the participant's authorize/finishAuth
     # routes carrying the unauthenticated marker (D-11).
     app.include_router(build_google_health_router())
+    # frame's deprecated routes at frame's paths (D-21: coachapp, mobile and
+    # shared packages, then one hapi-404 catch-all per ported prefix). They
+    # ship dark (D-19): edge keeps each prefix on frame until its flip.
+    app.include_router(build_compat_router())
 
     # Liveness: its access-log line is filtered at startup (D-16, see lifespan).
     @app.get(LIVENESS_PATH, tags=["meta"])

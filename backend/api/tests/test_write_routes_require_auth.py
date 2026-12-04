@@ -47,6 +47,19 @@ EXPECTED_EXEMPTIONS = {
     # without it, expecting 401, so the route checks the secret and the
     # GOOGLE-HEALTH-API-SIGNATURE itself instead of a bearer principal.
     "/api/googleHealth/notifications",
+    # The compat hapi-404 catch-alls, one per ported prefix (COMPAT-02):
+    # frame answers 404 before 401 on a path it has no route for.
+    "/api/api{rest:path}",
+    "/api/platformInformations{rest:path}",
+    "/api/admin-groups{rest:path}",
+    "/api/apps{rest:path}",
+    "/api/statuses{rest:path}",
+    "/api/studyComponents{rest:path}",
+    "/api/fitbit{rest:path}",
+    "/api/summary{rest:path}",
+    "/api/studies{rest:path}",
+    "/api/admins{rest:path}",
+    "/api/pages{rest:path}",
 }
 
 EVENT_HANDLER_PREFIX = "/api/eventHandlers"
