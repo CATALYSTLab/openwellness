@@ -26,6 +26,7 @@ from starlette.responses import Response
 
 from .compat import build_compat_router
 from .compat.shared.deps import CompatDeps
+from .compat.shared.errors import install_compat_logger
 from .config import APISettings, AppConfig
 from .container import ApplicationContainer
 from .deps.auth_container import AuthContainer, default_clock
@@ -125,6 +126,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # The webhook's `published` line is INFO too, and carries the body bytes
     # that show the margin under the 64 KiB cap.
     install_notifications_logger()
+    # D-12: the compat_error line is ERROR on openwellness_api.compat, which
+    # needs its own stdout handler to reach Loki, like every
+    # openwellness_api.* logger (uvicorn configures only its own).
+    install_compat_logger()
 
     # --- Auth feature wiring (settings + boot guard) -------------------- #
     auth_container = AuthContainer()

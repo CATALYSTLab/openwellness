@@ -20,15 +20,12 @@ from __future__ import annotations
 import json
 import math
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any
 
 from bson import ObjectId
 from starlette.responses import JSONResponse
 
 from ...event_handlers.hapi import HAPI_HEADERS, JSON_UTF8, js_string
-
-# From 1e21 up, JSON.stringify writes an integral double in exponent form.
-_JS_EXPONENT_FORM: Final = 1e21
 
 
 def iso_ms(value: datetime) -> str:
@@ -75,9 +72,9 @@ def js_dumps(value: Any) -> str:
     if value is False:
         return "false"
     if isinstance(value, int):
-        if abs(value) < _JS_EXPONENT_FORM:
-            return str(value)
-        return _number(float(value))
+        # A Mongo Int64 reaches frame as a JavaScript number, a double:
+        # past 2**53 it prints rounded, as js_string does.
+        return js_string(value)
     if isinstance(value, float):
         return _number(value)
     if isinstance(value, str):

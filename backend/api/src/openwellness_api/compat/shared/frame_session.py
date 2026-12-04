@@ -52,6 +52,7 @@ from starlette.responses import JSONResponse
 
 from ...event_handlers.hapi import HapiReply, boom, internal
 from .deps import CompatDeps, get_compat_deps
+from .errors import log_compat_error
 from .ids import frame_object_id
 
 MISSING_AUTHENTICATION: Final = "Missing authentication"
@@ -171,7 +172,7 @@ def _hydrate(db: Any, roles: dict[str, Any]) -> dict[str, Any]:
     return hydrated
 
 
-def _validate(deps: CompatDeps, session_id: str, key: str) -> FrameCredentials:
+def _validate(deps: CompatDeps, session_id: str, key: str, route: str) -> FrameCredentials:
     """frame's ``validate``; raises ``HapiReply`` with frame's refusal."""
     db = deps.db
     # Session.findByCredentials: Assert.ok(key) throws on an empty key, and
@@ -195,8 +196,8 @@ def _validate(deps: CompatDeps, session_id: str, key: str) -> FrameCredentials:
         db[SESSIONS].update_one(
             {"_id": session["_id"]}, {"$set": {"lastActive": deps.clock()}}
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        log_compat_error(route=route, step="lastActive", exc=exc, record=str(session["_id"]))
 
     try:
         user = _find_by_id(db, USERS, session.get("userId"))
@@ -228,13 +229,26 @@ async def require_frame_session(
 ) -> FrameCredentials:
     """The authenticated frame credentials, or frame's refusal."""
     session_id, key = parse_basic(request.headers.get("authorization") or "")
+    route = _route_template(request)
     try:
-        return await run_in_threadpool(_validate, deps, session_id, key)
+        return await run_in_threadpool(_validate, deps, session_id, key, route)
     except HapiReply:
         raise
-    except Exception:
-        # Any other failure inside frame's validate is hapi's 500.
+    except Exception as exc:
+        # Any other failure inside frame's validate is hapi's 500 (D-12).
+        record = session_id if _is_hex_id(session_id) else None
+        log_compat_error(route=route, step="session", exc=exc, record=record)
         raise HapiReply(internal()) from None
+
+
+def _route_template(request: Request) -> str:
+    route = request.scope.get("route")
+    path = getattr(route, "path", None)
+    return path if isinstance(path, str) else "-"
+
+
+def _is_hex_id(value: str) -> bool:
+    return len(value) == 24 and all(c in "0123456789abcdefABCDEF" for c in value)
 
 
 def check_scope(creds: FrameCredentials, *scopes: str) -> None:
