@@ -20,12 +20,15 @@ import subprocess
 import sys
 import textwrap
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 from fastapi.routing import APIRoute
 
-from openwellness_api.compat import coachapp, mobile, shared
+from openwellness_api.compat.coachapp import build_router as coachapp_router
+from openwellness_api.compat.mobile import build_router as mobile_router
+from openwellness_api.compat.shared import build_router as shared_router
 from openwellness_api.main import create_app
 
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -175,7 +178,7 @@ def test_create_app_survives_deleting_coachapp(tmp_path: Path) -> None:
     assert "/api/eventHandlers/post" in paths
 
 
-def _route_keys(router_routes: list[object]) -> list[tuple[str, str]]:
+def _route_keys(router_routes: Sequence[object]) -> list[tuple[str, str]]:
     return [
         (method, route.path)
         for route in router_routes
@@ -186,9 +189,9 @@ def _route_keys(router_routes: list[object]) -> list[tuple[str, str]]:
 
 def test_no_route_registered_twice() -> None:
     package_keys = (
-        _route_keys(shared.build_router().routes)
-        + _route_keys(coachapp.build_router().routes)
-        + _route_keys(mobile.build_router().routes)
+        _route_keys(shared_router().routes)
+        + _route_keys(coachapp_router().routes)
+        + _route_keys(mobile_router().routes)
     )
     duplicates = [key for key, n in Counter(package_keys).items() if n > 1]
     assert duplicates == []

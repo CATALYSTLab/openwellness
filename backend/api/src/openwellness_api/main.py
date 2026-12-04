@@ -8,10 +8,9 @@ hand-rolled ``app.state.repos`` map.
 
 The exceptions are the event-handler routes, which read
 ``app.state.event_handler_deps`` (see :mod:`openwellness_api.event_handlers`),
-frame's ``POST /api/participants``, which reads
-``app.state.frame_participant_deps`` (see
-:mod:`openwellness_api.compat.coachapp.participants`), and frame's deprecated routes,
-which read ``app.state.compat_deps`` (see :mod:`openwellness_api.compat`).
+and frame's deprecated routes, which read ``app.state.compat_deps`` and,
+for ``POST /api/participants``, ``app.state.frame_participant_deps`` (both
+set by :func:`openwellness_api.compat.install_compat_deps`).
 """
 
 import logging
@@ -24,8 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-from .compat import build_compat_router
-from .compat.shared.deps import CompatDeps
+from .compat import build_compat_router, install_compat_deps
 from .compat.shared.errors import install_compat_logger
 from .config import APISettings, AppConfig
 from .container import ApplicationContainer
@@ -34,7 +32,6 @@ from .errors.handlers import register_exception_handlers
 from .event_handlers import build_event_handler_deps, build_event_handlers_router
 from .event_handlers.celery_producer import ProducerSettings
 from .event_handlers.hapi import HapiReply
-from .compat.coachapp.participants import build_frame_participant_deps
 from .google_health import (
     build_bridge_deps,
     build_google_health_deps,
@@ -200,17 +197,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         # frame's deprecated routes (COMPAT-02, D-01): frame's ``sessions``,
         # ``users``, ``admins`` and data collections on the same Mongo
-        # handle, and the same Couchbase bucket. ``clock`` stamps
-        # ``sessions.lastActive`` (D-05).
-        app.state.compat_deps = CompatDeps(
-            db=collection_repository, bucket=bucket, clock=default_clock
+        # handle, and the same Couchbase bucket. Sets ``compat_deps`` and,
+        # while the coachapp half exists, ``frame_participant_deps`` for
+        # frame's participant creation (HOOK-03, T-10-39).
+        install_compat_deps(
+            app.state, db=collection_repository, bucket=bucket, clock=default_clock
         )
-
-        # Frame's participant creation (HOOK-03): the same Mongo handle, and
-        # the SG admin repository built on first use from
-        # SYNC_GATEWAY_ADMIN_URL/SYNC_GATEWAY_DB. Unset keys log one WARNING
-        # naming them and make only this route answer 500 (T-10-39).
-        app.state.frame_participant_deps = build_frame_participant_deps(db=collection_repository)
 
         # Google Health authorization (Phase 10.1, GHA-01): the same Mongo
         # handle for ``participants``/``fitbits``, the auth Redis for the
