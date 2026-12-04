@@ -10,7 +10,7 @@ The exceptions are the event-handler routes, which read
 ``app.state.event_handler_deps`` (see :mod:`openwellness_api.event_handlers`),
 frame's ``POST /api/participants``, which reads
 ``app.state.frame_participant_deps`` (see
-:mod:`openwellness_api.frame_participants`), and frame's deprecated routes,
+:mod:`openwellness_api.compat.coachapp.participants`), and frame's deprecated routes,
 which read ``app.state.compat_deps`` (see :mod:`openwellness_api.compat`).
 """
 
@@ -34,7 +34,10 @@ from .errors.handlers import register_exception_handlers
 from .event_handlers import build_event_handler_deps, build_event_handlers_router
 from .event_handlers.celery_producer import ProducerSettings
 from .event_handlers.hapi import HapiReply
-from .frame_participants import build_frame_participant_deps, build_frame_participants_router
+from .compat.coachapp.participants import (
+    build_frame_participant_deps,
+    build_frame_participants_router,
+)
 from .google_health import (
     build_bridge_deps,
     build_google_health_deps,

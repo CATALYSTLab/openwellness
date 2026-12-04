@@ -44,7 +44,7 @@ from openwellness_core.infrastructure.drivers.sg_admin_user_repository import (
     SGAdminUserRepository,
 )
 
-from ..deps.principal import require_write_principal
+from ....deps.principal import require_write_principal
 from .create import PATH, FrameParticipantDeps, create_participant
 
 logger = logging.getLogger(__name__)

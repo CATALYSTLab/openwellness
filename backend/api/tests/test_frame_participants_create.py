@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from pymongo.errors import DuplicateKeyError
 
 from openwellness_api.deps.principal import ALLOW_UNAUTHENTICATED, require_write_principal
-from openwellness_api.frame_participants import build_frame_participant_deps
+from openwellness_api.compat.coachapp.participants import build_frame_participant_deps
 from openwellness_api.main import create_app
 from openwellness_core.infrastructure.config.settings import SyncGatewaySettings
 from openwellness_core.infrastructure.drivers.sg_admin_user_repository import (
@@ -330,7 +330,7 @@ def test_users_insert_failure_deletes_the_participant_then_the_sg_user(client, r
 def test_race_loser_with_another_study_never_touches_the_winners_sg_user(
     client, root, participant_fakes, monkeypatch
 ):
-    from openwellness_api.frame_participants import create as create_module
+    from openwellness_api.compat.coachapp.participants import create as create_module
 
     headers, study_b = root
     study_a = participant_fakes.seed_study()

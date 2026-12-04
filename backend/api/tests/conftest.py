@@ -497,7 +497,7 @@ def app(fakes: dict[type, Any], fake_email_sender, event_fakes, participant_fake
     from openwellness_api.deps.auth_container import AuthContainer, default_clock
     from openwellness_api.errors.handlers import register_exception_handlers
     from openwellness_api.event_handlers import build_event_handlers_router
-    from openwellness_api.frame_participants import (
+    from openwellness_api.compat.coachapp.participants import (
         FrameParticipantDeps,
         build_frame_participants_router,
     )

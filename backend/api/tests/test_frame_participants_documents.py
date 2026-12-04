@@ -13,7 +13,7 @@ import bcrypt
 import pytest
 from bson import ObjectId
 
-from openwellness_api.frame_participants.documents import (
+from openwellness_api.compat.coachapp.participants.documents import (
     ParticipantValidationError,
     build_participant_doc,
     build_user_doc,

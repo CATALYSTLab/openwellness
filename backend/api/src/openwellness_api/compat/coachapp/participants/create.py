@@ -49,8 +49,8 @@ from openwellness_core.application.repositories.sync_user_repository import (
     SyncUserRepository,
 )
 
-from ..deps.principal import Principal, get_principal
-from ..event_handlers.hapi import HAPI_HEADERS, JSON_UTF8, boom, internal, read_hapi_payload
+from ....deps.principal import Principal, get_principal
+from ....event_handlers.hapi import HAPI_HEADERS, JSON_UTF8, boom, internal, read_hapi_payload
 from .documents import (
     ParticipantValidationError,
     build_participant_doc,
