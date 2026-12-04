@@ -455,8 +455,12 @@ class ParticipantFakes:
 
 @pytest.fixture
 def participant_fakes() -> ParticipantFakes:
-    """Recording fakes for ``POST /api/participants``; the ``app`` fixture
-    installs them as ``app.state.frame_participant_deps``."""
+    """Recording fakes for ``POST /api/participants``.
+
+    ``test_frame_participants_create.py`` installs them on ``create_app()`` as
+    ``app.state.frame_participant_deps`` (recorded handle) and
+    ``app.state.compat_deps`` (the raw handle, for frame's session lookup).
+    """
     return ParticipantFakes()
 
 
@@ -474,7 +478,7 @@ def fake_email_sender():
 
 
 @pytest.fixture
-def app(fakes: dict[type, Any], fake_email_sender, event_fakes, participant_fakes):
+def app(fakes: dict[type, Any], fake_email_sender, event_fakes):
     """App with fakes wired through an ``ApplicationContainer`` instance.
 
     We bypass the real lifespan (no Couchbase/Mongo connection), build a
@@ -483,8 +487,9 @@ def app(fakes: dict[type, Any], fake_email_sender, event_fakes, participant_fake
     ``AuthContainer`` is also built and attached with real collaborators backed
     by fakeredis/mongomock + a real clock, so the auth router works end-to-end.
     The event-handler router is included as ``create_app()`` includes it, with
-    ``event_fakes`` as its deps, and so is the frame participants router,
-    with ``participant_fakes`` as its deps.
+    ``event_fakes`` as its deps. Frame's ``POST /api/participants`` is a
+    compat route behind frame's session since 11-04 (D-06); its tests drive
+    ``create_app()`` directly.
     """
     import fakeredis
     import mongomock
@@ -497,10 +502,6 @@ def app(fakes: dict[type, Any], fake_email_sender, event_fakes, participant_fake
     from openwellness_api.deps.auth_container import AuthContainer, default_clock
     from openwellness_api.errors.handlers import register_exception_handlers
     from openwellness_api.event_handlers import build_event_handlers_router
-    from openwellness_api.compat.coachapp.participants import (
-        FrameParticipantDeps,
-        build_frame_participants_router,
-    )
     from openwellness_api.v1 import build_v1_router
 
     instance = FastAPI(title="OpenWellness API (test)")
@@ -508,11 +509,6 @@ def app(fakes: dict[type, Any], fake_email_sender, event_fakes, participant_fake
     instance.include_router(build_v1_router())
     instance.include_router(build_event_handlers_router())
     instance.state.event_handler_deps = event_fakes
-    instance.include_router(build_frame_participants_router())
-    instance.state.frame_participant_deps = FrameParticipantDeps(
-        db=participant_fakes.db,
-        sync_users=lambda: participant_fakes.sync_users,
-    )
 
     container = ApplicationContainer()
     for iface, fake in fakes.items():

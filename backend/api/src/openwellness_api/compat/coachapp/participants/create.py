@@ -4,15 +4,16 @@ Lifecycle, in hapi's order for frame's route (``auth: {strategy: 'simple',
 scope: 'admin'}``, ``validate.payload``, ``pre: [requireAdminGroup('root'),
 usernameCheck, emailCheck, study, pid]``):
 
-1. the router-level ``require_write_principal`` has already answered 401/403
-   for a missing bearer or a client principal header (deviation D-a);
+1. the router-level ``require_frame_session`` has already answered frame's
+   401 (D-06, closing deviation D-a) or the session lookup's 400/500;
 2. payload parse, hapi's 400/413/415;
-3. scope: ``admin`` must be one of the principal's roles, else 403
-   ``Insufficient scope``;
+3. scope: ``admin`` must be one of the session's roles, else 403
+   ``Insufficient scope`` (``check_scope``);
 4. validation, 400 ``Invalid request payload input`` (frame's production
    failAction message);
-5. ``requireAdminGroup('root')``: the caller's ``admins`` document must have
-   ``root`` among its ``groups`` keys, else 403;
+5. ``requireAdminGroup('root')``: the session's hydrated ``admins`` document
+   must have ``root`` among its ``groups`` keys, else 403; no admins
+   document is frame's 500 (``check_admin_group``);
 6. username 409, email 409, study 404, supplied id 409;
 7. insert ``participants``: the unique ``_id`` is the ownership point. A
    rival create with the same supplied ``id`` that passed the pre-check
@@ -40,7 +41,6 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Final
 
 from bson import ObjectId
-from bson.errors import InvalidId
 from fastapi import Depends, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, Response
@@ -49,8 +49,20 @@ from openwellness_core.application.repositories.sync_user_repository import (
     SyncUserRepository,
 )
 
-from ....deps.principal import Principal, get_principal
-from ....event_handlers.hapi import HAPI_HEADERS, JSON_UTF8, boom, internal, read_hapi_payload
+from ....event_handlers.hapi import (
+    HAPI_HEADERS,
+    JSON_UTF8,
+    HapiReply,
+    boom,
+    internal,
+    read_hapi_payload,
+)
+from ...shared.frame_session import (
+    FrameCredentials,
+    check_admin_group,
+    check_scope,
+    require_frame_session,
+)
 from .documents import (
     ParticipantValidationError,
     build_participant_doc,
@@ -90,27 +102,6 @@ def sync_user_channels(couch_id: str, study_id: str) -> list[str]:
     return [couch_id, f"study:{study_id}", SHARED_CHANNEL]
 
 
-def _is_root_admin(db: Any, principal_id: str) -> bool:
-    """``Preware.requireAdminGroup('root')``: ``admin.isMemberOf('root')``."""
-    try:
-        user_oid = ObjectId(principal_id)
-    except (InvalidId, TypeError):
-        return False
-    user = db["users"].find_one({"_id": user_oid}, {"roles": 1})
-    roles = (user or {}).get("roles")
-    admin_role = roles.get("admin") if isinstance(roles, dict) else None
-    admin_id = admin_role.get("id") if isinstance(admin_role, dict) else None
-    if not isinstance(admin_id, str):
-        return False
-    try:
-        admin_oid = ObjectId(admin_id)
-    except InvalidId:
-        return False
-    admin = db["admins"].find_one({"_id": admin_oid}, {"groups": 1})
-    groups = (admin or {}).get("groups")
-    return isinstance(groups, dict) and "root" in groups
-
-
 def _fail(step: str, exc: BaseException) -> None:
     logger.error("frame_participants/create failed at %s: %s", step, exc.__class__.__name__)
 
@@ -140,7 +131,7 @@ def _compensate(
 
 async def create_participant(
     request: Request,
-    principal: Annotated[Principal, Depends(get_principal)],
+    creds: Annotated[FrameCredentials, Depends(require_frame_session)],
 ) -> Response:
     """Read the body on the event loop, then run the blocking create (PyMongo,
     bcrypt, the Sync Gateway admin call) in the threadpool, as the event
@@ -156,15 +147,17 @@ async def create_participant(
     except Exception as exc:
         _fail(step, exc)
         return internal()
-    return await run_in_threadpool(_create, deps, parsed.payload, principal)
+    return await run_in_threadpool(_create, deps, parsed.payload, creds)
 
 
-def _create(deps: FrameParticipantDeps, payload: Any, principal: Principal) -> Response:
+def _create(deps: FrameParticipantDeps, payload: Any, creds: FrameCredentials) -> Response:
     """Everything after the payload read, in hapi's order. Blocking."""
     step = "scope"
     try:
-        if "admin" not in principal.roles:
-            return boom(403, "Insufficient scope")
+        try:
+            check_scope(creds, "admin")
+        except HapiReply as reply:
+            return reply.response
 
         step = "validate"
         try:
@@ -174,8 +167,10 @@ def _create(deps: FrameParticipantDeps, payload: Any, principal: Principal) -> R
 
         db = deps.db
         step = "admin-group"
-        if not _is_root_admin(db, principal.id):
-            return boom(403, "Missing required group membership.")
+        try:
+            check_admin_group(creds, "root")
+        except HapiReply as reply:
+            return reply.response
 
         step = "username-check"
         if db["users"].find_one({"username": body["username"]}, {"_id": 1}) is not None:

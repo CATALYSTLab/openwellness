@@ -6,20 +6,21 @@
   after it exists, and a Mongo failure removes both the Mongo documents and
   the SG user.
 * D-13: built, not flipped. The edge's ``/api/participants`` group stays on
-  frame for Phase 10; this route is reachable only in-network (the staging
-  SC5 proof, 10-13).
+  frame until its flip; the route ships dark (D-19).
 * D-14: SG credentials keep frame parity (name = password = couchId); the
   weak credential is a deferred security finding.
+* D-21: a coachapp-half route (only coachapp creates participants), so it
+  lives in ``compat/coachapp`` and goes with that directory (D-22).
 
-Authentication is the router-level ``require_write_principal`` (the
-route-walking test sees it; there is no unauthenticated marker), then frame's
-``admin`` scope and ``root`` admin group inside the handler.
+Authentication is frame's (D-06): the router-level ``require_frame_session``
+answers frame's 401 before the payload is read, as hapi authenticates first.
+The handler then applies frame's ``admin`` scope after the payload parse and
+the ``root`` admin group after validation, in hapi's lifecycle order.
 
 Recorded deviations from frame:
 
-* D-a: an anonymous caller gets OW's 401 envelope, because the mechanism
-  differs (frame: Basic/session ``simple`` strategy; ow: bearer JWT).
-  Reconciled when the group flips, alongside WR-07 (D-16).
+* D-a: closed by D-06. An anonymous caller gets frame's ``401 Missing
+  authentication`` Boom with ``WWW-Authenticate: Basic``.
 * D-b: a write failure answers the fixed ``Participant creation failed.``
   where frame's ``Boom.badRequest(error)`` echoes the internal error.
 * D-c: ``users.timeCreated`` is the real creation time. (Measured in frame's
@@ -44,7 +45,7 @@ from openwellness_core.infrastructure.drivers.sg_admin_user_repository import (
     SGAdminUserRepository,
 )
 
-from ....deps.principal import require_write_principal
+from ...shared.frame_session import require_frame_session
 from .create import PATH, FrameParticipantDeps, create_participant
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ __all__ = [
 
 
 def build_frame_participants_router() -> APIRouter:
-    router = APIRouter(dependencies=[Depends(require_write_principal)])
+    router = APIRouter(dependencies=[Depends(require_frame_session)])
     router.add_api_route(
         PATH,
         create_participant,

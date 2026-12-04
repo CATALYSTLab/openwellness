@@ -273,29 +273,36 @@ def frame_scope(*scopes: str) -> Callable[..., Awaitable[FrameCredentials]]:
     return dependency
 
 
-def require_admin_group(*groups: str) -> Callable[..., Awaitable[FrameCredentials]]:
-    """Dependency: ``Preware.requireAdminGroup(groups)``.
+def check_admin_group(creds: FrameCredentials, *groups: str) -> None:
+    """``Preware.requireAdminGroup(groups)`` on authenticated credentials.
 
     ``Admin.isMemberOf(group)`` is ``this.groups.hasOwnProperty(group)``: a
     key present with any value is membership. Joi defaults ``groups`` to {}.
     FINDING (D-03): frame reads ``credentials.roles.admin`` without a guard,
     so a session with no hydrated admin document throws (500) instead of a
     403; reproduced as is.
+
+    For routes where the group ``pre`` runs after hapi's payload validation,
+    the handler calls this after validating; other routes use
+    ``require_admin_group``.
     """
+    admin = creds.roles.get("admin")
+    if not isinstance(admin, dict):
+        raise HapiReply(internal())
+    admin_groups = admin.get("groups", {})
+    if admin_groups is None:
+        raise HapiReply(internal())
+    if not (isinstance(admin_groups, dict) and any(group in admin_groups for group in groups)):
+        raise HapiReply(boom(403, MISSING_GROUP))
+
+
+def require_admin_group(*groups: str) -> Callable[..., Awaitable[FrameCredentials]]:
+    """Dependency: ``Preware.requireAdminGroup(groups)`` (``check_admin_group``)."""
 
     async def dependency(
         creds: Annotated[FrameCredentials, Depends(require_frame_session)],
     ) -> FrameCredentials:
-        admin = creds.roles.get("admin")
-        if not isinstance(admin, dict):
-            raise HapiReply(internal())
-        admin_groups = admin.get("groups", {})
-        if admin_groups is None:
-            raise HapiReply(internal())
-        if not (
-            isinstance(admin_groups, dict) and any(group in admin_groups for group in groups)
-        ):
-            raise HapiReply(boom(403, MISSING_GROUP))
+        check_admin_group(creds, *groups)
         return creds
 
     return dependency

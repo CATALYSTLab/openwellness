@@ -34,10 +34,7 @@ from .errors.handlers import register_exception_handlers
 from .event_handlers import build_event_handler_deps, build_event_handlers_router
 from .event_handlers.celery_producer import ProducerSettings
 from .event_handlers.hapi import HapiReply
-from .compat.coachapp.participants import (
-    build_frame_participant_deps,
-    build_frame_participants_router,
-)
+from .compat.coachapp.participants import build_frame_participant_deps
 from .google_health import (
     build_bridge_deps,
     build_google_health_deps,
@@ -285,17 +282,13 @@ def create_app() -> FastAPI:
     # route-walking test pins. The router ends in a hapi-404 catch-all for
     # every other URI under /api/eventHandlers.
     app.include_router(build_event_handlers_router())
-    # Frame's participant creation at frame's path (D-11), outside /v1 but
-    # behind the same require_write_principal guard at the router level; the
-    # handler then applies frame's admin scope and root group. Built, not
-    # flipped: the edge's /api/participants group stays on frame (D-13).
-    app.include_router(build_frame_participants_router())
     # Google Health authorization (Phase 10.1): the staff link route behind
     # require_write_principal, and the participant's authorize/finishAuth
     # routes carrying the unauthenticated marker (D-11).
     app.include_router(build_google_health_router())
     # frame's deprecated routes at frame's paths (D-21: coachapp, mobile and
-    # shared packages, then one hapi-404 catch-all per ported prefix). They
+    # shared packages, then one hapi-404 catch-all per ported prefix), all
+    # behind frame's session (D-06), including POST /api/participants. They
     # ship dark (D-19): edge keeps each prefix on frame until its flip.
     app.include_router(build_compat_router())
 

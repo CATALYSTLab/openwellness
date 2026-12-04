@@ -181,7 +181,7 @@ def test_bridge_guarded_route_is_neither_unauthenticated_nor_write_principal() -
 
 def test_the_route_inventory_has_not_silently_shrunk() -> None:
     """The guard assertion also passes for an empty app, so count independently."""
-    assert len(_write_routes()) >= 188
+    assert len(_write_routes()) >= 210
 
 
 def test_event_handler_routes_carry_no_write_guard() -> None:

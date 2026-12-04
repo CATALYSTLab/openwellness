@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from ..shared.routing import add_hapi_route
-from . import studies
+from . import participants, studies
 
 __all__ = ["build_router"]
 
@@ -17,4 +17,6 @@ __all__ = ["build_router"]
 def build_router() -> APIRouter:
     router = APIRouter()
     add_hapi_route(router, studies.PATH, studies.get_study, ["GET"], name="compatGetStudy")
+    # POST /api/participants (D-06): frame-session guarded at its router level.
+    router.include_router(participants.build_frame_participants_router())
     return router
