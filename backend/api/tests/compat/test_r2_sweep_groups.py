@@ -272,11 +272,11 @@ def test_rows16_152_any_unknown_id_is_not_found_never_500(
     [
         ("adminGroups", "/api/admin-groups", {"_id": "g", "permissions": {}}),
         ("adminGroups", "/api/admin-groups", {"_id": "g", "name": "G", "extra": 1}),
-        ("adminGroups", "/api/admin-groups", {"_id": ObjectId(), "name": "G"}),
+        ("adminGroups", "/api/admin-groups", {"_id": "g", "name": "G", "permissions": "all"}),
         ("statuses", "/api/statuses", {"_id": "s", "name": "S"}),
         ("statuses", "/api/statuses", {"_id": "s", "name": "S", "pivot": "P", "__v": 0}),
     ],
-    ids=["group-no-name", "group-unknown-key", "group-objectid", "status-no-pivot", "status-version-key"],
+    ids=["group-no-name", "group-unknown-key", "group-permissions-not-object", "status-no-pivot", "status-version-key"],
 )
 def test_rows16_152_a_document_the_schema_refuses_is_hapis_500(
     compat_client: TestClient,

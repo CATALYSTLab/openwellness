@@ -12,6 +12,12 @@ Coachapp-half routes so far (later plans append):
 - `GET /api/studies` (R2, 11-08)
 - `GET /api/studies/{id}`
 - `GET /api/summary` (R2, 11-08)
+- `GET /api/accounts/{id}` (R2, 11-08; `GET /api/accounts/my` answers the retired 404)
+- `GET /api/admin-groups/{id}` (R2, 11-08)
+- `GET /api/apps/{id}` (R2, 11-08)
+- `GET /api/statuses/{id}` (R2, 11-08)
+- `GET /api/studyComponents` (R2, 11-08)
+- `GET /api/studyComponents/{id}` (R2, 11-08)
 - `POST /api/participants`
 
 A route that coachapp and the participant apps both call goes in

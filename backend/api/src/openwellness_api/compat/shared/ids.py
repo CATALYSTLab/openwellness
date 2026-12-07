@@ -36,3 +36,22 @@ def frame_object_id(value: object) -> ObjectId:
         if len(units) == 24:
             return ObjectId(bytes(units[0::2]))
     raise InvalidId(f"not a frame ObjectID: {type(value).__name__}")
+
+
+def mongoose_object_id(value: object) -> ObjectId:
+    """The ``ObjectId`` a mongoose 7 query casts ``value`` to, or ``InvalidId``.
+
+    mongoose 7.8.11 casts with its bson 5.5.1 ``new ObjectId(value)``: a
+    24-hex string, or a string of length 12 whose UTF-8 encoding is 12 bytes
+    (12 ASCII characters); anything else throws a CastError, which a frame
+    handler turns into hapi's 500.
+    """
+    if isinstance(value, ObjectId):
+        return value
+    if isinstance(value, str):
+        if _HEX24.fullmatch(value):
+            return ObjectId(value)
+        raw = value.encode("utf-8", "surrogatepass")
+        if len(value.encode("utf-16-le", "surrogatepass")) == 24 and len(raw) == 12:
+            return ObjectId(raw)
+    raise InvalidId(f"not a mongoose ObjectId: {type(value).__name__}")
