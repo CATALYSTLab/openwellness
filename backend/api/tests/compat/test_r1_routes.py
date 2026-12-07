@@ -15,6 +15,15 @@ to R2 on 2026-12-07, and ``/api/contact`` came in from 11.1. R1 is:
   ``api/server/api/platformInformations.js``, ``auth: false``,
   ``PlatformInformation.find()`` over the ``platformInformations``
   collection, served from ``compat/mobile/platform_informations.py``.
+- ``POST /api/contact`` (row 40, ``retire``): no handler; the
+  ``/api/contact`` catch-all answers frame's 404 (D-09).
+
+Retired rows are transcribed from ``11-ROUTE-INVENTORY.md`` at opserver
+commit ``INVENTORY_SHA`` (every row whose batch is R1 and disposition
+``retire``), and ``R1_RETIRED_COUNT`` pins how many there are at that
+commit. The R2 groups' retired rows (``/api/admin-groups``, ``/api/apps``,
+``/api/statuses``, ``/api/studyComponents``, ``/api/accounts``) are tested
+with R2 (11-08), not here.
 
 Every case goes through the real app's routing: the compat router, the
 ``HapiReply`` exception handler and the catch-alls.
@@ -362,3 +371,47 @@ def test_platform_informations_read_failure_is_hapis_500(
         "error": "Internal Server Error",
         "message": "An internal server error occurred",
     }
+
+
+# --------------------------------------------------------------------------- #
+# Retired R1 routes answer frame's 404 from their catch-all (D-09)
+# --------------------------------------------------------------------------- #
+
+# opserver commit of 11-ROUTE-INVENTORY.md the rows below come from.
+INVENTORY_SHA = "19e7f9d3eb7235d57f8f9209f27cc801338e31d3"
+
+# R1 rows with disposition ``retire`` in the inventory at INVENTORY_SHA.
+R1_RETIRED_COUNT = 1
+
+# (inventory row, method, concrete path). Path params would be a 24-hex
+# dummy, or ``x`` where the param is not an id; row 40 has none.
+R1_RETIRED_ROUTES: list[tuple[int, str, str]] = [
+    (40, "POST", "/api/contact"),
+]
+
+
+def test_the_retired_list_matches_the_inventory_count() -> None:
+    assert len(R1_RETIRED_ROUTES) == R1_RETIRED_COUNT
+    assert len({row for row, _, _ in R1_RETIRED_ROUTES}) == R1_RETIRED_COUNT
+
+
+@pytest.mark.parametrize(
+    ("row", "method", "path"),
+    [pytest.param(*r, id=f"row{r[0]}-{r[1]}-{r[2]}") for r in R1_RETIRED_ROUTES],
+)
+@pytest.mark.parametrize("with_session", [False, True], ids=["no-session", "root-session"])
+def test_retired_r1_route_answers_frames_404(
+    compat_client: TestClient,
+    frame_seed: FrameSeed,
+    row: int,
+    method: str,
+    path: str,
+    with_session: bool,
+) -> None:
+    headers = {"Authorization": frame_seed.root_session()} if with_session else {}
+
+    resp = compat_client.request(method, path, headers=headers, json={"name": "x"})
+
+    assert resp.status_code == 404, row
+    assert resp.headers["content-type"] == JSON_UTF8
+    assert resp.content == NOT_FOUND_BYTES
