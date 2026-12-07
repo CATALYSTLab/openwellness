@@ -68,6 +68,9 @@ EXPECTED_EXEMPTIONS = {
     "/api/studies{rest:path}",
     "/api/admins{rest:path}",
     "/api/pages{rest:path}",
+    # D-10: frame's auth: false Fitbit webhook receiver, now a 410 Gone that
+    # reads nothing (11-07, T-11-24).
+    "/api/fitbit/webhook-receiver",
 }
 
 EVENT_HANDLER_PREFIX = "/api/eventHandlers"
