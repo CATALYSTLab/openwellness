@@ -70,6 +70,9 @@ CATCH_ALL_PREFIXES: Final[tuple[str, ...]] = (
     "/api/studies",
     "/api/admins",
     "/api/pages",
+    # R1 (11-07): frame's POST /api/contact is retired (inventory row 40,
+    # D-09); no handler, so every request answers hapi's 404 here.
+    "/api/contact",
 )
 
 

@@ -19,6 +19,13 @@ Shared routes so far:
   permanent caller is an ops probe (`scripts/smoke_edge.sh`, frame's
   container health check), not a client of either half (11-07, D-21).
 
+Retired here (D-09): groups with no compat routes at all, whose every
+request answers frame's 404 from their prefix in `CATCH_ALL_PREFIXES`
+(`compat/__init__.py`), with or without a frame session. So far
+`/api/contact` (R1, 11-07: `POST /api/contact`, inventory row 40). Retired
+routes of groups that also have ported routes answer the same 404 from
+their own group's catch-all.
+
 `shared` imports neither half.
 
 ## Demolition trigger
