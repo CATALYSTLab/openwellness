@@ -7,8 +7,15 @@ at frame's literal paths with frame's behavior (COMPAT-02, D-20, D-21).
 Each route depends on frame's session (`require_frame_session`, D-06) or
 carries the unauthenticated marker for frame's `auth: false` routes.
 
-Mobile-half routes so far: none. The package exists before its first route
-so its trigger is armed from the start; later plans append routes here.
+Mobile-half routes so far (later plans append here):
+
+- `GET /api/platformInformations` (`platform_informations.py`, `auth:
+  false`): the `platformInformations` collection in natural order, as
+  frame's `PlatformInformation.find()` (11-07, inventory row 140).
+- `GET /api/fitbit/webhook`, `GET /api/fitbit/webhook-receiver`,
+  `POST /api/fitbit/webhook-receiver` (`fitbit_gone.py`, `auth: false`):
+  410 Gone, `Legacy Fitbit is retired.`, reading nothing (11-07, D-10,
+  inventory rows 91-93).
 
 A route that the participant apps and coachapp both call goes in
 `compat/shared`, never here and in `compat/coachapp` at once.
