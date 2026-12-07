@@ -26,11 +26,15 @@ class CompatDeps:
 
     ``bucket`` is the Couchbase SDK bucket, or ``None`` where no compat
     route reads Couchbase. ``clock`` stamps ``sessions.lastActive``.
+    ``cluster`` is the Couchbase cluster the bucket belongs to, for the
+    compat N1QL reads (``GET /api/summary``'s weights); ``None`` makes those
+    reads answer 500.
     """
 
     db: Any
     bucket: Any
     clock: Callable[[], datetime] = _utc_now
+    cluster: Any = None
 
 
 def get_compat_deps(request: Request) -> CompatDeps:

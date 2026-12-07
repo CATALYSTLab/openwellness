@@ -197,11 +197,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         # frame's deprecated routes (COMPAT-02, D-01): frame's ``sessions``,
         # ``users``, ``admins`` and data collections on the same Mongo
-        # handle, and the same Couchbase bucket. Sets ``compat_deps`` and,
-        # while the coachapp half exists, ``frame_participant_deps`` for
-        # frame's participant creation (HOOK-03, T-10-39).
+        # handle, and the same Couchbase bucket and cluster (the cluster runs
+        # the compat N1QL reads). Sets ``compat_deps`` and, while the
+        # coachapp half exists, ``frame_participant_deps`` for frame's
+        # participant creation (HOOK-03, T-10-39).
         install_compat_deps(
-            app.state, db=collection_repository, bucket=bucket, clock=default_clock
+            app.state,
+            db=collection_repository,
+            bucket=bucket,
+            clock=default_clock,
+            cluster=entity_repository.cluster,
         )
 
         # Google Health authorization (Phase 10.1, GHA-01): the same Mongo

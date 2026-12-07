@@ -94,13 +94,18 @@ def build_compat_router() -> APIRouter:
 
 
 def install_compat_deps(
-    state: Any, *, db: Any, bucket: Any, clock: Callable[[], datetime]
+    state: Any,
+    *,
+    db: Any,
+    bucket: Any,
+    clock: Callable[[], datetime],
+    cluster: Any = None,
 ) -> None:
     """Set what the compat routes read on ``app.state`` (lifespan only).
 
     ``compat_deps``: frame's Mongo database and the Couchbase bucket for
     every compat route and the frame-session dependency; ``clock`` stamps
-    ``sessions.lastActive`` (D-05).
+    ``sessions.lastActive`` (D-05); ``cluster`` runs the compat N1QL reads.
 
     ``frame_participant_deps`` (coachapp half, ``POST /api/participants``):
     the same Mongo handle, and the SG admin repository built on first use
@@ -108,6 +113,6 @@ def install_compat_deps(
     naming them and make only that route answer 500 (T-10-39). Skipped when
     the coachapp half is deleted (D-22).
     """
-    state.compat_deps = CompatDeps(db=db, bucket=bucket, clock=clock)
+    state.compat_deps = CompatDeps(db=db, bucket=bucket, clock=clock, cluster=cluster)
     if coachapp is not None:
         state.frame_participant_deps = coachapp.participants.build_frame_participant_deps(db=db)
