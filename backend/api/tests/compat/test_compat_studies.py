@@ -52,8 +52,6 @@ def test_root_admin_reads_a_study_in_frames_json_shape(
         description=None,
         timeCreated=datetime(2016, 6, 20, 18, 35, 11, 96000, tzinfo=UTC),
         endInterventionWeek=12,
-        tags=[],
-        __v=0,
     )
 
     resp = compat_client.get(
@@ -70,22 +68,41 @@ def test_root_admin_reads_a_study_in_frames_json_shape(
         "description": None,
         "timeCreated": "2016-06-20T18:35:11.096Z",
         "endInterventionWeek": 12,
-        "tags": [],
-        "__v": 0,
     }
 
 
 def test_json_keys_follow_the_stored_field_order(
     compat_client: TestClient, frame_seed: FrameSeed
 ) -> None:
-    study_id = frame_seed.seed_study(zeta=1, alpha=2, appId="a")
+    study_id = frame_seed.seed_study(endInterventionWeek=1, name="n", appId="a")
 
     resp = compat_client.get(
         f"/api/studies/{study_id}",
         headers={"Authorization": frame_seed.root_session()},
     )
 
-    assert list(json.loads(resp.content)) == ["_id", "zeta", "alpha", "appId"]
+    assert list(json.loads(resp.content)) == ["_id", "endInterventionWeek", "name", "appId"]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"appId": "a", "tags": []}, {"appId": "a", "__v": 0}, {"name": "no appId"}, {"appId": ""}],
+    ids=["unknown-key", "version-key", "missing-appId", "empty-appId"],
+)
+def test_a_stored_study_new_study_refuses_is_hapis_internal_500(
+    compat_client: TestClient, frame_seed: FrameSeed, fields: dict[str, object]
+) -> None:
+    # mongo-models 3.0.4 findById builds ``new Study(doc)``, whose
+    # constructor throws when the closed Joi schema refuses the document.
+    study_id = frame_seed.seed_study(**fields)
+
+    resp = compat_client.get(
+        f"/api/studies/{study_id}",
+        headers={"Authorization": frame_seed.root_session()},
+    )
+
+    assert resp.status_code == 500
+    assert resp.json() == INTERNAL
 
 
 def test_unknown_study_id_is_frames_document_not_found(
