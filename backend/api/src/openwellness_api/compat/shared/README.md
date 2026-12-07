@@ -11,7 +11,13 @@ What both compat halves use (D-21):
 - `routing.py`, `js_json.py`, `ids.py`, `errors.py`, `deps.py`: hapi
   routing and 404s, `JSON.stringify` output, frame's id casts, the D-12
   `compat_error` line, and `app.state.compat_deps`;
-- routes that coachapp and the participant apps both call (none yet).
+- routes that neither half owns alone.
+
+Shared routes so far:
+
+- `GET /api/api` (`welcome.py`, `auth: false`): frame's welcome body. Its
+  permanent caller is an ops probe (`scripts/smoke_edge.sh`, frame's
+  container health check), not a client of either half (11-07, D-21).
 
 `shared` imports neither half.
 
