@@ -199,7 +199,7 @@ def test_a_method_with_no_route_is_hapis_404_never_405(
 def test_every_phase_11_prefix_has_a_catch_all(compat_client: TestClient) -> None:
     from openwellness_api.compat import CATCH_ALL_PREFIXES
 
-    assert len(CATCH_ALL_PREFIXES) == 12
+    assert len(CATCH_ALL_PREFIXES) == 13
     for prefix in CATCH_ALL_PREFIXES:
         resp = compat_client.get(prefix + "/no/such/route")
         assert resp.status_code == 404, prefix
