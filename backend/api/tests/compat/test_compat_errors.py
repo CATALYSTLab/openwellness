@@ -214,7 +214,9 @@ def test_an_unrenderable_study_is_a_fixed_500_and_one_line(
     study_id = ObjectId()
     client = _client_with(
         frame_db,
-        {"studies": _Failing(frame_db["studies"], doc={"_id": study_id, "x": object()})},
+        # Joi.object() passes any object through for ``_id``; to_js cannot
+        # render this one.
+        {"studies": _Failing(frame_db["studies"], doc={"_id": object(), "appId": "a"})},
     )
 
     resp = client.get(f"/api/studies/{study_id}", headers={"Authorization": header})
@@ -224,6 +226,27 @@ def test_an_unrenderable_study_is_a_fixed_500_and_one_line(
     assert capture.lines() == [
         f"compat_error route=/api/studies/{{id}} step=render error=TypeError record={study_id}"
     ]
+
+
+def test_a_study_the_schema_refuses_is_a_fixed_500_and_one_line(
+    frame_db: Any, frame_seed: FrameSeed, capture: _Capture
+) -> None:
+    # new Study(doc) throws on the unknown key (11-08); only the class is logged.
+    header = frame_seed.root_session()
+    study_id = ObjectId()
+    client = _client_with(
+        frame_db,
+        {"studies": _Failing(frame_db["studies"], doc={"_id": study_id, "appId": "a", "x": SECRET})},
+    )
+
+    resp = client.get(f"/api/studies/{study_id}", headers={"Authorization": header})
+
+    assert resp.status_code == 500
+    assert resp.json() == INTERNAL
+    assert capture.lines() == [
+        f"compat_error route=/api/studies/{{id}} step=validate error=JoiError record={study_id}"
+    ]
+    capture.assert_no_secret()
 
 
 def test_a_failing_session_read_is_a_fixed_500_and_one_line(

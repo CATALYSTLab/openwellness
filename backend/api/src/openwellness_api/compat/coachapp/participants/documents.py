@@ -29,7 +29,6 @@ from the ones frame writes.
 
 from __future__ import annotations
 
-import math
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -39,18 +38,14 @@ import bcrypt
 from bson import ObjectId
 from email_validator import EmailNotValidError, validate_email
 
+from ...shared.joi import JoiError, js_length, to_number
+
 
 class ParticipantValidationError(ValueError):
     """The payload fails frame's Joi schema. The message names the Joi rule
     and the key only, never the value."""
 
 
-# JavaScript Number.MAX_SAFE_INTEGER; Joi refuses numbers outside it.
-_MAX_SAFE: Final = 2**53 - 1
-# Joi 17 number coercion from a string (lib/types/number.js numberRx).
-_NUMBER_RX: Final = re.compile(
-    r"^\s*[+-]?(?:(?:\d+(?:\.\d*)?)|(?:\.\d+))(?:e([+-]?\d+))?\s*$", re.IGNORECASE
-)
 # Joi string().token(): /^\w+$/ in JavaScript, i.e. ASCII only.
 _TOKEN_RX: Final = re.compile(r"[A-Za-z0-9_]+")
 _LONE_SURROGATE: Final = re.compile("[\ud800-\udfff]")
@@ -94,42 +89,18 @@ _SCHEMA: Final[dict[str, _Field]] = {
 }
 
 
-def _js_length(value: str) -> int:
-    """String length in UTF-16 code units, as JavaScript counts it."""
-    return len(value.encode("utf-16-le", "surrogatepass")) // 2
+_js_length = js_length
 
 
 def _fail(key: str, rule: str) -> ParticipantValidationError:
     return ParticipantValidationError(f"{key}: {rule}")
 
 
-def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
 def _to_number(key: str, value: Any) -> int | float:
-    if isinstance(value, str):
-        if not _NUMBER_RX.match(value):
-            raise _fail(key, "number.base")
-        number = float(value.strip())
-        if not math.isfinite(number):
-            # "1e309": parseFloat gives Infinity, and Joi's round-trip
-            # check ("Infinity" is not the input's digits) says unsafe.
-            raise _fail(key, "number.unsafe")
-        if number.is_integer():
-            if abs(number) > _MAX_SAFE:
-                raise _fail(key, "number.unsafe")
-            return int(number)
-        return number
-    if not _is_number(value):
-        raise _fail(key, "number.base")
-    if isinstance(value, float) and not math.isfinite(value):
-        raise _fail(key, "number.infinity")
-    if abs(value) > _MAX_SAFE:
-        raise _fail(key, "number.unsafe")
-    if isinstance(value, float) and value.is_integer():
-        return int(value)
-    return value
+    try:
+        return to_number(value)
+    except JoiError as exc:
+        raise _fail(key, exc.rule) from None
 
 
 def _check_string(key: str, spec: _Field, value: Any) -> str:

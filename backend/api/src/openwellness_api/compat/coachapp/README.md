@@ -9,6 +9,7 @@ unauthenticated marker for frame's `auth: false` routes.
 
 Coachapp-half routes so far (later plans append):
 
+- `GET /api/studies` (R2, 11-08)
 - `GET /api/studies/{id}`
 - `POST /api/participants`
 

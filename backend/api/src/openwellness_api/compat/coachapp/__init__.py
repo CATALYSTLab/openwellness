@@ -16,6 +16,8 @@ __all__ = ["build_router"]
 
 def build_router() -> APIRouter:
     router = APIRouter()
+    # Literal paths before {param} paths within a group (hapi precedence).
+    add_hapi_route(router, studies.LIST_PATH, studies.list_studies, ["GET"], name="compatListStudies")
     add_hapi_route(router, studies.PATH, studies.get_study, ["GET"], name="compatGetStudy")
     # POST /api/participants (D-06): frame-session guarded at its router level.
     router.include_router(participants.build_frame_participants_router())

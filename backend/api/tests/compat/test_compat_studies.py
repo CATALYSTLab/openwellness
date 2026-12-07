@@ -160,7 +160,7 @@ def test_a_non_root_admin_is_refused_by_the_group_check(
     "path",
     [
         "/api/studies/x/y",
-        "/api/studies",
+        # bare /api/studies is GET /api/studies since 11-08.
         "/api/studies/",
         "/api/studiesX",
     ],

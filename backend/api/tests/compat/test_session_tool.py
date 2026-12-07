@@ -97,7 +97,7 @@ def test_the_minted_session_authenticates_and_revoke_ends_it(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     user_id = frame_seed.seed_admin(root=True)
-    study = frame_seed.seed_study(name="S")
+    study = frame_seed.seed_study(name="S", appId="a")
     assert _mint(frame_db, "--username", _username(frame_db, user_id)) == 0
     session_id, authorization = _parse(_lines(capsys))
 
