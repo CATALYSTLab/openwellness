@@ -246,6 +246,48 @@ def test_inactive_user_is_bad_credentials_after_the_bump(
     assert _session_doc(frame_db, header)["lastActive"] == FIXED_NOW.replace(tzinfo=None)
 
 
+@pytest.mark.parametrize("stored", ["false", "FALSE", "False"])
+def test_a_stored_false_string_is_inactive_as_joi_converts_it(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, stored: str
+) -> None:
+    user_id = frame_seed.seed_admin(root=True)
+    frame_db["users"].update_one({"_id": ObjectId(user_id)}, {"$set": {"isActive": stored}})
+    header = frame_seed.seed_session(user_id)
+
+    resp = client.get(ADMIN_PROBE, headers={"Authorization": header})
+
+    _assert_reply(resp, 401, BAD_CREDENTIALS, BAD_CREDENTIALS_CHALLENGE)
+
+
+@pytest.mark.parametrize("stored", ["true", "TRUE"])
+def test_a_stored_true_string_is_active_as_joi_converts_it(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, stored: str
+) -> None:
+    user_id = frame_seed.seed_admin(root=True)
+    frame_db["users"].update_one({"_id": ObjectId(user_id)}, {"$set": {"isActive": stored}})
+    header = frame_seed.seed_session(user_id)
+
+    resp = client.get(ADMIN_PROBE, headers={"Authorization": header})
+
+    assert resp.status_code == 200
+    assert resp.json()["user"] == user_id
+
+
+@pytest.mark.parametrize("stored", ["yes", "", 0, 1, None])
+def test_an_is_active_joi_refuses_is_hapis_500(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, stored: Any
+) -> None:
+    # joi's boolean() fails the user schema, so new User(doc) throws in
+    # User.findById: frame's validate rejects and hapi answers 500.
+    user_id = frame_seed.seed_admin(root=True)
+    frame_db["users"].update_one({"_id": ObjectId(user_id)}, {"$set": {"isActive": stored}})
+    header = frame_seed.seed_session(user_id)
+
+    resp = client.get(ADMIN_PROBE, headers={"Authorization": header})
+
+    _assert_reply(resp, 500, INTERNAL, None)
+
+
 def test_user_without_is_active_counts_as_active(
     client: TestClient, frame_seed: FrameSeed, frame_db: Any
 ) -> None:

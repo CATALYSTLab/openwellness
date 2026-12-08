@@ -172,6 +172,22 @@ def _hydrate(db: Any, roles: dict[str, Any]) -> dict[str, Any]:
     return hydrated
 
 
+def _joi_is_active(user: dict[str, Any]) -> bool:
+    """``isActive: Joi.boolean().default(true)`` as ``new User(doc)`` reads it.
+
+    mongo-models validates with ``convert`` and keeps the converted value
+    (joi 17.13.4): absent is ``true``, a boolean stays, a string whose
+    lower case is ``'true'`` or ``'false'`` becomes that boolean, and any
+    other value fails the schema, so ``User.findById`` throws: hapi's 500.
+    """
+    value = user.get("isActive", True)
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.lower() in ("true", "false"):
+        return value.lower() == "true"
+    raise ValueError(f"isActive is not a Joi boolean: {type(value).__name__}")
+
+
 def _validate(deps: CompatDeps, session_id: str, key: str, route: str) -> FrameCredentials:
     """frame's ``validate``; raises ``HapiReply`` with frame's refusal."""
     db = deps.db
@@ -203,8 +219,7 @@ def _validate(deps: CompatDeps, session_id: str, key: str, route: str) -> FrameC
         user = _find_by_id(db, USERS, session.get("userId"))
     except InvalidId:
         raise HapiReply(internal()) from None
-    # Joi's ``isActive: Joi.boolean().default(true)``: absent means active.
-    if user is None or not user.get("isActive", True):
+    if user is None or not _joi_is_active(user):
         raise _unauthorized(BAD_CREDENTIALS)
     # FINDING [ASSUMED]: mongo-models validates the user against frame's Joi
     # schema when it builds the instance; a document that fails it is not
