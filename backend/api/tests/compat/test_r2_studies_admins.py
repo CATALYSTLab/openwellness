@@ -428,6 +428,27 @@ def test_no_session_is_missing_authentication(
     assert resp.headers["www-authenticate"] == "Basic"
 
 
+def test_head_without_a_session_is_missing_authentication_not_the_404(
+    compat_client: TestClient, frame_seed: FrameSeed
+) -> None:
+    """hapi's automatic HEAD runs the GET route's auth, not the catch-all."""
+    resp = compat_client.head("/api/studies")
+
+    assert resp.status_code == 401
+    assert resp.headers["www-authenticate"] == "Basic"
+
+
+def test_head_with_a_root_session_is_the_get_without_a_body(
+    compat_client: TestClient, frame_seed: FrameSeed
+) -> None:
+    _seed_studies(frame_seed, 2)
+
+    resp = compat_client.head("/api/studies", headers={"Authorization": frame_seed.root_session()})
+
+    assert resp.status_code == 200
+    assert resp.content == b""
+    assert resp.headers["content-type"] == JSON_UTF8
+
 
 def test_a_participant_session_is_insufficient_scope(
     compat_client: TestClient, frame_seed: FrameSeed

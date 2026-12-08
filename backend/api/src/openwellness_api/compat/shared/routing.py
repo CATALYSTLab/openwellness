@@ -44,11 +44,18 @@ def add_hapi_route(
     ``unauthenticated`` carries the per-route marker the route-walking test
     reads, for frame's ``auth: false`` routes; every other compat route
     depends on ``require_frame_session``.
+
+    hapi answers ``HEAD`` for every ``GET`` route itself, through the same
+    auth and handler; FastAPI does not, so a ``GET`` route gets ``HEAD``
+    here, or a ``HEAD`` would fall through to the catch-all's 404.
     """
+    method_list = list(methods)
+    if "GET" in method_list and "HEAD" not in method_list:
+        method_list.append("HEAD")
     router.add_api_route(
         path,
         endpoint,
-        methods=list(methods),
+        methods=method_list,
         include_in_schema=False,
         openapi_extra={ALLOW_UNAUTHENTICATED: True} if unauthenticated else None,
         name=name,

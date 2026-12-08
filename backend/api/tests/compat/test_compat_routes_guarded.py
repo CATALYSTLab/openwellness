@@ -65,6 +65,16 @@ def test_the_compat_route_set_is_what_create_app_serves() -> None:
         assert ("PATCH", prefix + "{rest:path}") in keys
 
 
+def test_every_compat_get_route_also_answers_head() -> None:
+    """hapi serves HEAD for every GET route; without it HEAD reaches the 404."""
+    missing = sorted(
+        route.path
+        for route in _compat_routes()
+        if "GET" in (route.methods or ()) and "HEAD" not in (route.methods or ())
+    )
+    assert missing == []
+
+
 def test_every_compat_route_is_guarded_or_marked() -> None:
     problems: list[str] = []
     for route in _compat_routes():
