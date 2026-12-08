@@ -34,6 +34,8 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
+from openwellness_api.compat.shared.paged_find import paged_find
+
 from .conftest import FrameSeed
 
 JSON_UTF8 = "application/json; charset=utf-8"
@@ -213,6 +215,34 @@ def test_page_zero_is_a_negative_skip_and_hapis_500(
 
     assert resp.status_code == 500
     assert resp.json() == INTERNAL
+
+
+class _RecordingCollection:
+    """Records the find arguments ``paged_find`` hands the driver."""
+
+    def __init__(self) -> None:
+        self.find_kwargs: dict[str, Any] = {}
+
+    def count_documents(self, flt: dict[str, Any]) -> int:
+        return 0
+
+    def find(self, flt: dict[str, Any], projection: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        self.find_kwargs = kwargs
+        return []
+
+
+@pytest.mark.parametrize(("limit", "sent"), [(-200, -200), (-2.5, -2), (3.9, 3), (0, 0)])
+def test_the_limit_reaches_the_driver_signed_and_truncated(
+    limit: int | float, sent: int
+) -> None:
+    # frame's driver sends a negative limit as abs(n) with singleBatch: true,
+    # and PyMongo builds that command from the signed limit. An absolute
+    # value would drop singleBatch and let getMore return later batches.
+    collection = _RecordingCollection()
+
+    paged_find(collection, {}, 1, limit)
+
+    assert collection.find_kwargs == {"skip": 0, "limit": sent}
 
 
 # --------------------------------------------------------------------------- #
@@ -396,6 +426,7 @@ def test_no_session_is_missing_authentication(
     assert resp.status_code == 401
     assert resp.json() == MISSING_AUTH
     assert resp.headers["www-authenticate"] == "Basic"
+
 
 
 def test_a_participant_session_is_insufficient_scope(

@@ -82,7 +82,10 @@ def _find(
     skip_sent = math.trunc(skip) if skip else 0
     if skip_sent < 0:
         raise MongoRefuses("Skip value must be non-negative")
-    limit_sent = abs(math.trunc(limit)) if limit else 0
+    # Signed: PyMongo sends a negative limit as ``limit: abs(n)`` with
+    # ``singleBatch: true`` and no ``batchSize``, the command frame's driver
+    # builds, so the server closes the cursor after its first batch.
+    limit_sent = math.trunc(limit) if limit else 0
     cursor = collection.find(flt, projection, skip=skip_sent, limit=limit_sent)
     if sort:
         cursor = cursor.sort(list(sort.items()))
