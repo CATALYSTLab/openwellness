@@ -139,6 +139,28 @@ def test_an_inactive_user_exits_4_and_inserts_nothing(
     assert frame_db["sessions"].count_documents({}) == 0
 
 
+@pytest.mark.parametrize("stored", ["false", "FALSE", "yes", 0, None])
+def test_an_is_active_compat_would_refuse_exits_4_and_inserts_nothing(
+    frame_db: Any, frame_seed: FrameSeed, capsys: pytest.CaptureFixture[str], stored: Any
+) -> None:
+    # Read as require_frame_session reads it: 'false' in any case is
+    # inactive (401 there), a value joi refuses fails the schema (500 there).
+    user_id = frame_seed.seed_admin(root=True)
+    frame_db["users"].update_one({"_id": ObjectId(user_id)}, {"$set": {"isActive": stored}})
+    assert _mint(frame_db, "--user-id", user_id) == 4
+    assert _lines(capsys) == []
+    assert frame_db["sessions"].count_documents({}) == 0
+
+
+def test_a_true_string_is_active_and_mints(
+    frame_db: Any, frame_seed: FrameSeed, capsys: pytest.CaptureFixture[str]
+) -> None:
+    user_id = frame_seed.seed_admin(root=True)
+    frame_db["users"].update_one({"_id": ObjectId(user_id)}, {"$set": {"isActive": "TRUE"}})
+    assert _mint(frame_db, "--user-id", user_id) == 0
+    assert frame_db["sessions"].count_documents({}) == 1
+
+
 @pytest.mark.parametrize(
     "argv",
     [

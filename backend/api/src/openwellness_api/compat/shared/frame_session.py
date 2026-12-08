@@ -172,7 +172,7 @@ def _hydrate(db: Any, roles: dict[str, Any]) -> dict[str, Any]:
     return hydrated
 
 
-def _joi_is_active(user: dict[str, Any]) -> bool:
+def joi_is_active(user: dict[str, Any]) -> bool:
     """``isActive: Joi.boolean().default(true)`` as ``new User(doc)`` reads it.
 
     mongo-models validates with ``convert`` and keeps the converted value
@@ -219,7 +219,7 @@ def _validate(deps: CompatDeps, session_id: str, key: str, route: str) -> FrameC
         user = _find_by_id(db, USERS, session.get("userId"))
     except InvalidId:
         raise HapiReply(internal()) from None
-    if user is None or not _joi_is_active(user):
+    if user is None or not joi_is_active(user):
         raise _unauthorized(BAD_CREDENTIALS)
     # FINDING [ASSUMED]: mongo-models validates the user against frame's Joi
     # schema when it builds the instance; a document that fails it is not

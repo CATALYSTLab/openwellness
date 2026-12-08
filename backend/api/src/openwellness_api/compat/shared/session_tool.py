@@ -22,8 +22,9 @@ holds its hash. ``browser`` names this tool, so a minted session is
 recognizable in a later session audit.
 
 Exit codes: 0 done; 2 usage (including a malformed id); 3 unknown user, or
-no such session to revoke; 4 inactive user. On 2, 3 and 4 nothing is
-written. Usage errors are found before Mongo is opened.
+no such session to revoke; 4 inactive user, or an ``isActive`` frame's user
+schema refuses (read as ``require_frame_session`` reads it). On 2, 3 and 4
+nothing is written. Usage errors are found before Mongo is opened.
 
 Runs inside the ``ow_api`` container (``docker compose exec``), which
 already holds the database credentials (T-11-14), and opens Mongo the way
@@ -42,6 +43,8 @@ from typing import Any, Final
 
 import bcrypt
 from bson import ObjectId
+
+from .frame_session import joi_is_active
 
 __all__ = ["EXIT_INACTIVE", "EXIT_OK", "EXIT_UNKNOWN", "EXIT_USAGE", "main"]
 
@@ -111,8 +114,14 @@ def _mint(db: Any, username: str | None, user_id: ObjectId | None) -> int:
     if user is None:
         print("session_tool: no such user", file=sys.stderr)
         return EXIT_UNKNOWN
-    # Joi's ``isActive: Joi.boolean().default(true)``: absent means active.
-    if not user.get("isActive", True):
+    # The same isActive reading as require_frame_session, so a minted session
+    # is one compat accepts: a refused value would 500 on every request.
+    try:
+        active = joi_is_active(user)
+    except ValueError:
+        print("session_tool: user's isActive fails frame's schema", file=sys.stderr)
+        return EXIT_INACTIVE
+    if not active:
         print("session_tool: user is not active", file=sys.stderr)
         return EXIT_INACTIVE
 
