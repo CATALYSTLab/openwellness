@@ -52,13 +52,15 @@ HAPI_HEADERS: Final[dict[str, str]] = {
 # frame's live 413 reads "Request Entity Too Large", where Node and Python
 # both say "Payload Too Large"/"Content Too Large". Covers every status the
 # event handlers, the participants route, the Google Health internal links
-# route (opserver Phase 16) and the internal revocations route (Phase 17.3) emit.
+# route (opserver Phase 16), the internal revocations route (Phase 17.3) and the
+# compat legacy-Fitbit 410s (opserver Phase 11, D-10) emit.
 _REASON: Final[dict[int, str]] = {
     400: "Bad Request",
     401: "Unauthorized",
     403: "Forbidden",
     404: "Not Found",
     409: "Conflict",
+    410: "Gone",
     412: "Precondition Failed",
     413: "Request Entity Too Large",
     415: "Unsupported Media Type",

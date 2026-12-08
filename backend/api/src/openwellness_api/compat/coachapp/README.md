@@ -1,0 +1,52 @@
+# compat/coachapp
+
+## What lives here
+
+frame's deprecated routes that only coachapp calls, served by ow at frame's
+literal paths with frame's behavior (COMPAT-02, D-21). Each route depends on
+frame's session (`require_frame_session`, D-06) or carries the
+unauthenticated marker for frame's `auth: false` routes.
+
+Coachapp-half routes so far (later plans append):
+
+- `GET /api/studies` (R2, 11-08)
+- `GET /api/studies/{id}`
+- `GET /api/summary` (R2, 11-08)
+- `GET /api/accounts/{id}` (R2, 11-08; `GET /api/accounts/my` answers the retired 404)
+- `GET /api/admin-groups/{id}` (R2, 11-08)
+- `GET /api/apps/{id}` (R2, 11-08)
+- `GET /api/statuses/{id}` (R2, 11-08)
+- `GET /api/studyComponents` (R2, 11-08)
+- `GET /api/studyComponents/{id}` (R2, 11-08)
+- `POST /api/participants`
+
+A route that coachapp and the participant apps both call goes in
+`compat/shared`, never here and in `compat/mobile` at once.
+
+## Demolition trigger
+
+- **Armed by:** coaches moving to the OpenWellness dashboard (FUT-02).
+  Before that event the trigger cannot fire, whatever the logs say.
+- **Fires on:** 30 days of zero hits on the coachapp-half routes listed
+  above, in stored logs.
+- **How to check:** run opserver's `paste/route_hits.sh` (Phase 11,
+  `.planning/phases/11-endpoint-group-migration-frame-reduction/paste/`)
+  over stored logs and filter its output to the routes listed above. It
+  counts frame's responses (`{service="api"}`). After a flip sends a prefix
+  to ow, run the same windowed, grouped count over the edge access log
+  (`{service="edge"}`) for these routes. Zero hits in every window of the
+  last 30 days, on both, fires the trigger.
+
+## How to delete
+
+Delete this directory. `tests/compat/test_compat_boundary.py` proves
+`create_app()` still imports without it: `compat/__init__.py` imports each
+half optionally (D-22). Then remove this half's prefixes from
+`CATCH_ALL_PREFIXES` and from `EXPECTED_EXEMPTIONS` in
+`tests/test_write_routes_require_auth.py` if no other half uses them, drop
+`("/api/participants", "POST")` from `EXPECTED_FRAME_SESSION_GUARDED`, and
+delete the tests of the removed routes.
+
+## Pinned by
+
+`tests/compat/test_compat_boundary.py::test_readme_triggers`

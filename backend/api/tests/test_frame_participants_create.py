@@ -1,5 +1,13 @@
 """``POST /api/participants``: auth chain, pre-checks, SG-first provisioning,
-Mongo writes, compensation and response (plan 10-07 Task 3)."""
+Mongo writes, compensation and response (plan 10-07 Task 3).
+
+Since 11-04 (D-06) the route lives in ``compat/coachapp/participants`` and
+authenticates with frame's session (``require_frame_session``), exactly as
+frame's ``auth: {strategy: 'simple', scope: 'admin'}`` route does. Every case
+drives the real ``create_app()``: ``compat_deps`` reads frame's sessions,
+users and admins from the same mongomock database the route writes, through
+the unrecorded handle so the call log holds only the route's own writes.
+"""
 
 from __future__ import annotations
 
@@ -10,19 +18,27 @@ from typing import Any
 import bcrypt
 import pytest
 from bson import ObjectId
+from fastapi import FastAPI
 from fastapi.dependencies.utils import get_flat_dependant
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pymongo.errors import DuplicateKeyError
 
+from openwellness_api.compat.coachapp.participants import (
+    FrameParticipantDeps,
+    build_frame_participant_deps,
+)
+from openwellness_api.compat.shared.deps import CompatDeps
+from openwellness_api.compat.shared.frame_session import require_frame_session
 from openwellness_api.deps.principal import ALLOW_UNAUTHENTICATED, require_write_principal
-from openwellness_api.frame_participants import build_frame_participant_deps
 from openwellness_api.main import create_app
 from openwellness_core.infrastructure.config.settings import SyncGatewaySettings
 from openwellness_core.infrastructure.drivers.sg_admin_user_repository import (
     SGAdminUserRepository,
     SyncUserProvisioningError,
 )
+
+from .compat.conftest import NODE_SESSION_KEY, NODE_SESSION_KEY_HASH, FrameSeed, NodeKey, fixed_clock
 
 PATH = "/api/participants"
 PASSWORD = "Pw-Sentinel-3141"
@@ -32,13 +48,51 @@ HAPI_JSON = "application/json; charset=utf-8"
 
 
 @pytest.fixture
+def app(participant_fakes) -> FastAPI:
+    """The production ``create_app()`` with the route's deps on the fakes.
+
+    The lifespan is not run; only the two deps it would set are installed.
+    """
+    application = create_app()
+    application.state.compat_deps = CompatDeps(
+        db=participant_fakes.raw, bucket=None, clock=fixed_clock
+    )
+    application.state.frame_participant_deps = FrameParticipantDeps(
+        db=participant_fakes.db,
+        sync_users=lambda: participant_fakes.sync_users,
+    )
+    return application
+
+
+@pytest.fixture
 def client(app) -> TestClient:
     return TestClient(app)
 
 
-def _bearer(app, user_id: str, roles: tuple[str, ...] = ("admin",)) -> dict[str, str]:
-    token = app.state.auth_container.token_service().mint_access(user_id=user_id, roles=roles)
-    return {"Authorization": f"Bearer {token}"}
+@pytest.fixture
+def seed(participant_fakes) -> FrameSeed:
+    """The 11-03 frame seed on the fakes' database (sessions minted the frame way)."""
+    return FrameSeed(participant_fakes.raw, NodeKey(key=NODE_SESSION_KEY, hash=NODE_SESSION_KEY_HASH))
+
+
+def _session(seed: FrameSeed, user_id: str) -> dict[str, str]:
+    """``Authorization: Basic`` for a fresh frame session of ``user_id``."""
+    return {"Authorization": seed.seed_session(user_id)}
+
+
+def _participant_user(fakes) -> str:
+    """A user whose only role is ``participant`` (no participants document,
+    so the route's write counts stay at zero); returns the users ``_id`` hex."""
+    user_id = ObjectId()
+    fakes.raw["users"].insert_one(
+        {
+            "_id": user_id,
+            "username": f"p{user_id}",
+            "email": f"p{user_id}@example.org",
+            "roles": {"participant": {"pid": str(ObjectId()), "pnum": "P1"}},
+        }
+    )
+    return str(user_id)
 
 
 def _body(study_id: str, **overrides: Any) -> dict[str, Any]:
@@ -54,10 +108,10 @@ def _body(study_id: str, **overrides: Any) -> dict[str, Any]:
 
 
 @pytest.fixture
-def root(app, participant_fakes):
-    """A root admin's headers and a seeded study id."""
+def root(participant_fakes, seed):
+    """A root admin's frame-session headers and a seeded study id."""
     user_id = participant_fakes.seed_root_admin()
-    return _bearer(app, user_id), participant_fakes.seed_study()
+    return _session(seed, user_id), participant_fakes.seed_study()
 
 
 def _boom(resp, status: int, error: str, message: str) -> None:
@@ -66,49 +120,93 @@ def _boom(resp, status: int, error: str, message: str) -> None:
     assert resp.json() == {"statusCode": status, "error": error, "message": message}
 
 
+def _missing_authentication(resp) -> None:
+    """frame's ``Boom.unauthorized(null, 'Basic')``."""
+    _boom(resp, 401, "Unauthorized", "Missing authentication")
+    assert resp.headers["www-authenticate"] == "Basic"
+
+
 def _nothing_happened(fakes) -> None:
     assert fakes.calls == []
     assert fakes.raw["participants"].count_documents({}) == 0
     assert fakes.sync_users.users == {}
 
 
-# --- auth chain ---------------------------------------------------------------
+# --- auth chain (D-06: frame's session, never an ow bearer) -------------------
 
 
-def test_no_bearer_is_401_with_no_sg_call_and_no_write(client, participant_fakes):
+def test_no_session_is_frames_401_with_the_basic_challenge(client, participant_fakes):
     study = participant_fakes.seed_study()
     resp = client.post(PATH, json=_body(study))
-    assert resp.status_code == 401
+    _missing_authentication(resp)
     _nothing_happened(participant_fakes)
 
 
-def test_client_principal_header_is_403(client, participant_fakes):
-    resp = client.post(PATH, json=_body(participant_fakes.seed_study()), headers={"X-Principal-Id": "x"})
-    assert resp.status_code == 403
-    _nothing_happened(participant_fakes)
+def test_an_ow_bearer_jwt_alone_is_the_same_401(client, participant_fakes):
+    from openwellness_api.auth.token_service import JwtTokenService
+    from openwellness_api.config import AuthSettings
+    from openwellness_api.deps.auth_container import default_clock
 
-
-def test_bearer_without_admin_role_is_hapi_insufficient_scope(app, client, participant_fakes):
     user_id = participant_fakes.seed_root_admin()
-    headers = _bearer(app, user_id, roles=("participant",))
+    token = JwtTokenService(settings=AuthSettings(), clock=default_clock).mint_access(
+        user_id=user_id, roles=("admin",)
+    )
+    resp = client.post(
+        PATH,
+        json=_body(participant_fakes.seed_study()),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    _missing_authentication(resp)
+    _nothing_happened(participant_fakes)
+
+
+def test_a_client_principal_header_is_not_a_credential(client, participant_fakes):
+    resp = client.post(PATH, json=_body(participant_fakes.seed_study()), headers={"X-Principal-Id": "x"})
+    _missing_authentication(resp)
+    _nothing_happened(participant_fakes)
+
+
+def test_a_participant_session_is_hapi_insufficient_scope(client, participant_fakes, seed):
+    headers = _session(seed, _participant_user(participant_fakes))
     resp = client.post(PATH, json=_body(participant_fakes.seed_study()), headers=headers)
     _boom(resp, 403, "Forbidden", "Insufficient scope")
     _nothing_happened(participant_fakes)
 
 
 @pytest.mark.parametrize("groups", [{}, {"coach": "Coach"}, None])
-def test_admin_not_in_root_group_is_hapi_403(app, client, participant_fakes, groups):
-    headers = _bearer(app, participant_fakes.seed_admin(groups))
+def test_admin_not_in_root_group_is_hapi_403(client, participant_fakes, seed, groups):
+    headers = _session(seed, participant_fakes.seed_admin(groups))
     resp = client.post(PATH, json=_body(participant_fakes.seed_study()), headers=headers)
     _boom(resp, 403, "Forbidden", "Missing required group membership.")
     _nothing_happened(participant_fakes)
 
 
-@pytest.mark.parametrize("subject", [str(ObjectId()), "not-an-object-id"])
-def test_admin_role_without_a_users_or_admins_document_is_403(app, client, participant_fakes, subject):
-    resp = client.post(PATH, json=_body(participant_fakes.seed_study()), headers=_bearer(app, subject))
-    _boom(resp, 403, "Forbidden", "Missing required group membership.")
+def test_a_session_whose_user_is_gone_is_frames_bad_credentials(client, participant_fakes, seed):
+    resp = client.post(
+        PATH, json=_body(participant_fakes.seed_study()), headers=_session(seed, str(ObjectId()))
+    )
+    _boom(resp, 401, "Unauthorized", "Bad username or password")
     _nothing_happened(participant_fakes)
+
+
+def test_an_admin_role_without_an_admins_document_is_a_500_as_in_frame(client, participant_fakes, seed):
+    # frame's requireAdminGroup reads credentials.roles.admin unguarded, so a
+    # missing admins document throws (11-03 finding, D-03).
+    user_id = ObjectId()
+    participant_fakes.raw["users"].insert_one(
+        {"_id": user_id, "username": "orphan", "roles": {"admin": {"id": str(ObjectId())}}}
+    )
+    resp = client.post(PATH, json=_body(participant_fakes.seed_study()), headers=_session(seed, str(user_id)))
+    _boom(resp, 500, "Internal Server Error", "An internal server error occurred")
+    _nothing_happened(participant_fakes)
+
+
+def test_a_root_session_creates_and_bumps_last_active(client, root, participant_fakes):
+    headers, study = root
+    resp = client.post(PATH, json=_body(study), headers=headers)
+    assert resp.status_code == 200, resp.text
+    stamped = participant_fakes.raw["sessions"].find_one({})["lastActive"]
+    assert stamped == fixed_clock().replace(tzinfo=None)
 
 
 # --- payload and validation ---------------------------------------------------
@@ -121,8 +219,8 @@ def test_malformed_json_is_hapi_400(client, root, participant_fakes):
     _nothing_happened(participant_fakes)
 
 
-def test_payload_parse_precedes_the_scope_check_as_in_hapi(app, client, participant_fakes):
-    headers = _bearer(app, participant_fakes.seed_root_admin(), roles=("participant",))
+def test_payload_parse_precedes_the_scope_check_as_in_hapi(client, participant_fakes, seed):
+    headers = _session(seed, _participant_user(participant_fakes))
     resp = client.post(PATH, content=b"{bad", headers={**headers, "content-type": "application/json"})
     _boom(resp, 400, "Bad Request", "Invalid request payload JSON format")
 
@@ -138,8 +236,8 @@ def test_invalid_payload_is_frames_production_validation_message(client, root, p
     _nothing_happened(participant_fakes)
 
 
-def test_validation_precedes_the_root_group_check(app, client, participant_fakes):
-    headers = _bearer(app, participant_fakes.seed_admin({}))
+def test_validation_precedes_the_root_group_check(client, participant_fakes, seed):
+    headers = _session(seed, participant_fakes.seed_admin({}))
     resp = client.post(PATH, json=_body(participant_fakes.seed_study(), gender=2), headers=headers)
     _boom(resp, 400, "Bad Request", "Invalid request payload input")
 
@@ -330,7 +428,7 @@ def test_users_insert_failure_deletes_the_participant_then_the_sg_user(client, r
 def test_race_loser_with_another_study_never_touches_the_winners_sg_user(
     client, root, participant_fakes, monkeypatch
 ):
-    from openwellness_api.frame_participants import create as create_module
+    from openwellness_api.compat.coachapp.participants import create as create_module
 
     headers, study_b = root
     study_a = participant_fakes.seed_study()
@@ -439,10 +537,10 @@ def test_route_is_mounted_by_create_app_guarded_and_not_exempt():
     route = routes[0]
     assert route.methods == {"POST"}
     assert not (route.openapi_extra or {}).get(ALLOW_UNAUTHENTICATED)
-    assert any(d.call is require_write_principal for d in route.dependant.dependencies)
-    assert any(
-        d.call is require_write_principal for d in get_flat_dependant(route.dependant).dependencies
-    )
+    flat = get_flat_dependant(route.dependant).dependencies
+    # D-06: frame's session, never the ow bearer guard.
+    assert any(d.call is require_frame_session for d in flat)
+    assert not any(d.call is require_write_principal for d in flat)
     assert not any(r.path.startswith("/v1/api/participants") for r in create_app().routes if isinstance(r, APIRoute))
 
 
