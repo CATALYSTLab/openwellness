@@ -9,7 +9,17 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from ..shared.routing import add_hapi_route
-from . import accounts, admin_groups, apps, participants, statuses, studies, study_components, summary
+from . import (
+    accounts,
+    admin_groups,
+    apps,
+    pages,
+    participants,
+    statuses,
+    studies,
+    study_components,
+    summary,
+)
 
 __all__ = ["build_router"]
 
@@ -50,6 +60,9 @@ def build_router() -> APIRouter:
         ["GET"],
         name="compatGetStudyComponent",
     )
+    # R3 /api/pages (11-12): its literal page routes (11-13) register
+    # inside pages.build_router(), before GET /api/pages/{pageId}.
+    router.include_router(pages.build_router())
     # POST /api/participants (D-06): frame-session guarded at its router level.
     router.include_router(participants.build_frame_participants_router())
     return router

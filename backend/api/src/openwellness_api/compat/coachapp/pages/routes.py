@@ -1,0 +1,173 @@
+"""``GET /api/pages/{pageId}``: a study's coach page (R3, 11-12).
+
+Frame: ``api/server/api/pages.js`` 455-512 (frame ``api`` @ ``59dc146``).
+
+Route: ``auth.scope: 'admin'``; ``validate.options.allowUnknown``;
+``validate.query`` (466-478): ``owner``, ``startDate``, ``endDate``,
+``studyId``, ``assignedCoachId``, ``participantNumber`` strings; ``sort``
+string, default ``'_id'``; ``order`` number ``min(-1).max(1).disallow(0)``,
+default 1; ``limit`` number, default 20; ``page`` number, default 1;
+``excludeInactive`` boolean, default false. hapi order: scope, query
+(production 400), then the ``pre`` list in order:
+
+1. ``Preware.requireAdminGroup('root')``;
+2. ``participant = Participant.findById(owner)`` (mongoose 7): an absent
+   owner reads nothing, an owner mongoose cannot cast is a CastError (hapi's
+   500), an unknown id is ``null``;
+3. ``fullQuery``: the query with ``cbAdmin`` set to the Couchbase handle
+   (a ``cbAdmin`` query key is overwritten).
+
+Handler (496-512): the study is the owner participant's
+``studyId.toString()`` (a participant with no ``studyId`` throws: 500),
+else ``studyId``; with neither, ``Boom.badRequest('Missing studyId OR valid
+owner')``. Then ``PageController.forStudy(studyId).pageFor(input, pageId)``
+with ``input.studyId`` and ``input.admin = credentials.roles.admin``.
+
+Here ``cbAdmin`` is the route's :class:`CompatDeps` (frame's Mongo, the
+Couchbase bucket and cluster), which the PageData reads go through.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Final
+
+from bson import ObjectId
+from bson.errors import InvalidId
+from fastapi import Depends, Path
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import Response
+
+from ....event_handlers.hapi import boom, internal
+from ...shared.deps import CompatDeps, get_compat_deps
+from ...shared.errors import log_compat_error
+from ...shared.frame_session import FrameCredentials, frame_scope, require_admin_group
+from ...shared.ids import mongoose_object_id
+from ...shared.joi import MISSING, JoiError, Schema, j_number, j_string, query_dependency
+from ...shared.js_json import JsJSONResponse
+from .registry import controller_for
+
+__all__ = ["MISSING_STUDY_MESSAGE", "PATH", "QUERY", "get_page"]
+
+PATH: Final = "/api/pages/{pageId}"
+MISSING_STUDY_MESSAGE: Final = "Missing studyId OR valid owner"
+
+
+class _Order(Schema):
+    """``Joi.number().min(-1).max(1).disallow(0).default(1)``."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.default(1)
+        self._number = j_number()
+
+    def _check(self, value: Any, path: str) -> Any:
+        number = self._number.validate(value, path)
+        if number == 0:
+            raise JoiError("any.invalid", path)
+        if number < -1:
+            raise JoiError("number.min", path)
+        if number > 1:
+            raise JoiError("number.max", path)
+        return number
+
+
+class _Boolean(Schema):
+    """``Joi.boolean()`` (Joi 17, insensitive): ``'true'``/``'false'`` in any case."""
+
+    def _coerce(self, value: Any) -> Any:
+        if isinstance(value, str):
+            lowered = value.lower()
+            if lowered == "true":
+                return True
+            if lowered == "false":
+                return False
+        return value
+
+    def _check(self, value: Any, path: str) -> Any:
+        if not isinstance(value, bool):
+            raise JoiError("boolean.base", path)
+        return value
+
+
+# pages.js 466-478, in frame's key order.
+QUERY: Final[dict[str, Schema]] = {
+    "owner": j_string(),
+    "startDate": j_string(),
+    "endDate": j_string(),
+    "sort": j_string().default("_id"),
+    "order": _Order(),
+    "limit": j_number(20),
+    "page": j_number(1),
+    "studyId": j_string(),
+    "assignedCoachId": j_string(),
+    "participantNumber": j_string(),
+    "excludeInactive": _Boolean().default(False),
+}
+
+
+class _Internal(Exception):
+    """frame throws here: hapi's 500, after one compat_error line."""
+
+    def __init__(self, step: str, exc: BaseException) -> None:
+        super().__init__(step)
+        self.step = step
+        self.exc = exc
+
+
+def _participant(deps: CompatDeps, owner: Any) -> dict[str, Any] | None:
+    """The ``participant`` pre: ``Participant.findById(owner)``."""
+    if owner is MISSING:
+        # findById(undefined) is findOne({_id: null}): no participant.
+        return None
+    try:
+        oid = mongoose_object_id(owner)
+    except InvalidId as exc:
+        raise _Internal("participant", exc) from None
+    found: dict[str, Any] | None = deps.db["participants"].find_one({"_id": oid})
+    return found
+
+
+def _owner_study(participant: dict[str, Any]) -> str:
+    """``participant.studyId.toString()`` on the mongoose document.
+
+    The schema types ``studyId`` as an ObjectId: a stored id or castable
+    string reads as its hex; anything else is unset or ``null`` on the
+    document, and ``toString`` throws.
+    """
+    value = participant.get("studyId")
+    if isinstance(value, ObjectId):
+        return str(value)
+    try:
+        return str(mongoose_object_id(value))
+    except InvalidId as exc:
+        raise _Internal("participant", TypeError(type(exc).__name__)) from None
+
+
+def _page(deps: CompatDeps, query: dict[str, Any], creds: FrameCredentials, page_id: str) -> Response:
+    try:
+        participant = _participant(deps, query.get("owner", MISSING))
+        study_id = query.get("studyId", MISSING)
+        if participant is not None:
+            study_id = _owner_study(participant)
+    except _Internal as failure:
+        log_compat_error(route=PATH, step=failure.step, exc=failure.exc)
+        return internal()
+    if study_id is MISSING or not study_id:
+        return boom(400, MISSING_STUDY_MESSAGE)
+    controller = controller_for(study_id)
+    page_input = dict(query)
+    page_input["cbAdmin"] = deps
+    page_input["studyId"] = study_id
+    page_input["admin"] = creds.roles.get("admin")
+    page = controller.page_for(page_input, page_id)
+    return JsJSONResponse(page)
+
+
+async def get_page(
+    page_id: Annotated[str, Path(alias="pageId")],
+    _scope: Annotated[FrameCredentials, Depends(frame_scope("admin"))],
+    query: Annotated[dict[str, Any], Depends(query_dependency(QUERY, allow_unknown=True))],
+    creds: Annotated[FrameCredentials, Depends(require_admin_group("root"))],
+    deps: Annotated[CompatDeps, Depends(get_compat_deps)],
+) -> Response:
+    return await run_in_threadpool(_page, deps, query, creds, page_id)
