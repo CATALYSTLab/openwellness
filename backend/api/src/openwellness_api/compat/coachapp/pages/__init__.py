@@ -25,5 +25,12 @@ def build_router() -> APIRouter:
     """
     router = APIRouter()
     add_hapi_route(router, routes.DAILY_FTMB_PATH, routes.get_daily_ftmb, ["GET"], name="compatGetDailyFtmb")
+    add_hapi_route(
+        router,
+        routes.WEEKLY_FTMB_PATH,
+        routes.get_weekly_breakdown_ftmb,
+        ["GET"],
+        name="compatGetWeeklyBreakdownFtmb",
+    )
     add_hapi_route(router, routes.PATH, routes.get_page, ["GET"], name="compatGetPage")
     return router

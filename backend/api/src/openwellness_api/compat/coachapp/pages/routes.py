@@ -46,6 +46,9 @@ so ``pages.build_router`` registers them first (Pitfall 3).
 
 - ``GET /api/pages/daily/ftmb`` (423-451): ``[FTMBDaily.generateHeader()]
   .concat(fetchDayData(owner, start, end))`` (:mod:`.ftmb`).
+- ``GET /api/pages/weeklyBreakdown/ftmb`` (196-224):
+  ``[FTMBWeekly.generateHeader()].concat(fetchWeeklyFTMB(owner, start,
+  end))`` (:mod:`.ftmb`).
 """
 
 from __future__ import annotations
@@ -68,7 +71,7 @@ from ...shared.joi import MISSING, JoiError, Schema, j_number, j_string, query_d
 from ...shared.js_json import JsJSONResponse
 from .components import js_plain
 from .couch import ReadFailed
-from .ftmb import FtmbDaily, fetch_day_data
+from .ftmb import FtmbDaily, FtmbWeekly, fetch_day_data, fetch_weekly_ftmb
 from .registry import controller_for
 
 __all__ = [
@@ -78,13 +81,16 @@ __all__ = [
     "PAGE_ERROR_MESSAGE",
     "PATH",
     "QUERY",
+    "WEEKLY_FTMB_PATH",
     "get_daily_ftmb",
     "get_page",
+    "get_weekly_breakdown_ftmb",
     "literal_reply",
 ]
 
 PATH: Final = "/api/pages/{pageId}"
 DAILY_FTMB_PATH: Final = "/api/pages/daily/ftmb"
+WEEKLY_FTMB_PATH: Final = "/api/pages/weeklyBreakdown/ftmb"
 MISSING_STUDY_MESSAGE: Final = "Missing studyId OR valid owner"
 # D-12: the fixed message for frame's Boom.badRequest(error) (pages.js:510).
 PAGE_ERROR_MESSAGE: Final = "Page could not be generated."
@@ -270,3 +276,21 @@ async def get_daily_ftmb(
 ) -> Response:
     """``GET /api/pages/daily/ftmb`` (``pages.js`` 423-451)."""
     return await run_in_threadpool(_daily_ftmb, deps, query)
+
+
+def _weekly_ftmb(deps: CompatDeps, query: dict[str, Any]) -> Response:
+    def build() -> list[Any]:
+        rows = fetch_weekly_ftmb(deps, query["owner"], query["start"], query["end"])
+        return [FtmbWeekly.generate_header(), *rows]
+
+    return literal_reply(WEEKLY_FTMB_PATH, build)
+
+
+async def get_weekly_breakdown_ftmb(
+    _scope: Annotated[FrameCredentials, Depends(frame_scope("admin"))],
+    query: Annotated[dict[str, Any], Depends(query_dependency(LITERAL_QUERY))],
+    _group: Annotated[FrameCredentials, Depends(require_admin_group("root"))],
+    deps: Annotated[CompatDeps, Depends(get_compat_deps)],
+) -> Response:
+    """``GET /api/pages/weeklyBreakdown/ftmb`` (``pages.js`` 196-224)."""
+    return await run_in_threadpool(_weekly_ftmb, deps, query)
