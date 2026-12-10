@@ -44,6 +44,7 @@ from ...shared.frame_session import FrameCredentials, frame_scope, require_admin
 from ...shared.ids import mongoose_object_id
 from ...shared.joi import MISSING, JoiError, Schema, j_number, j_string, query_dependency
 from ...shared.js_json import JsJSONResponse
+from .components import js_plain
 from .registry import controller_for
 
 __all__ = ["MISSING_STUDY_MESSAGE", "PATH", "QUERY", "get_page"]
@@ -160,7 +161,7 @@ def _page(deps: CompatDeps, query: dict[str, Any], creds: FrameCredentials, page
     page_input["studyId"] = study_id
     page_input["admin"] = creds.roles.get("admin")
     page = controller.page_for(page_input, page_id)
-    return JsJSONResponse(page)
+    return JsJSONResponse(js_plain(page))
 
 
 async def get_page(

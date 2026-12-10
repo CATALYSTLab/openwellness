@@ -1,26 +1,539 @@
 """frame's base ``PageData`` (R3, 11-12).
 
 Frame: ``api/server/models/pages/pageData.js`` (890 lines, frame ``api`` @
-``59dc146``). The base class has no page ids (``this.pageIDs = {}``, line
-46) and its ``fetchFor`` fetches nothing (402-404).
+``59dc146``). A PageData is built from the route's input (constructor
+36-47), fetches what one page id needs in ``fetchFor(pageId)``, and offers
+the getters and helpers the study PageViews read.
+
+The base class has no page ids (``this.pageIDs = {}``, line 46) and its
+``fetchFor`` fetches nothing (402-404), so a study with no controller
+renders the base PageView's empty content for every page id.
+
+Ported here (datastore-free, used by the study controllers):
+
+* constructor 42-47; ``fetchFor`` 402-404; ``fetchGoalFor`` 411-427;
+  ``fetchInputs`` 433-438; ``_validateInputFor`` 446-447;
+* getters 49-394: ``coachLastFirstName``, ``fitbitStatus``,
+  ``googleDataReceived``, ``googleFitbitStatus``, ``combinedActivity``,
+  ``combinedSleep``, ``datesByDay``, the step and MVPA sums, the goal
+  getters, ``isFitbitConnected``/``MissingPermissions``/``Valid``,
+  ``latestCondition``, ``latestGoal``, ``latestWeight``,
+  ``earliestWeight``, ``participantNum``, ``startWeight``, ``week``;
+* helpers 454-500: ``dateRange``, ``formatDate``, ``formatTime``,
+  ``militaryToStandardTime``, ``roundIfDecimal``.
+
+Not ported here: the datastore readers (``fetchActigraphRecords`` through
+``fetchWeights``, 505-888), which only the study controllers call. They are
+recorded in 11-12-SUMMARY.md for the D-26 slot plans.
+
+Conventions. frame sets the fetched fields on the instance (``this.fitbit``,
+``this.goals``...); here they are snake-case attributes a subclass sets
+(``fitbit``, ``goals``, ``fitbit_records``, ``user_sleep``,
+``fitbit_sleep_sessions``, ``start_date``...), each absent until fetched.
+Documents stay dicts with frame's field names. ``fitbit`` is ``None`` when
+frame's is ``undefined`` (frame never stores ``null`` there). A property
+JavaScript reads as ``undefined`` is ``MISSING``; reading a property of
+``null``/``undefined`` raises ``TypeError``, as JavaScript does (a page error,
+D-12). ``start_date``/``end_date`` are aware datetimes standing for frame's
+Moments, in their own zone. JavaScript's ``+`` is :func:`..summary.js_add`.
 """
 
 from __future__ import annotations
 
-from typing import Any
+import functools
+import math
+import re
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any, Final
 
-__all__ = ["PageData"]
+from ....event_handlers.hapi import js_length, js_string
+from ...shared.joi import MISSING
+from ..summary import frame_zone, js_add
+from .components import js_truthy
+from .moment import (
+    add_days,
+    format_moment,
+    from_unix,
+    from_value,
+    js_to_number,
+    parse_utc_ymdhms,
+)
+
+__all__ = ["PageData", "js_keys", "js_parse_int", "js_prop", "to_fixed"]
+
+_NOT_FOUND: Final = object()
+_ARRAY_INDEX: Final = re.compile(r"0|[1-9]\d*")
+_JS_WS: Final = " \t\n\v\f\r                 　﻿"
+
+
+def js_prop(value: Any, key: str) -> Any:
+    """``value[key]``: ``TypeError`` on null/undefined, ``MISSING`` when absent."""
+    if value is None or value is MISSING:
+        raise TypeError(f"Cannot read properties of {js_string(value)} (reading '{key}')")
+    if isinstance(value, dict):
+        return value.get(key, MISSING)
+    if key == "length" and isinstance(value, (str, list, tuple)):
+        return len(value)
+    return MISSING
+
+
+def js_keys(obj: dict[str, Any]) -> list[str]:
+    """``Object.keys``: array-index keys ascending, then the rest in insertion order."""
+    keys = [str(k) for k in obj]
+    index = sorted(
+        (k for k in keys if _ARRAY_INDEX.fullmatch(k) and int(k) < 2**32 - 1), key=int
+    )
+    return index + [k for k in keys if k not in set(index)]
+
+
+def js_parse_int(value: Any) -> int | float:
+    """``parseInt(value)`` (no radix): leading integer, ``0x`` hex, else NaN."""
+    text = js_add("", value).lstrip(_JS_WS)
+    sign = 1
+    if text[:1] in "+-" and text:
+        sign = -1 if text[0] == "-" else 1
+        text = text[1:]
+    base, digits = 10, "0123456789"
+    if text[:2].lower() == "0x":
+        base, digits, text = 16, "0123456789abcdef", text[2:]
+    run = ""
+    for char in text:
+        if char.lower() not in digits:
+            break
+        run += char
+    if not run:
+        return math.nan
+    return sign * int(run, base)
+
+
+def to_fixed(value: float, digits: int) -> str:
+    """``Number.prototype.toFixed(digits)`` on the exact double, ties away from zero."""
+    if math.isnan(value):
+        return "NaN"
+    if abs(value) >= 1e21 or math.isinf(value):
+        return js_string(value)
+    quantum = Decimal(1).scaleb(-digits)
+    rounded = Decimal(value).quantize(quantum, rounding=ROUND_HALF_UP)
+    text = f"{abs(rounded):.{digits}f}"
+    return ("-" if value < 0 else "") + text
+
+
+def _js_compare(a: dict[str, Any], b: dict[str, Any]) -> int:
+    """``(a, b) => a.sortDate - b.sortDate`` as Array.prototype.sort reads it."""
+    diff = a["sortDate"] - b["sortDate"]
+    if math.isnan(diff) or diff == 0:
+        return 0
+    return -1 if diff < 0 else 1
+
+
+def _date_time_value(value: Any) -> float:
+    """``new Date(value).getTime()`` for a number or an ISO 8601 string, else NaN.
+
+    A date-only ISO string is UTC midnight; a date-time without an offset is
+    local, as ECMAScript's Date parse reads them. Other strings (V8's
+    implementation-specific fallbacks) read as NaN here.
+    """
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    if not isinstance(value, str):
+        return math.nan
+    text = value.strip()
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            parsed = datetime.fromisoformat(text + "T00:00:00+00:00")
+        else:
+            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=frame_zone())
+    except ValueError:
+        return math.nan
+    return float(math.trunc(parsed.timestamp() * 1000))
 
 
 class PageData:
     """``PageData``: what a page needs, fetched for one page id."""
 
+    # The fields frame's readers set (505-888), declared only: each stays
+    # unset (``field()`` reads ``MISSING``) until a fetch assigns it.
+    owner: Any
+    start_date: Any
+    end_date: Any
+    participant: Any
+    user: Any
+    coach: Any
+    settings: Any
+    fitbit: Any
+    fitbit_records: Any
+    fitbit_heart_records: Any
+    fitbit_sleep: Any
+    fitbit_sleep_sessions: Any
+    activities: Any
+    user_sleep: Any
+    user_stress: Any
+    foods: Any
+    goals: Any
+    conditions: Any
+    weights: Any
+    sessions: Any
+    sessions_by_type: Any
+    survey_results: Any
+    daily_states: Any
+    a_records: Any
+    participants_page: Any
+
     def __init__(self, page_input: dict[str, Any] | None = None) -> None:
         page_input = page_input if page_input is not None else {}
-        self.study_id = page_input.get("studyId")
-        self.cb_admin = page_input.get("cbAdmin")
-        self.admin = page_input.get("admin")
+        self.study_id = page_input.get("studyId", MISSING)
+        self.cb_admin = page_input.get("cbAdmin", MISSING)
+        self.admin = page_input.get("admin", MISSING)
         self.page_ids: dict[str, Any] = {}
+
+    def field(self, name: str) -> Any:
+        """``this.<field>``: ``MISSING`` until a fetch sets it."""
+        return getattr(self, name, MISSING)
+
+    # ----------------------------------------------------------------- getters
+
+    @property
+    def coach_last_first_name(self) -> Any:
+        """``coachLastFirstName`` (49-55)."""
+        coach = self.field("coach")
+        if js_truthy(coach):
+            name = js_prop(coach, "name")
+            return js_add(js_add(js_add("", js_prop(name, "last")), ", "), js_prop(name, "first"))
+        return "Unknown"
+
+    @property
+    def fitbit_status(self) -> Any:
+        """``fitbitStatus`` (57-83)."""
+        status: Any = ""
+        valid = self.is_fitbit_valid
+        validity = True if valid is None else valid
+        if validity is True:
+            fitbit = self.field("fitbit")
+            if js_prop(fitbit, "provider") == "googleHealth":
+                return self.google_fitbit_status
+            subscription = js_prop(fitbit, "subscriptionId")
+            if not js_truthy(subscription) or subscription is None:
+                return "Invalid Sub. Id"
+            devices = js_prop(fitbit, "devices")
+            count = js_prop(devices, "length")
+            if isinstance(count, int) and count > 1:
+                return "More than one device connected"
+            else:
+                error = js_prop(devices, "error")
+                if js_truthy(error):
+                    status = js_prop(error, "status")
+                else:
+                    if not isinstance(devices, list):
+                        raise TypeError("fitbit.devices.forEach is not a function")
+                    for device in devices:
+                        synced = format_moment(
+                            parse_utc_ymdhms(js_prop(device, "lastSyncTime")), "MMM Do LT"
+                        )
+                        status = js_add(js_add(js_prop(device, "deviceVersion"), " synced "), synced)
+        else:
+            status = validity
+        return status
+
+    @property
+    def google_data_received(self) -> str | None:
+        """``googleDataReceived`` (89-92): ``lastSyncAt`` as local ``MMM Do LT``."""
+        last = js_prop(self.field("fitbit"), "lastSyncAt")
+        if last is None or last is MISSING:
+            return None
+        return format_moment(from_unix(last), "MMM Do LT")
+
+    @property
+    def google_fitbit_status(self) -> str:
+        """``googleFitbitStatus`` (99-103)."""
+        received = self.google_data_received
+        if received is None:
+            return "Google Health"
+        return "Data received " + received + " (Google Health)"
+
+    @property
+    def combined_activity(self) -> list[dict[str, Any]]:
+        """``combinedActivity`` (109-131): records and activities by ``sortDate``."""
+        combined: list[dict[str, Any]] = []
+        for record in self.field("fitbit_records"):
+            combined.append(
+                {**record, "sortDate": _date_time_value(js_prop(record, "fitbitDate"))}
+            )
+        for activity in self.field("activities"):
+            combined.append(
+                {**activity, "sortDate": js_to_number(js_prop(activity, "date")) * 1000}
+            )
+        combined.sort(key=functools.cmp_to_key(_js_compare))
+        return combined
+
+    @property
+    def combined_sleep(self) -> list[Any]:
+        """``combinedSleep`` (137-166): grouped by date key, keys in string order."""
+        by_date: dict[str, list[Any]] = {}
+        for sleep in self.field("user_sleep"):
+            by_date.setdefault(js_add("", js_prop(sleep, "sleepDate")), []).append(sleep)
+        for session in self.field("fitbit_sleep_sessions"):
+            by_date.setdefault(js_add("", js_prop(session, "dateOfSleep")), []).append(session)
+        combined: list[Any] = []
+        for key in sorted(by_date, key=lambda k: k.encode("utf-16-be", "surrogatepass")):
+            combined.extend(by_date[key])
+        return combined
+
+    @property
+    def dates_by_day(self) -> list[str]:
+        """``datesByDay`` (172-181): each ``YYYY-MM-DD`` from start to end."""
+        current = from_value(self.field("start_date"))
+        end = from_value(self.field("end_date"))
+        dates: list[str] = []
+        if current is None or end is None:
+            return dates
+        while current <= end:
+            dates.append(format_moment(current, "YYYY-MM-DD"))
+            current = add_days(current, 1)
+        return dates
+
+    @property
+    def fitbit_steps(self) -> Any:
+        """``fitbitSteps`` (183-189)."""
+        total: Any = 0
+        for record in self.field("fitbit_records"):
+            total = js_add(total, js_prop(record, "steps"))
+        return total
+
+    @property
+    def manual_steps(self) -> Any:
+        """``manualSteps`` (191-200)."""
+        steps: Any = 0
+        activities = self.field("activities")
+        values = list(activities.values()) if isinstance(activities, dict) else list(activities)
+        for record in values:
+            if record is not None:
+                steps = js_add(steps, js_prop(record, "steps"))
+        return steps
+
+    @property
+    def total_steps(self) -> Any:
+        """``totalSteps`` (202-204)."""
+        return js_add(self.fitbit_steps, self.manual_steps)
+
+    @property
+    def fitbit_mvpa_minutes(self) -> Any:
+        """``fitbitMVPAMinutes`` (206-210)."""
+        total: Any = 0
+        for record in self.field("fitbit_records"):
+            minutes = js_add(js_prop(record, "fairlyActiveMinutes"), js_prop(record, "veryActiveMinutes"))
+            total = js_add(total, minutes)
+        return total
+
+    @property
+    def manual_mvpa_minutes(self) -> Any:
+        """``manualMVPAMinutes`` (212-216): MET of 3 or more."""
+        total: Any = 0
+        for record in self.field("activities"):
+            met = js_prop(record, "met")
+            if met is not None and met is not MISSING and js_to_number(met) >= 3:
+                total = js_add(total, js_prop(record, "mvpa"))
+        return total
+
+    @property
+    def total_mvpa_minutes(self) -> Any:
+        """``totalMVPAMinutes`` (221-223)."""
+        return js_add(self.fitbit_mvpa_minutes, self.manual_mvpa_minutes)
+
+    def _goal_field(self, field: str) -> Any:
+        goal = self.latest_goal
+        if js_truthy(goal) and js_truthy(js_prop(goal, field)):
+            return js_prop(goal, field)
+        return 0
+
+    @property
+    def goal_calories(self) -> Any:
+        """``goalCalories`` (225-231)."""
+        return self._goal_field("calories")
+
+    @property
+    def goal_fat(self) -> Any:
+        """``goalFat`` (233-239)."""
+        return self._goal_field("fat")
+
+    @property
+    def goal_minutes(self) -> int | float:
+        """``goalMinutes`` (241-247): ``parseInt(goal.activity)``, else -1."""
+        goal = self.latest_goal
+        if js_truthy(goal):
+            return js_parse_int(js_prop(goal, "activity"))
+        return -1
+
+    @property
+    def goal_protein(self) -> Any:
+        """``goalProtein`` (249-255)."""
+        return self._goal_field("protein")
+
+    @property
+    def goal_weight(self) -> Any:
+        """``goalWeight`` (257-263)."""
+        return self._goal_field("weight")
+
+    @property
+    def goal_steps(self) -> Any:
+        """``goalSteps`` (265-271)."""
+        return self._goal_field("steps")
+
+    @property
+    def is_fitbit_connected(self) -> bool:
+        """``isFitbitConnected`` (277-279): a ``fitbit`` was found."""
+        fitbit = self.field("fitbit")
+        return fitbit is not None and fitbit is not MISSING
+
+    @property
+    def is_fitbit_missing_permissions(self) -> Any:
+        """``isFitbitMissingPermissions`` (286-298)."""
+        if not self.is_fitbit_connected:
+            return "No Fitbit credentials"
+        fitbit = self.field("fitbit")
+        scopes = js_prop(fitbit, "missingScopes")
+        if js_prop(fitbit, "provider") == "googleHealth":
+            return js_add("Missing Google Health scopes: ", scopes) if js_truthy(scopes) else None
+        if scopes is not None:
+            length = js_length(scopes) if scopes is not MISSING else js_prop(scopes, "length")
+            if isinstance(length, int) and not isinstance(length, bool) and length > 0:
+                return js_add("Missing Fitbit scopes: ", scopes)
+        return None
+
+    @property
+    def is_fitbit_valid(self) -> Any:
+        """``isFitbitValid`` (305-317): ``None`` when valid, else the reason."""
+        if not self.is_fitbit_connected:
+            return "No Fitbit credentials"
+        reason = js_prop(self.field("fitbit"), "googleHealthReason")
+        if js_truthy(reason):
+            return reason
+        missing = self.is_fitbit_missing_permissions
+        if js_truthy(missing):
+            return missing
+        return None
+
+    @property
+    def latest_condition(self) -> Any:
+        """``latestCondition`` (319-324)."""
+        conditions = self.field("conditions")
+        if js_truthy(conditions) and len(conditions) > 0:
+            return conditions[-1]
+        return None
+
+    @property
+    def latest_goal(self) -> Any:
+        """``latestGoal`` (335-352): last of an array, last key of an object."""
+        goals = self.field("goals")
+        if not js_truthy(goals):
+            return None
+        if isinstance(goals, list):
+            return goals[-1] if goals else None
+        if isinstance(goals, dict):
+            keys = js_keys(goals)
+            return goals[keys[-1]] if keys else None
+        return None
+
+    @property
+    def latest_weight(self) -> Any:
+        """``latestWeight`` (354-359)."""
+        weights = self.field("weights")
+        if js_truthy(weights) and len(weights) > 0:
+            return weights[-1]
+        return -1
+
+    @property
+    def earliest_weight(self) -> Any:
+        """``earliestWeight`` (361-366): ``undefined`` when there is none."""
+        weights = self.field("weights")
+        if js_truthy(weights) and len(weights) > 0:
+            return weights[0]
+        return None
+
+    @property
+    def participant_num(self) -> Any:
+        """``participantNum`` (368-373)."""
+        participant = self.field("participant")
+        if js_truthy(participant):
+            return js_prop(participant, "participantNumber")
+        return ""
+
+    @property
+    def start_weight(self) -> Any:
+        """``startWeight`` (375-380)."""
+        participant = self.field("participant")
+        if js_truthy(participant) and js_truthy(js_prop(participant, "startWeight")):
+            return js_prop(participant, "startWeight")
+        return -1
+
+    @property
+    def week(self) -> Any:
+        """``week`` (386-394): the first condition's week, else ``'no condition'``."""
+        conditions = self.field("conditions")
+        first = conditions[0] if isinstance(conditions, list) and conditions else MISSING
+        if first is not MISSING:
+            if not isinstance(first, dict):
+                raise TypeError("Cannot use 'in' operator to search for 'week'")
+            if "week" in first:
+                return first["week"]
+        return "no condition"
+
+    # ---------------------------------------------------------------- methods
 
     def fetch_for(self, page_id: str) -> None:
         """``fetchFor``: the base fetches nothing (402-404)."""
+
+    def fetch_goal_for(self, metric: Any) -> Any:
+        """``fetchGoalFor`` (411-427)."""
+        getters = {
+            "calories": "goal_calories",
+            "fat": "goal_fat",
+            "protein": "goal_protein",
+            "weight": "goal_weight",
+            "steps": "goal_steps",
+        }
+        name = getters.get(metric) if isinstance(metric, str) else None
+        return getattr(self, name) if name is not None else None
+
+    def fetch_inputs(self) -> dict[str, Any]:
+        """``fetchInputs`` (433-438): the inputs a child PageData is built from."""
+        return {"studyId": self.study_id, "cbAdmin": self.cb_admin}
+
+    def validate_input_for(self, page_id: str) -> None:
+        """``_validateInputFor``: the base accepts any input (446-447)."""
+
+    def date_range(self, fmt: str = "M/D/YYYY") -> str:
+        """``dateRange`` (454-461): first and last of ``datesByDay``, local."""
+        dates = self.dates_by_day
+        first = from_value(dates[0] if dates else MISSING)
+        last = from_value(dates[-1] if dates else MISSING)
+        return f"{format_moment(first, fmt)} - {format_moment(last, fmt)}"
+
+    def format_date(self, fmt: str, date: Any) -> str:
+        """``formatDate`` (463-465): ``Moment.unix(date).format(fmt)``."""
+        return format_moment(from_unix(date), fmt)
+
+    def format_time(self, fmt: str, time: Any) -> str:
+        """``formatTime`` (467-469): ``Moment(time).format(fmt)``."""
+        return format_moment(from_value(time), fmt)
+
+    def military_to_standard_time(self, military_time: str) -> str:
+        """``militaryToStandardTime`` (471-490): ``'13:05'`` to ``'01:05 PM'``."""
+        parts = military_time.split(":")
+        if len(parts) < 2:
+            raise TypeError("Cannot read properties of undefined (reading 'padStart')")
+        hour = js_parse_int(parts[0])
+        ampm = "PM" if not math.isnan(hour) and hour >= 12 else "AM"
+        shown = 12 if math.isnan(hour) or hour % 12 == 0 else int(math.fmod(hour, 12))
+        return f"{js_string(shown).rjust(2, '0')}:{parts[1].rjust(2, '0')} {ampm}"
+
+    def round_if_decimal(self, num: Any) -> Any:
+        """``roundIfDecimal`` (492-500): ``toFixed(2)`` when ``num % 1 !== 0``."""
+        number = js_to_number(num)
+        if math.isnan(number) or math.isinf(number) or math.fmod(number, 1) != 0:
+            if isinstance(num, str) or not isinstance(num, (int, float)):
+                raise TypeError("num.toFixed is not a function")
+            return to_fixed(float(num), 2)
+        return num
