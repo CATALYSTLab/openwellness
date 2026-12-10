@@ -62,15 +62,15 @@ from ..summary import js_add
 from .components import js_truthy
 from .couch import (
     ReadFailed,
+    calculate_week_number,
     docs_by_id,
     goals_for_participant,
     js_string_key,
     keyspace_of,
     require_docs,
-    user_settings,
+    settings_start_date,
     view_rows,
 )
-from .couch import calculate_week_number as calculate_week_number
 from .moment import (
     add_days,
     end_of_isoweek,
@@ -94,6 +94,7 @@ __all__ = [
     "FtmbWeekly",
     "fetch_day_data",
     "fetch_weekly_ftmb",
+    "iso_week_window",
     "participant_group_for",
 ]
 
@@ -637,7 +638,7 @@ class FtmbParticipantList(FtmbDatum):
 # --------------------------------------------------------------------------- #
 
 
-def _window(start: Any, end: Any) -> tuple[datetime, datetime]:
+def iso_week_window(start: Any, end: Any) -> tuple[datetime, datetime]:
     """``Moment.unix(start).startOf('isoweek')``, ``Moment.unix(end).endOf('isoweek')``."""
     first, last = from_unix(start), from_unix(end)
     if first is None or last is None:
@@ -647,21 +648,10 @@ def _window(start: Any, end: Any) -> tuple[datetime, datetime]:
 
 def fetch_day_data(deps: CompatDeps, owner: str, start: Any, end: Any) -> list[list[Any]]:
     """``fetchDayData(owner, startWeek, endWeek)`` (``pages.js`` 153-159)."""
-    first, last = _window(start, end)
+    first, last = iso_week_window(start, end)
     datum = FtmbDaily(owner, -1, first, last)
     datum.fetch(deps)
     return datum.generate_displayed()
-
-
-def settings_start_date(deps: CompatDeps, owner: str) -> Any:
-    """``UserSettings.fetch(owner)[0][bucket].startDate``; no settings rejects."""
-    rows = user_settings(deps, owner)
-    if not rows:
-        raise ReadFailed("user_settings", LookupError("no UserSettings for the owner"))
-    try:
-        return js_prop(js_prop(rows[0], keyspace_of(deps)), "startDate")
-    except TypeError as exc:
-        raise ReadFailed("user_settings", exc) from exc
 
 
 def fetch_weekly_ftmb(deps: CompatDeps, owner: str, start: Any, end: Any) -> list[list[Any]]:
@@ -671,7 +661,7 @@ def fetch_weekly_ftmb(deps: CompatDeps, owner: str, start: Any, end: Any) -> lis
     start week after the end week throws (a ``ReferenceError`` in frame: the
     message reads ``startWeek`` before its ``let``): hapi's 500.
     """
-    first, last = _window(start, end)
+    first, last = iso_week_window(start, end)
     start_date = settings_start_date(deps, owner)
     start_num = calculate_week_number(start_date, unix(first))
     end_num = calculate_week_number(start_date, unix(last))

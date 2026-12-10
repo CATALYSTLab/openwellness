@@ -69,6 +69,7 @@ __all__ = [
     "keyspace_of",
     "n1ql_rows",
     "require_docs",
+    "settings_start_date",
     "unix_or_nan",
     "user_settings",
     "view_rows",
@@ -222,6 +223,21 @@ def conditions_by_week(deps: CompatDeps, owner: str, start_week: Any, end_week: 
 def user_settings(deps: CompatDeps, owner: str) -> list[Any]:
     """``UserSettings.fetch(owner)`` (``user-settings.js`` 37-54): ``SELECT *`` rows."""
     return n1ql_rows(deps, "N1QL_USER_SETTINGS", N1QL_USER_SETTINGS, {"owner": owner})
+
+
+def settings_start_date(deps: CompatDeps, owner: str) -> Any:
+    """``UserSettings.fetch(owner)[0][bucket].startDate``; no settings rejects.
+
+    ``pages.js`` 36-44 and 123-129: frame throws ``No User Settings for
+    participant <owner>`` (hapi's 500) when the owner has none.
+    """
+    rows = user_settings(deps, owner)
+    if not rows:
+        raise ReadFailed("user_settings", LookupError("no UserSettings for the owner"))
+    try:
+        return js_prop(js_prop(rows[0], keyspace_of(deps)), "startDate")
+    except TypeError as exc:
+        raise ReadFailed("user_settings", exc) from exc
 
 
 def calculate_week_number(start_date: Any, compare_date: Any) -> int | float:

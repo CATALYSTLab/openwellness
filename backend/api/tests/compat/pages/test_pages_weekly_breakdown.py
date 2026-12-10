@@ -253,7 +253,9 @@ def test_every_failure_is_hapis_500_with_one_compat_error_line(
     lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
     assert len(lines) == 1
     assert lines[0].startswith(f"compat_error route=/api/pages/weeklyBreakdown step={step} error=")
-    assert "down" not in caplog.text
+    # The exception text never reaches the log ("weeklyBreakdown" has "down").
+    assert "view engine down" not in caplog.text
+    assert "query service down" not in caplog.text
 
 
 def test_the_start_week_after_the_end_week_is_hapis_500(

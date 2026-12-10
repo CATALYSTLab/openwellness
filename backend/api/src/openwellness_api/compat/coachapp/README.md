@@ -21,6 +21,11 @@ Coachapp-half routes so far (later plans append):
 - `GET /api/pages/{pageId}` (R3, 11-12; `pages/`). The study controllers
   ported so far are listed in `pages/registry.py` `PORTED`; every other study
   gets frame's base `PageController` (D-26).
+- `GET /api/pages/daily/ftmb` and `GET /api/pages/weeklyBreakdown/ftmb`
+  (R3, 11-13; `pages/routes.py` over `pages/ftmb.py`): frame's FTMBDaily and
+  FTMBWeekly rows.
+- `GET /api/pages/weeklyBreakdown` (R3, 11-13; `pages/weekly_breakdown.py`):
+  the goal and condition per week.
 - `POST /api/participants`
 
 A route that coachapp and the participant apps both call goes in

@@ -49,6 +49,7 @@ so ``pages.build_router`` registers them first (Pitfall 3).
 - ``GET /api/pages/weeklyBreakdown/ftmb`` (196-224):
   ``[FTMBWeekly.generateHeader()].concat(fetchWeeklyFTMB(owner, start,
   end))`` (:mod:`.ftmb`).
+- ``GET /api/pages/weeklyBreakdown`` (311-338): :mod:`.weekly_breakdown`.
 """
 
 from __future__ import annotations
