@@ -18,7 +18,12 @@ __all__ = ["build_router"]
 
 
 def build_router() -> APIRouter:
-    """The pages routes. Literal page routes (11-13) go before ``{pageId}``."""
+    """The pages routes: the literal page routes (11-13) before ``{pageId}``.
+
+    hapi picks a literal path over ``{pageId}`` whatever the order; Starlette
+    takes the first match, so the literals register first (Pitfall 3).
+    """
     router = APIRouter()
+    add_hapi_route(router, routes.DAILY_FTMB_PATH, routes.get_daily_ftmb, ["GET"], name="compatGetDailyFtmb")
     add_hapi_route(router, routes.PATH, routes.get_page, ["GET"], name="compatGetPage")
     return router

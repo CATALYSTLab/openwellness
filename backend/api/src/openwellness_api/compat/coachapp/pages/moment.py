@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Any, Final
 
 from ...shared.joi import MISSING
@@ -42,11 +42,15 @@ from ..summary import frame_zone
 __all__ = [
     "INVALID_DATE",
     "add_days",
+    "diff_days",
+    "end_of_isoweek",
     "format_moment",
     "from_unix",
     "from_value",
     "js_to_number",
     "parse_utc_ymdhms",
+    "start_of_isoweek",
+    "unix",
 ]
 
 INVALID_DATE: Final = "Invalid date"
@@ -187,6 +191,39 @@ def add_days(moment: datetime, days: int) -> datetime:
     zone = moment.tzinfo
     naive = moment.replace(tzinfo=None) + timedelta(days=days)
     return naive.replace(tzinfo=zone)
+
+
+def _local_midnight(moment: datetime, days: int) -> datetime:
+    """``new Date(y, m, d + days)``: local midnight ``days`` after the Moment's date."""
+    day = moment.date() + timedelta(days=days)
+    return datetime.combine(day, time(0, 0), moment.tzinfo)
+
+
+def start_of_isoweek(moment: datetime) -> datetime:
+    """``moment.startOf('isoWeek')``: the Monday's local midnight."""
+    return _local_midnight(moment, 1 - moment.isoweekday())
+
+
+def end_of_isoweek(moment: datetime) -> datetime:
+    """``moment.endOf('isoWeek')``: the next Monday's local midnight, less 1 ms."""
+    zone = moment.tzinfo
+    following = _local_midnight(moment, 8 - moment.isoweekday())
+    return (following.astimezone(UTC) - timedelta(milliseconds=1)).astimezone(zone)
+
+
+def unix(moment: datetime) -> int:
+    """``moment.unix()``: whole seconds, floored."""
+    return math.floor((moment - _EPOCH) / timedelta(seconds=1))
+
+
+def diff_days(moment: datetime, other: datetime) -> int:
+    """``moment.diff(other, 'days')``: the wall-clock difference, truncated.
+
+    Moment subtracts the instants and corrects for the two UTC offsets
+    (``zoneDelta``), then truncates toward zero.
+    """
+    wall = moment.replace(tzinfo=None) - other.astimezone(moment.tzinfo).replace(tzinfo=None)
+    return math.trunc(wall / timedelta(days=1))
 
 
 def _ordinal(number: int) -> str:

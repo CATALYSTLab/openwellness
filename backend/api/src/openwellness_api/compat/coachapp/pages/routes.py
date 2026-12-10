@@ -1,4 +1,4 @@
-"""``GET /api/pages/{pageId}``: a study's coach page (R3, 11-12).
+"""``GET /api/pages/{pageId}`` (R3, 11-12) and the literal page routes (11-13).
 
 Frame: ``api/server/api/pages.js`` 455-512 (frame ``api`` @ ``59dc146``).
 
@@ -33,10 +33,24 @@ same 400 Boom carries the fixed :data:`PAGE_ERROR_MESSAGE`, and one
 error=<Class> record=<study id>`` line is written, never the exception text.
 A rendering failure after the page is built (frame's 500 from
 ``JSON.stringify``) is hapi's 500 with ``step=render``.
+
+The literal page routes (``pages.js`` 196-451) share the guard and query:
+``auth.scope: 'admin'``; ``validate.query: {owner: Joi.string().required(),
+start: Joi.number().required(), end: Joi.number().required()}`` (no
+``allowUnknown``); ``pre: [Preware.requireAdminGroup('root')]``. Their
+handlers have no ``try``/``catch``, so there is no ``Boom.badRequest(error)``
+echo to fix (D-12): any failed read or throw is hapi's 500, written here with
+one ``compat_error`` line naming the step (:func:`literal_reply`). hapi
+prefers a literal path over ``{pageId}``; Starlette takes the first match,
+so ``pages.build_router`` registers them first (Pitfall 3).
+
+- ``GET /api/pages/daily/ftmb`` (423-451): ``[FTMBDaily.generateHeader()]
+  .concat(fetchDayData(owner, start, end))`` (:mod:`.ftmb`).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Annotated, Any, Final
 
 from bson import ObjectId
@@ -53,11 +67,24 @@ from ...shared.ids import mongoose_object_id
 from ...shared.joi import MISSING, JoiError, Schema, j_number, j_string, query_dependency
 from ...shared.js_json import JsJSONResponse
 from .components import js_plain
+from .couch import ReadFailed
+from .ftmb import FtmbDaily, fetch_day_data
 from .registry import controller_for
 
-__all__ = ["MISSING_STUDY_MESSAGE", "PAGE_ERROR_MESSAGE", "PATH", "QUERY", "get_page"]
+__all__ = [
+    "DAILY_FTMB_PATH",
+    "LITERAL_QUERY",
+    "MISSING_STUDY_MESSAGE",
+    "PAGE_ERROR_MESSAGE",
+    "PATH",
+    "QUERY",
+    "get_daily_ftmb",
+    "get_page",
+    "literal_reply",
+]
 
 PATH: Final = "/api/pages/{pageId}"
+DAILY_FTMB_PATH: Final = "/api/pages/daily/ftmb"
 MISSING_STUDY_MESSAGE: Final = "Missing studyId OR valid owner"
 # D-12: the fixed message for frame's Boom.badRequest(error) (pages.js:510).
 PAGE_ERROR_MESSAGE: Final = "Page could not be generated."
@@ -196,3 +223,50 @@ async def get_page(
     deps: Annotated[CompatDeps, Depends(get_compat_deps)],
 ) -> Response:
     return await run_in_threadpool(_page, deps, query, creds, page_id)
+
+
+# --------------------------------------------------------------------------- #
+# The literal page routes (11-13)
+# --------------------------------------------------------------------------- #
+
+# pages.js 205-209, 320-324 and 432-436.
+LITERAL_QUERY: Final[dict[str, Schema]] = {
+    "owner": j_string().required(),
+    "start": j_number().required(),
+    "end": j_number().required(),
+}
+
+
+def literal_reply(path: str, build: Callable[[], Any]) -> Response:
+    """hapi's reply for a literal page handler: its body, or a 500 after one line."""
+    try:
+        body = build()
+    except ReadFailed as failed:
+        log_compat_error(route=path, step=failed.step, exc=failed.exc)
+        return internal()
+    except Exception as exc:
+        log_compat_error(route=path, step="rows", exc=exc)
+        return internal()
+    try:
+        return JsJSONResponse(js_plain(body))
+    except Exception as exc:
+        log_compat_error(route=path, step="render", exc=exc)
+        return internal()
+
+
+def _daily_ftmb(deps: CompatDeps, query: dict[str, Any]) -> Response:
+    def build() -> list[Any]:
+        rows = fetch_day_data(deps, query["owner"], query["start"], query["end"])
+        return [FtmbDaily.generate_header(), *rows]
+
+    return literal_reply(DAILY_FTMB_PATH, build)
+
+
+async def get_daily_ftmb(
+    _scope: Annotated[FrameCredentials, Depends(frame_scope("admin"))],
+    query: Annotated[dict[str, Any], Depends(query_dependency(LITERAL_QUERY))],
+    _group: Annotated[FrameCredentials, Depends(require_admin_group("root"))],
+    deps: Annotated[CompatDeps, Depends(get_compat_deps)],
+) -> Response:
+    """``GET /api/pages/daily/ftmb`` (``pages.js`` 423-451)."""
+    return await run_in_threadpool(_daily_ftmb, deps, query)
