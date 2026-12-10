@@ -1,0 +1,171 @@
+{
+  "table": {
+    "type": "Table",
+    "title": "Participants",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Name",
+          "Steps",
+          "Zero",
+          "Empty"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "P1",
+          0,
+          "",
+          null
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/api/pages/info?owner=abc",
+            "types": [
+              "application/json"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": []
+      }
+    ],
+    "_links": [
+      {
+        "rel": "participant",
+        "action": "GET",
+        "href": "/api/pages/info?owner=abc",
+        "types": [
+          "application/json"
+        ]
+      }
+    ]
+  },
+  "tableNoTitle": {
+    "type": "Table"
+  },
+  "button": {
+    "type": "Button",
+    "title": "Open",
+    "_links": [
+      {
+        "rel": "participant",
+        "action": "GET",
+        "href": "/api/pages/info?owner=abc",
+        "types": [
+          "application/json"
+        ]
+      }
+    ]
+  },
+  "chart": {
+    "type": "Chart",
+    "title": "Steps",
+    "content": [
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          1,
+          2
+        ]
+      },
+      {
+        "type": "ChartGoalLine",
+        "title": "Goal",
+        "content": [
+          10000
+        ]
+      },
+      {
+        "type": "ChartOptions",
+        "title": "axis",
+        "content": {
+          "min": 0,
+          "max": 10
+        }
+      },
+      {
+        "type": "ChartSubtitle",
+        "title": "Weekly"
+      },
+      0,
+      null
+    ],
+    "chartType": "Bar"
+  },
+  "chartEmpty": {
+    "type": "Chart"
+  },
+  "goalLineDefault": {
+    "type": "ChartGoalLine",
+    "content": []
+  },
+  "tabbedControl": {
+    "type": "TabbedControl",
+    "title": "Week",
+    "_links": [
+      {
+        "rel": "participant",
+        "action": "GET",
+        "href": "/api/pages/info?owner=abc",
+        "types": [
+          "application/json"
+        ]
+      }
+    ]
+  },
+  "paging": {
+    "type": "Paging",
+    "content": {
+      "current": 1,
+      "total": 3
+    },
+    "pagingType": "Pages"
+  },
+  "pagingItems": {
+    "type": "Paging",
+    "content": [
+      1,
+      2
+    ],
+    "pagingType": "Items"
+  },
+  "linkDefault": {
+    "rel": "",
+    "action": "GET",
+    "href": "/",
+    "types": []
+  },
+  "types": {
+    "component": {
+      "table": "Table",
+      "tableHeader": "TableHeader",
+      "tableRow": "TableRow",
+      "button": "Button",
+      "chart": "Chart",
+      "chartSubtitle": "ChartSubtitle",
+      "chartData": "ChartData",
+      "chartGoalLine": "ChartGoalLine",
+      "tabbedControl": "TabbedControl",
+      "chartOptions": "ChartOptions",
+      "paging": "Paging"
+    },
+    "chart": {
+      "bar": "Bar",
+      "line": "Line",
+      "actigraph": "Actigraph",
+      "floating": "Floating"
+    },
+    "paging": {
+      "items": "Items",
+      "pages": "Pages"
+    }
+  }
+}
