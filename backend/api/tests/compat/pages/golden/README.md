@@ -30,6 +30,9 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `components.json` | `generateDisplayed()` of each component class in `components/*.js` and of `link.js`, with the inputs written in the script; plus each class's `types`. |
 | `page_view_fitbit_info.json` | `new PageView(data).generateFitbitInfo()` (`pageView.js:65-126`) for seven data objects: no credentials, valid Google, Google never received, stale Google, read-error placeholder, legacy with a device, legacy missing scopes. |
 | `page_view_device_details.json` | `new PageView({}).generateDeviceDetails()` (`pageView.js:172-198`). |
+| `ftmb_goal_types.json` (11-13) | `FTMBDaily#goalTypeOn` (`ftmbDaily.js:54-169`) for every combination of `goalWasMet` (true, false, 1, 0, '', absent), `symptomRating` (1-6, 0, '3', null, absent) and `goalType` (1-5, '1', null, absent), plus no survey. `<undefined>` stands for `undefined`. |
+| `ftmb_getters.json` (11-13) | The Moment-free `FTMBDatum` getters and per-date accessors (`ftmbDatum.js:89-178, 292-351`) over four fixed sets of fetched objects (`datasets` in the script). |
+| `ftmb_participant_list.json` (11-13) | `FTMBParticipantList#generateDisplayed` (`ftmbParticipantList.js:35-50`) for four participant groups, and the three classes' `generateHeader`. |
 
 ## Derived by hand
 
@@ -94,3 +97,40 @@ zone America/Chicago (CST, UTC-6, in December 2019).
   goal), `goalTypeOn` (`null` with no survey), `isSelfSelected` (a survey
   exists), Fitbit steps (`0` with none), manual steps (`0` with none),
   `calculatedSteps` and `symptomRating` (`null` with no survey).
+
+### `ftmb_weekly.json` and `ftmb_weekly_empty.json`
+
+`GET /api/pages/weeklyBreakdown/ftmb` (`pages.js` 120-151, 196-224). The
+owner's newest UserSettings has `startDate` = Mon 2019-12-02 00:00 CST.
+`calculateWeekNumber` (`user-settings.js` 64-78) is
+`Math.round(days / 7) + 1`, except `Math.round(days / 7)` on a Sunday whose
+`days % 7` is 0, with `days = compare.diff(start, 'days')` (wall clock,
+truncated).
+
+`ftmb_weekly.json`: `start` = Wed 2019-12-04 12:00, `end` = Tue 2019-12-10
+12:00.
+
+- Window: Mon 2019-12-02 00:00 to Sun 2019-12-15 23:59:59.999.
+- Start week: 0 days, a Monday: week 1. End week: 13 days (13.99
+  truncated), `Math.round(1.857) = 2`, `13 % 7 = 6`: week 3.
+- Rows for `week < 3` (`pages.js` 139): weeks 1 and 2, each an `FTMBWeekly`
+  over `[Monday 00:00, Sunday 23:59:59.999]`.
+- Week 1 (same data as `ftmb_daily.json`):
+  - `daysGoalMet` (`ftmbDatum.js` 70-83): Fitbit plus manual steps against
+    the goal starting that day (0 with none): 12/2 4000 >= 1664, 12/3 0 >= 0,
+    12/4 0 < 1479, 12/5 0 >= 0, 12/6 2649 >= 0, 12/7 2500 < 3210, 12/8
+    700 >= 0: 5.
+  - `mvpa` (89-101): manual 15 + 12, Fitbit 20 + 15 + 30: 92.
+  - `averageDailySteps` (144-149): (4000 + 1849 + 2500 + 800 + 700) / max(3
+    Fitbit days, 2 manual days) = 3283: `'3283.00'`.
+  - `averageSymptomRating` (155-170): (3 + 4 + 2 + 1) / 4: `'2.50'`.
+- Week 2: one Fitbit summary (12/10, 7001 steps, 40 MVPA minutes),
+  the 12/9 goal of 5000, no survey, no manual activity: 12/9 fails, the
+  other six days meet 0: 6; MVPA 40; `'7001.00'`; no survey: `'0.0'`.
+
+`ftmb_weekly_empty.json`: `start` = `end` = Wed 2020-01-08 12:00. Window
+Mon 2020-01-06 to Sun 2020-01-12. Start week: 35 days, a Monday: week 6.
+End week: 41 days, `Math.round(5.857) = 6`, `41 % 7 = 6`: week 7. One row,
+week 6, with no data: every day meets the 0 goal (7), MVPA 0,
+`averageDailySteps` the number `0` (no Fitbit or manual day, line 148),
+`averageSymptomRating` `'0.0'`.

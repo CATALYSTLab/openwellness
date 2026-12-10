@@ -163,6 +163,117 @@ async function main () {
   }
   write('page_view_fitbit_info.json', fitbitInfo)
   write('page_view_device_details.json', new PageView({}).generateDeviceDetails())
+
+  // 4. FTMB (11-13): the parts of ftmbDatum.js, ftmbDaily.js, ftmbWeekly.js
+  //    and ftmbParticipantList.js that never call Moment or a model. The
+  //    constructor's Moment(...) and new CouchbaseAdmin() return stubs no
+  //    path below reads; the fetched objects are set directly.
+  const FTMBDaily = require(path.join(pagesDir, 'ftmbDaily.js'))
+  const FTMBWeekly = require(path.join(pagesDir, 'ftmbWeekly.js'))
+  const FTMBParticipantList = require(path.join(pagesDir, 'ftmbParticipantList.js'))
+  const U = '<undefined>'
+  const show = (v) => (v === undefined ? U : v)
+
+  // goalTypeOn over every symptom rating and goal type, met or not.
+  const daily = new FTMBDaily('owner', -1, null, null)
+  const goalTypes = []
+  for (const met of [true, false, 1, 0, '', U]) {
+    for (const rating of [1, 2, 3, 4, 5, 6, 0, '3', null, U]) {
+      for (const goalType of [1, 2, 3, 4, 5, '1', null, U]) {
+        const survey = {}
+        if (met !== U) survey.goalWasMet = met
+        if (rating !== U) survey.symptomRating = rating
+        if (goalType !== U) survey.goalType = goalType
+        daily.surveyResults = { '2019-12-02': survey }
+        goalTypes.push([met, rating, goalType, show(daily.goalTypeOn('2019-12-02'))])
+      }
+    }
+  }
+  daily.surveyResults = {}
+  goalTypes.push(['<no survey>', U, U, show(daily.goalTypeOn('2019-12-02'))])
+  write('ftmb_goal_types.json', goalTypes)
+
+  // The Moment-free getters and accessors over fixed fetched objects.
+  const datasets = {
+    empty: { fitbitRecords: {}, activities: {}, surveyResults: {}, goals: {} },
+    numbers: {
+      fitbitRecords: {
+        '2019-12-02': { steps: 4000, mvpa: 20 },
+        '2019-12-06': { steps: 1849, mvpa: 15 },
+        '2019-12-07': { steps: 2500, mvpa: 30 }
+      },
+      activities: { '2019-12-06': { steps: 800, mvpa: 15 }, '2019-12-08': { steps: 700, mvpa: 12 } },
+      surveyResults: {
+        '2019-12-02': { symptomRating: 3, calculatedSteps: 1849 },
+        '2019-12-04': { symptomRating: 4, calculatedSteps: 1700 },
+        '2019-12-07': { symptomRating: 2, calculatedSteps: 3210 }
+      },
+      goals: { '2019-12-02': { steps: 1664 }, '2019-12-04': { steps: 0 } }
+    },
+    roundingAndGaps: {
+      fitbitRecords: { a: { steps: 1, mvpa: 1 }, b: { steps: 2 }, c: null },
+      activities: { a: { steps: 0.125, mvpa: 2 } },
+      surveyResults: { a: { symptomRating: 1 }, b: { symptomRating: 2 }, c: {} },
+      goals: { a: { steps: 3 } }
+    },
+    strings: {
+      fitbitRecords: { a: { steps: '10', mvpa: '5' } },
+      activities: { a: { steps: 2, mvpa: 1 } },
+      surveyResults: { a: { symptomRating: '4' } },
+      goals: {}
+    }
+  }
+  const getters = {}
+  for (const [name, data] of Object.entries(datasets)) {
+    const datum = new FTMBWeekly('owner', 3, null, null)
+    Object.assign(datum, data)
+    const perDate = {}
+    for (const d of ['2019-12-02', '2019-12-04', '2019-12-06', '2019-12-08', 'a', 'b', 'c']) {
+      perDate[d] = [
+        datum.isSelfSelected(d),
+        show(datum.fitbitStepsOn(d)),
+        show(datum.manualStepsOn(d)),
+        show(datum.totalStepsOn(d)),
+        show(datum.stepsBasedOn(d)),
+        show(datum.stepsGoalOn(d)),
+        show(datum.symptomRatingOn(d))
+      ]
+    }
+    getters[name] = {
+      mvpa: show(datum.mvpa),
+      fitbitSteps: show(datum.fitbitSteps),
+      manualSteps: show(datum.manualSteps),
+      totalSteps: show(datum.totalSteps),
+      averageDailySteps: show(datum.averageDailySteps),
+      averageSymptomRating: show(datum.averageSymptomRating),
+      numSurveys: datum.numSurveys,
+      perDate
+    }
+  }
+  write('ftmb_getters.json', getters)
+
+  // FTMBParticipantList.generateDisplayed and every generateHeader.
+  const groups = {
+    named: { info: { groupname: 'Walkers' } },
+    unnamed: { info: { groupname: 7 } },
+    noInfo: {},
+    none: null
+  }
+  const participantList = {}
+  for (const [name, group] of Object.entries(groups)) {
+    const datum = new FTMBParticipantList('owner', null, null)
+    Object.assign(datum, datasets.numbers)
+    datum.participantGroup = group
+    participantList[name] = datum.generateDisplayed()
+  }
+  write('ftmb_participant_list.json', {
+    rows: participantList,
+    headers: {
+      daily: FTMBDaily.generateHeader(),
+      weekly: FTMBWeekly.generateHeader(),
+      participantList: FTMBParticipantList.generateHeader()
+    }
+  })
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

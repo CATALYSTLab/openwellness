@@ -363,3 +363,373 @@ def test_an_activity_value_that_is_not_an_object_is_hapis_500(
 
     assert resp.status_code == 500
     assert resp.json() == INTERNAL
+
+
+# --------------------------------------------------------------------------- #
+# GET /api/pages/weeklyBreakdown/ftmb (pages.js 120-151, 196-224)
+# --------------------------------------------------------------------------- #
+
+WEEKLY = "/api/pages/weeklyBreakdown/ftmb"
+WED_0108_NOON = 1578506400  # Wed 2020-01-08 12:00
+WED_1127_NOON = 1574877600  # Wed 2019-11-27 12:00
+SETTINGS_KEY = "settings-1"
+
+
+def seed_settings(cluster: FakeCluster, start_date: Any = MON_1202) -> None:
+    cluster.put(SETTINGS_KEY, {"type": "UserSettings", "owner": OWNER, "startDate": start_date, "createdAt": 1575000000})
+    cluster.put("settings-old", {"type": "UserSettings", "owner": OWNER, "startDate": 1, "createdAt": 1})
+    cluster.put("settings-other", {"type": "UserSettings", "owner": OTHER, "startDate": 2, "createdAt": 2})
+
+
+def _weekly(start: int = WED_1204_NOON, end: int = TUE_1210_NOON) -> str:
+    return f"{WEEKLY}?owner={OWNER}&start={start}&end={end}"
+
+
+def test_weekly_ftmb_answers_the_golden_body(
+    client: TestClient, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_fit2thrive(bucket, cluster)
+    seed_settings(cluster)
+
+    resp = _get(client, _weekly(), frame_seed.root_session())
+
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == JSON_UTF8
+    assert resp.json() == _golden("ftmb_weekly.json")
+
+
+def test_weekly_ftmb_for_a_week_with_no_data(
+    client: TestClient, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_fit2thrive(bucket, cluster)
+    seed_settings(cluster)
+
+    resp = _get(client, _weekly(WED_0108_NOON, WED_0108_NOON), frame_seed.root_session())
+
+    assert resp.status_code == 200
+    assert resp.json() == _golden("ftmb_weekly_empty.json")
+
+
+def test_weekly_ftmb_reads_the_newest_user_settings_by_owner(
+    client: TestClient, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages import couch as couch_reads
+
+    bucket, cluster = couch
+    seed_settings(cluster)
+
+    resp = _get(client, _weekly(), frame_seed.root_session())
+
+    assert resp.status_code == 200
+    settings = [
+        (statement, params)
+        for statement, params in cluster.calls
+        if statement == couch_reads.N1QL_USER_SETTINGS.replace("{keyspace}", "`spring`")
+    ]
+    assert settings == [(settings[0][0], {"owner": OWNER})]
+    # Week 1 and week 2 of the participant (startDate Mon 2019-12-02).
+    assert [row[0] for row in resp.json()[1:]] == [1, 2]
+
+
+def test_weekly_ftmb_without_user_settings_is_hapis_500(
+    client: TestClient, frame_seed: FrameSeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level("ERROR", logger="openwellness_api.compat"):
+        resp = _get(client, _weekly(), frame_seed.root_session())
+
+    assert resp.status_code == 500
+    assert resp.json() == INTERNAL
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == [
+        "compat_error route=/api/pages/weeklyBreakdown/ftmb step=user_settings error=LookupError record=-"
+    ]
+
+
+def test_weekly_ftmb_with_the_start_week_after_the_end_week_is_hapis_500(
+    client: TestClient, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    seed_settings(cluster)
+
+    # Week 2 (12-09) to week 0 (the week before startDate): pages.js:132-134.
+    resp = _get(client, _weekly(TUE_1210_NOON, WED_1127_NOON), frame_seed.root_session())
+
+    assert resp.status_code == 500
+    assert resp.json() == INTERNAL
+
+
+def test_weekly_ftmb_with_the_start_week_equal_to_the_end_week_is_the_header(
+    client: TestClient, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    seed_settings(cluster)
+
+    # Mon 12-09 is week 2; Sun 12-08's end is week 2 too: no week < 2 is left.
+    resp = _get(client, _weekly(TUE_1210_NOON, WED_1204_NOON), frame_seed.root_session())
+
+    assert resp.status_code == 200
+    assert resp.json() == [_golden("ftmb_weekly.json")[0]]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        f"owner={OWNER}&start={WED_1204_NOON}",
+        f"owner={OWNER}&end={WED_1204_NOON}",
+        f"start={WED_1204_NOON}&end={WED_1204_NOON}",
+        f"owner={OWNER}&start={WED_1204_NOON}&end=later",
+        f"owner={OWNER}&start={WED_1204_NOON}&end={WED_1204_NOON}&studyId=x",
+    ],
+    ids=["no-end", "no-start", "no-owner", "end-not-a-number", "unknown-key"],
+)
+def test_weekly_ftmb_query_joi_refuses_is_production_frames_400(
+    client: TestClient, frame_seed: FrameSeed, query: str
+) -> None:
+    resp = _get(client, f"{WEEKLY}?{query}", frame_seed.root_session())
+
+    assert resp.status_code == 400
+    assert resp.json() == BAD_REQUEST
+
+
+def test_weekly_ftmb_guard(client: TestClient, frame_seed: FrameSeed) -> None:
+    participant = frame_seed.seed_session(frame_seed.seed_participant_user())
+    non_root = frame_seed.seed_session(frame_seed.seed_admin(root=False))
+
+    assert _get(client, _weekly(), None).json() == MISSING_AUTH
+    assert _get(client, _weekly(), participant).json() == INSUFFICIENT_SCOPE
+    assert _get(client, _weekly(), non_root).json() == NOT_ROOT
+
+
+def test_weekly_ftmb_head_answers_like_get(
+    client: TestClient, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    seed_settings(cluster)
+
+    resp = client.head(_weekly(), headers={"Authorization": frame_seed.root_session()})
+
+    assert resp.status_code == 200
+
+
+def test_weekly_ftmb_deeper_path_is_the_catch_all_404(client: TestClient, frame_seed: FrameSeed) -> None:
+    resp = _get(client, f"{WEEKLY}/x", frame_seed.root_session())
+
+    assert resp.status_code == 404
+    assert resp.json() == NOT_FOUND
+
+
+# --------------------------------------------------------------------------- #
+# Frame's own Moment-free FTMB code (golden/generate_goldens.js, section 4)
+# --------------------------------------------------------------------------- #
+
+UNDEFINED = "<undefined>"
+
+# generate_goldens.js `datasets`, the same objects.
+DATASETS: dict[str, dict[str, Any]] = {
+    "empty": {"fitbitRecords": {}, "activities": {}, "surveyResults": {}, "goals": {}},
+    "numbers": {
+        "fitbitRecords": {
+            "2019-12-02": {"steps": 4000, "mvpa": 20},
+            "2019-12-06": {"steps": 1849, "mvpa": 15},
+            "2019-12-07": {"steps": 2500, "mvpa": 30},
+        },
+        "activities": {"2019-12-06": {"steps": 800, "mvpa": 15}, "2019-12-08": {"steps": 700, "mvpa": 12}},
+        "surveyResults": {
+            "2019-12-02": {"symptomRating": 3, "calculatedSteps": 1849},
+            "2019-12-04": {"symptomRating": 4, "calculatedSteps": 1700},
+            "2019-12-07": {"symptomRating": 2, "calculatedSteps": 3210},
+        },
+        "goals": {"2019-12-02": {"steps": 1664}, "2019-12-04": {"steps": 0}},
+    },
+    "roundingAndGaps": {
+        "fitbitRecords": {"a": {"steps": 1, "mvpa": 1}, "b": {"steps": 2}, "c": None},
+        "activities": {"a": {"steps": 0.125, "mvpa": 2}},
+        "surveyResults": {"a": {"symptomRating": 1}, "b": {"symptomRating": 2}, "c": {}},
+        "goals": {"a": {"steps": 3}},
+    },
+    "strings": {
+        "fitbitRecords": {"a": {"steps": "10", "mvpa": "5"}},
+        "activities": {"a": {"steps": 2, "mvpa": 1}},
+        "surveyResults": {"a": {"symptomRating": "4"}},
+        "goals": {},
+    },
+}
+
+
+def _shown(value: Any) -> Any:
+    """generate_goldens.js `show`, then JSON.stringify's view."""
+    from openwellness_api.compat.coachapp.pages.components import js_plain
+    from openwellness_api.compat.shared.joi import MISSING
+    from openwellness_api.compat.shared.js_json import js_dumps
+
+    if value is MISSING:
+        return UNDEFINED
+    return json.loads(js_dumps(js_plain(value)))
+
+
+def _datum(cls: Any, data: dict[str, Any], *args: Any) -> Any:
+    from datetime import UTC, datetime
+
+    moment = datetime(2019, 12, 2, tzinfo=UTC)
+    datum = cls("owner", *args, moment, moment)
+    datum.fitbit_records = json.loads(json.dumps(data["fitbitRecords"]))
+    datum.activities = json.loads(json.dumps(data["activities"]))
+    datum.survey_results = json.loads(json.dumps(data["surveyResults"]))
+    datum.goals = json.loads(json.dumps(data["goals"]))
+    return datum
+
+
+def test_goal_type_on_matches_frames_switches() -> None:
+    from openwellness_api.compat.coachapp.pages.ftmb import FtmbDaily
+
+    cases = _golden("ftmb_goal_types.json")
+    assert len(cases) == 6 * 10 * 8 + 1
+    daily = _datum(FtmbDaily, DATASETS["empty"], -1)
+    for met, rating, goal_type, expected in cases:
+        if met == "<no survey>":
+            daily.survey_results = {}
+        else:
+            survey: dict[str, Any] = {}
+            for key, value in (("goalWasMet", met), ("symptomRating", rating), ("goalType", goal_type)):
+                if value != UNDEFINED:
+                    survey[key] = value
+            daily.survey_results = {"2019-12-02": survey}
+        got = _shown(daily.goal_type_on("2019-12-02"))
+        assert got == expected, (met, rating, goal_type)
+
+
+@pytest.mark.parametrize("name", list(DATASETS))
+def test_ftmb_getters_match_frames(name: str) -> None:
+    from openwellness_api.compat.coachapp.pages.ftmb import FtmbWeekly
+
+    expected = _golden("ftmb_getters.json")[name]
+    datum = _datum(FtmbWeekly, DATASETS[name], 3)
+
+    assert _shown(datum.mvpa) == expected["mvpa"]
+    assert _shown(datum.fitbit_steps) == expected["fitbitSteps"]
+    assert _shown(datum.manual_steps) == expected["manualSteps"]
+    assert _shown(datum.total_steps) == expected["totalSteps"]
+    assert _shown(datum.average_daily_steps) == expected["averageDailySteps"]
+    assert _shown(datum.average_symptom_rating) == expected["averageSymptomRating"]
+    assert datum.num_surveys == expected["numSurveys"]
+    for date, row in expected["perDate"].items():
+        assert [
+            datum.is_self_selected(date),
+            _shown(datum.fitbit_steps_on(date)),
+            _shown(datum.manual_steps_on(date)),
+            _shown(datum.total_steps_on(date)),
+            _shown(datum.steps_based_on(date)),
+            _shown(datum.steps_goal_on(date)),
+            _shown(datum.symptom_rating_on(date)),
+        ] == row, date
+
+
+def test_ftmb_headers_match_frames() -> None:
+    from openwellness_api.compat.coachapp.pages.ftmb import FtmbDaily, FtmbParticipantList, FtmbWeekly
+
+    headers = _golden("ftmb_participant_list.json")["headers"]
+
+    assert FtmbDaily.generate_header() == headers["daily"]
+    assert FtmbWeekly.generate_header() == headers["weekly"]
+    assert FtmbParticipantList.generate_header() == headers["participantList"]
+
+
+@pytest.mark.parametrize(
+    ("name", "group"),
+    [
+        ("named", {"info": {"groupname": "Walkers"}}),
+        ("unnamed", {"info": {"groupname": 7}}),
+        ("noInfo", {}),
+        ("none", None),
+    ],
+)
+def test_ftmb_participant_list_row_matches_frames(name: str, group: Any) -> None:
+    from openwellness_api.compat.coachapp.pages.ftmb import FtmbParticipantList
+
+    datum = _datum(FtmbParticipantList, DATASETS["numbers"])
+    datum.participant_group = group
+
+    assert _shown(datum.generate_displayed()) == _golden("ftmb_participant_list.json")["rows"][name]
+
+
+# --------------------------------------------------------------------------- #
+# FTMBParticipantList's reads (ftmbDatum.js 237-240, participantGroup.js)
+# --------------------------------------------------------------------------- #
+
+PG_VIEW = ("participantGroup", "byStudyAndCreatedAt")
+STUDY = "5f00000000000000000000aa"
+
+
+def _deps(frame_db: Any, couch: tuple[FakeBucket, FakeCluster]) -> Any:
+    from openwellness_api.compat.shared.deps import CompatDeps
+
+    bucket, cluster = couch
+    return CompatDeps(db=frame_db, bucket=bucket, clock=fixed_clock, cluster=cluster)
+
+
+def _seed_group(frame_db: Any, couch: tuple[FakeBucket, FakeCluster], group_type: str = "ParticipantGroup") -> None:
+    from bson import ObjectId
+
+    bucket, cluster = couch
+    frame_db["participants"].insert_one({"_id": ObjectId(OWNER), "studyId": ObjectId(STUDY)})
+    bucket.add(PG_VIEW, [STUDY, 1], {"participantIds": [OTHER]}, id="group-a")
+    bucket.add(PG_VIEW, [STUDY, 2], {"participantIds": [OWNER, OTHER]}, id="group-b")
+    cluster.put("group-b", {"type": group_type, "studyId": STUDY, "info": {"groupname": "Walkers"}})
+
+
+def test_participant_group_is_the_group_listing_the_owner(
+    frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages.ftmb import participant_group_for
+
+    _seed_group(frame_db, couch)
+    bucket, _ = couch
+
+    group = participant_group_for(_deps(frame_db, couch), OWNER)
+
+    assert group is not None
+    assert group["id"] == "group-b"
+    assert group["info"] == {"groupname": "Walkers"}
+    ((_, _, opts),) = [c for c in bucket.calls if (c[0], c[1]) == PG_VIEW]
+    assert opts["startkey"] == [STUDY, 0]
+    assert opts["endkey"] == [STUDY, 99999999999999]
+
+
+@pytest.mark.parametrize("case", ["unknown-participant", "not-a-group", "no-group-lists-the-owner"])
+def test_participant_group_is_null(frame_db: Any, couch: tuple[FakeBucket, FakeCluster], case: str) -> None:
+    from bson import ObjectId
+
+    from openwellness_api.compat.coachapp.pages.ftmb import participant_group_for
+
+    if case == "not-a-group":
+        _seed_group(frame_db, couch, group_type="Condition")
+    elif case == "no-group-lists-the-owner":
+        frame_db["participants"].insert_one({"_id": ObjectId(OWNER), "studyId": ObjectId(STUDY)})
+
+    assert participant_group_for(_deps(frame_db, couch), OWNER) is None
+
+
+def test_participant_list_fetch_reads_every_source(
+    frame_db: Any, couch: tuple[FakeBucket, FakeCluster], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from openwellness_api.compat.coachapp.pages.ftmb import FtmbParticipantList
+    from openwellness_api.compat.coachapp.pages.moment import from_unix
+
+    monkeypatch.setenv("TZ", "America/Chicago")
+    seed_fit2thrive(*couch)
+    _seed_group(frame_db, couch)
+    start, end = from_unix(MON_1202), from_unix(SUN_1208_END)
+    assert start is not None and end is not None
+    datum = FtmbParticipantList(OWNER, start, end)
+
+    datum.fetch(_deps(frame_db, couch))
+
+    assert datum.generate_displayed() == {
+        "avgSymptom": "2.50",
+        "numSurveys": 4,
+        "steps": 9849,
+        "mvpa": 92,
+        "socialGroup": "Walkers",
+    }

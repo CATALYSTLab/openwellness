@@ -1,0 +1,298 @@
+{
+  "empty": {
+    "mvpa": 0,
+    "fitbitSteps": 0,
+    "manualSteps": 0,
+    "totalSteps": 0,
+    "averageDailySteps": 0,
+    "averageSymptomRating": "0.0",
+    "numSurveys": 0,
+    "perDate": {
+      "2019-12-02": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-04": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-06": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-08": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "a": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "b": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "c": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ]
+    }
+  },
+  "numbers": {
+    "mvpa": 92,
+    "fitbitSteps": 8349,
+    "manualSteps": 1500,
+    "totalSteps": 9849,
+    "averageDailySteps": "3283.00",
+    "averageSymptomRating": "3.00",
+    "numSurveys": 3,
+    "perDate": {
+      "2019-12-02": [
+        true,
+        4000,
+        0,
+        4000,
+        1849,
+        1664,
+        3
+      ],
+      "2019-12-04": [
+        true,
+        0,
+        0,
+        0,
+        1700,
+        0,
+        4
+      ],
+      "2019-12-06": [
+        false,
+        1849,
+        800,
+        2649,
+        null,
+        null,
+        null
+      ],
+      "2019-12-08": [
+        false,
+        0,
+        700,
+        700,
+        null,
+        null,
+        null
+      ],
+      "a": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "b": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "c": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ]
+    }
+  },
+  "roundingAndGaps": {
+    "mvpa": null,
+    "fitbitSteps": 3,
+    "manualSteps": 0.125,
+    "totalSteps": 3.125,
+    "averageDailySteps": "1.04",
+    "averageSymptomRating": "NaN",
+    "numSurveys": 3,
+    "perDate": {
+      "2019-12-02": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-04": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-06": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-08": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "a": [
+        true,
+        1,
+        0.125,
+        1.125,
+        "<undefined>",
+        3,
+        1
+      ],
+      "b": [
+        true,
+        2,
+        0,
+        2,
+        "<undefined>",
+        null,
+        2
+      ],
+      "c": [
+        true,
+        0,
+        0,
+        0,
+        "<undefined>",
+        null,
+        "<undefined>"
+      ]
+    }
+  },
+  "strings": {
+    "mvpa": "15",
+    "fitbitSteps": "010",
+    "manualSteps": 2,
+    "totalSteps": "0102",
+    "averageDailySteps": "102.00",
+    "averageSymptomRating": "4.00",
+    "numSurveys": 1,
+    "perDate": {
+      "2019-12-02": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-04": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-06": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "2019-12-08": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "a": [
+        true,
+        "10",
+        2,
+        "102",
+        "<undefined>",
+        null,
+        "4"
+      ],
+      "b": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ],
+      "c": [
+        false,
+        0,
+        0,
+        0,
+        null,
+        null,
+        null
+      ]
+    }
+  }
+}
