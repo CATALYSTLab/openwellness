@@ -25,6 +25,14 @@ with ``input.studyId`` and ``input.admin = credentials.roles.admin``.
 
 Here ``cbAdmin`` is the route's :class:`CompatDeps` (frame's Mongo, the
 Couchbase bucket and cluster), which the PageData reads go through.
+
+D-12 (507-511): frame wraps ``pageFor`` in ``try``/``catch`` and answers
+``Boom.badRequest(error)``, echoing the internal error's message. Here the
+same 400 Boom carries the fixed :data:`PAGE_ERROR_MESSAGE`, and one
+``compat_error route=/api/pages/{pageId} step=page_data|page_view
+error=<Class> record=<study id>`` line is written, never the exception text.
+A rendering failure after the page is built (frame's 500 from
+``JSON.stringify``) is hapi's 500 with ``step=render``.
 """
 
 from __future__ import annotations
@@ -47,10 +55,12 @@ from ...shared.js_json import JsJSONResponse
 from .components import js_plain
 from .registry import controller_for
 
-__all__ = ["MISSING_STUDY_MESSAGE", "PATH", "QUERY", "get_page"]
+__all__ = ["MISSING_STUDY_MESSAGE", "PAGE_ERROR_MESSAGE", "PATH", "QUERY", "get_page"]
 
 PATH: Final = "/api/pages/{pageId}"
 MISSING_STUDY_MESSAGE: Final = "Missing studyId OR valid owner"
+# D-12: the fixed message for frame's Boom.badRequest(error) (pages.js:510).
+PAGE_ERROR_MESSAGE: Final = "Page could not be generated."
 
 
 class _Order(Schema):
@@ -160,8 +170,22 @@ def _page(deps: CompatDeps, query: dict[str, Any], creds: FrameCredentials, page
     page_input["cbAdmin"] = deps
     page_input["studyId"] = study_id
     page_input["admin"] = creds.roles.get("admin")
-    page = controller.page_for(page_input, page_id)
-    return JsJSONResponse(js_plain(page))
+    # controller.pageFor(input, pageId), split at its two steps for D-12.
+    try:
+        data = controller.page_data_for(page_input, page_id)
+    except Exception as exc:
+        log_compat_error(route=PATH, step="page_data", exc=exc, record=study_id)
+        return boom(400, PAGE_ERROR_MESSAGE)
+    try:
+        page = controller.page_view_for(data, page_id)
+    except Exception as exc:
+        log_compat_error(route=PATH, step="page_view", exc=exc, record=study_id)
+        return boom(400, PAGE_ERROR_MESSAGE)
+    try:
+        return JsJSONResponse(js_plain(page))
+    except Exception as exc:
+        log_compat_error(route=PATH, step="render", exc=exc, record=study_id)
+        return internal()
 
 
 async def get_page(

@@ -236,13 +236,14 @@ def test_the_query_defaults_reach_the_controller(
     from openwellness_api.compat.coachapp.pages.controller import PageController
 
     inputs: list[dict[str, Any]] = []
-    real = PageController.page_for
+    real = PageController.page_data_for
 
     def spy(self: PageController, page_input: dict[str, Any], page_id: str) -> Any:
         inputs.append(dict(page_input))
         return real(self, page_input, page_id)
 
-    monkeypatch.setattr(PageController, "page_for", spy)
+    # The route runs pageFor's two steps itself (D-12 names the failing one).
+    monkeypatch.setattr(PageController, "page_data_for", spy)
 
     resp = _get(
         compat_client,

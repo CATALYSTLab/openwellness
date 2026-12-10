@@ -18,6 +18,9 @@ Coachapp-half routes so far (later plans append):
 - `GET /api/statuses/{id}` (R2, 11-08)
 - `GET /api/studyComponents` (R2, 11-08)
 - `GET /api/studyComponents/{id}` (R2, 11-08)
+- `GET /api/pages/{pageId}` (R3, 11-12; `pages/`). The study controllers
+  ported so far are listed in `pages/registry.py` `PORTED`; every other study
+  gets frame's base `PageController` (D-26).
 - `POST /api/participants`
 
 A route that coachapp and the participant apps both call goes in

@@ -15,19 +15,26 @@ D-26: ow ports a chosen set of study controllers (``D26_PORTED`` in
 with no controller (line 80). ``PORTED`` is empty until the slot plans land.
 
 ``STUDY_SPECIFIC`` is the same opserver ``.env`` key the event handlers read
-(:mod:`openwellness_api.event_handlers.legacy_studies`), never a copy.
+(:mod:`openwellness_api.event_handlers.legacy_studies`), never a copy. Frame
+parses it once at boot (``config.js:18``); here it is parsed on first use and
+cached for the process (:func:`clear_cache` resets it, for tests). Frame
+cannot boot without a usable key; ``ow_api`` does, so a missing or malformed
+key sends every study to the base controller and logs one warning on the
+compat logger naming the key, never its value.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 from typing import Any, Final
 
-from ....event_handlers.legacy_studies import ENV_KEY, parse_study_specific
+from ....event_handlers.legacy_studies import ENV_KEY, LegacyStudyConfigError, parse_study_specific
+from ...shared.errors import compat_logger
 from .controller import PageController
 
-__all__ = ["PORTED", "STUDY_KEYS", "controller_for", "study_ids"]
+__all__ = ["PORTED", "STUDY_KEYS", "clear_cache", "controller_for", "study_ids"]
 
 # frame's forStudy order (pageController.js 30-79): (studyID name,
 # STUDY_SPECIFIC key from config.js 117-129).
@@ -52,15 +59,18 @@ STUDY_KEYS: Final[tuple[tuple[str, str], ...]] = (
 PORTED: dict[str, type[PageController]] = {}
 
 
-def study_ids() -> dict[str, str]:
-    """``studyID`` name -> study id, for each key holding a string.
-
-    ``parse_study_specific`` fails closed on an absent or malformed key, as
-    the event handlers do. A key holding something other than a string can
-    never ``===`` a study id string, so it is left out.
-    """
+@functools.cache
+def _parsed_study_ids() -> dict[str, str]:
+    """``STUDY_SPECIFIC`` parsed once per process (see :func:`study_ids`)."""
     raw = os.environ.get(ENV_KEY)
-    parse_study_specific(raw)
+    try:
+        parse_study_specific(raw)
+    except LegacyStudyConfigError as exc:
+        # The message names the key, never its value (legacy_studies).
+        compat_logger.warning(
+            "pages_registry %s: every study gets the base PageController", exc
+        )
+        return {}
     document: dict[str, Any] = json.loads(raw or "")
     ids: dict[str, str] = {}
     for name, key in STUDY_KEYS:
@@ -68,6 +78,22 @@ def study_ids() -> dict[str, str]:
         if isinstance(value, str):
             ids[name] = value
     return ids
+
+
+def study_ids() -> dict[str, str]:
+    """``studyID`` name -> study id, for each key holding a string.
+
+    ``parse_study_specific`` validates the key as the event handlers do; an
+    unusable key yields no ids (every study gets the base). A key holding
+    something other than a string can never ``===`` a study id string, so it
+    is left out.
+    """
+    return dict(_parsed_study_ids())
+
+
+def clear_cache() -> None:
+    """Forget the parsed ``STUDY_SPECIFIC`` (tests change the environment)."""
+    _parsed_study_ids.cache_clear()
 
 
 def controller_for(study_id: str) -> PageController:
