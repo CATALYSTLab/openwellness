@@ -50,3 +50,47 @@ A study controller's goldens follow the same method: extend
 `generate_goldens.js` with the study's PageData/PageView and a fixed data
 object where the code path needs no stubbed module, else derive by hand and
 cite the lines here.
+
+## The literal page routes (11-13)
+
+`GET /api/pages/daily/ftmb`, `GET /api/pages/weeklyBreakdown/ftmb` and
+`GET /api/pages/weeklyBreakdown` (`api/server/api/pages.js` 32-159 and
+196-451). Every row they answer goes through Moment (week bounds, date
+keys, formats), which `generate_goldens.js` stubs, so the route goldens are
+derived by hand from the fixture in `test_pages_ftmb.py`
+(`seed_fit2thrive`) and `test_pages_weekly_breakdown.py`, with the process
+zone America/Chicago (CST, UTC-6, in December 2019).
+
+### `ftmb_daily.json`
+
+`GET /api/pages/daily/ftmb?owner=O&start=S&end=S` with `S` = Wed
+2019-12-04 12:00 CST.
+
+- Window (`pages.js` 153-159): `Moment.unix(S).startOf('isoweek')` = Mon
+  2019-12-02 00:00; `Moment.unix(S).endOf('isoweek')` = Sun 2019-12-08
+  23:59:59.999.
+- `dateRange` (`ftmbDatum.js` 41-50): from the start while `cur < end`, one
+  day at a time: 2019-12-02 to 2019-12-08, seven rows.
+- Fitbit (`ftmbDatum.js` 207-216): each summary is filed under the **UTC**
+  date of its `date` (`Moment(Moment.utc(Moment.unix(fr.date)))`). The
+  2019-12-05 22:00 CST summary (1849 steps) is 2019-12-06 04:00 UTC, so it
+  lands on 12/6, not 12/5.
+- Manual activities (`physical-activity.js` 127-143): summed per UTC date of
+  `date`: 500 + 300 on 2019-12-06; the Sat 18:30 CST activity (700) is
+  2019-12-08 00:30 UTC, so it lands on 12/8.
+- Goals (`goal.js` 87-95): filed under the **local** date of `startDate`:
+  12/2 1664, 12/4 1479, 12/7 3210. Only the day a goal starts has it
+  (`stepsGoalOn`, `ftmbDatum.js` 339-342).
+- Surveys (`ftmbDatum.js` 246-255): filed under `Moment(surveyDate)`.
+  `goalTypeOn` (`ftmbDaily.js` 54-169):
+  - 12/2: met, rating 3, type 1: `'-10%'` (line 89);
+  - 12/4: not met, rating 4, type 1: `'-20%'` (line 151);
+  - 12/7: not met but type 4, so the met table: rating 2, type 4:
+    `'Edge Case'` (line 84);
+  - 12/8: met, rating 1, type 5: no case matches in the rating 1 switch,
+    and with no `break` it falls through the switches of ratings 2 to 5,
+    none of which has a type 5, so `undefined`, written `null`.
+- Each row (`ftmbDaily.js` 37-52): `M/D/YYYY`, `stepsGoalOn` (`null` with no
+  goal), `goalTypeOn` (`null` with no survey), `isSelfSelected` (a survey
+  exists), Fitbit steps (`0` with none), manual steps (`0` with none),
+  `calculatedSteps` and `symptomRating` (`null` with no survey).
