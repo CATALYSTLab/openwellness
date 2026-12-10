@@ -134,3 +134,33 @@ End week: 41 days, `Math.round(5.857) = 6`, `41 % 7 = 6`: week 7. One row,
 week 6, with no data: every day meets the 0 goal (7), MVPA 0,
 `averageDailySteps` the number `0` (no Fitbit or manual day, line 148),
 `averageSymptomRating` `'0.0'`.
+
+### `weekly_breakdown.json` and `weekly_breakdown_empty.json`
+
+`GET /api/pages/weeklyBreakdown` (`pages.js` 32-111, 311-338), fixture in
+`test_pages_weekly_breakdown.py`. UserSettings `startDate` = Mon 2019-12-02
+00:00 CST.
+
+`weekly_breakdown.json`: `start` = Wed 2019-12-04 12:00, `end` = Tue
+2019-12-10 12:00.
+
+- Window Mon 2019-12-02 00:00 to Sun 2019-12-15 23:59:59.999; start week 1,
+  end week 3 (as for `ftmb_weekly.json`).
+- `Condition.fetch(owner, 1, 3, true)` (`condition.js` 78-111): the week 1
+  and week 2 values; the week 0 value is outside the range.
+- `Goal.fetchForParticipant(owner, window)` (`goal.js` 31-51): goal-a (Mon
+  12/2), goal-b (Wed 12/4) and goal-c (Wed 12/11), each the document read
+  by id with `_sync: {rev}` and `id` (`couchbase-admin.js` 213-231,
+  `goal.js` 46-50); goal-d (Mon 12/16) is after the window and not read.
+- The loop (`pages.js` 71-106) runs while `curWeek <= endWeek`, so it covers
+  weeks 1, 2 **and 3**, one past the requested end week's Monday:
+  - week 1 (`date` Mon 12/2): the first `startDateToGoal` key inside the
+    week, in `Object.keys` order (integer keys ascending): goal-a, not
+    goal-b; the week 1 condition;
+  - week 2 (Mon 12/9): goal-c; the week 2 condition;
+  - week 3 (Mon 12/16): no goal fetched, no condition: both `null`.
+
+`weekly_breakdown_empty.json`: no goal and no condition, `start` = `end` =
+Wed 2019-12-04 12:00: start week 1, end week 2 (Sun 12/8 23:59:59 is 6
+days: `Math.round(0.857) = 1`, `6 % 7 = 6`, so 2), so two weeks (Mon 12/2
+and Mon 12/9), each `{goal: null, condition: null, date}`.

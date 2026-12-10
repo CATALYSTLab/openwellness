@@ -1,0 +1,73 @@
+[
+  {
+    "goal": {
+      "type": "Goal",
+      "owner": "5a0c3e2b9f1d4c0012345678",
+      "startDate": 1575266400,
+      "createdAt": 1575200000.5,
+      "activity": 104,
+      "calories": 1200,
+      "fat": 50,
+      "weight": 123,
+      "_sync": {
+        "rev": "3-aaa"
+      },
+      "id": "goal-a"
+    },
+    "condition": {
+      "id": "cond-1",
+      "createdAt": 1575300000.596,
+      "week": 1,
+      "coaching": 1,
+      "notificationGroup": 0,
+      "mealReplacements": 0,
+      "responderState": 2,
+      "wasInactive": false,
+      "weightLossProtocol": 0,
+      "weightDelta": 0,
+      "appGroup": 0,
+      "buddy": 0,
+      "onlineGym": 0,
+      "wave": 1
+    },
+    "date": 1575266400
+  },
+  {
+    "goal": {
+      "type": "Goal",
+      "owner": "5a0c3e2b9f1d4c0012345678",
+      "startDate": 1576044000,
+      "createdAt": 1575900000.25,
+      "activity": 300,
+      "calories": 1200,
+      "fat": 50,
+      "weight": 121,
+      "_sync": {
+        "rev": "1-ccc"
+      },
+      "id": "goal-c"
+    },
+    "condition": {
+      "id": "cond-2",
+      "createdAt": 1575900000.5,
+      "week": 2,
+      "coaching": 0,
+      "notificationGroup": 0,
+      "mealReplacements": 0,
+      "responderState": 2,
+      "wasInactive": false,
+      "weightLossProtocol": 0,
+      "weightDelta": 0,
+      "appGroup": 0,
+      "buddy": 0,
+      "onlineGym": 0,
+      "wave": 0
+    },
+    "date": 1575871200
+  },
+  {
+    "goal": null,
+    "condition": null,
+    "date": 1576476000
+  }
+]
