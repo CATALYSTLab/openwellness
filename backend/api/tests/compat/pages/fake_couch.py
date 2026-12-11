@@ -14,8 +14,9 @@ its Sync Gateway revision) and ``N1QL_USER_SETTINGS`` (the owner's
 UserSettings, newest ``createdAt`` first, as ``SELECT *`` rows keyed by the
 bucket name).
 
-The base PageData readers' statements (11-20, ``pages/model_queries.py``)
-and stellar's two (11-14, ``pages/studies/slot1_b.py``) are answered
+The base PageData readers' statements (11-20, ``pages/model_queries.py``),
+stellar's two (11-14, ``pages/studies/slot1_b.py``) and fitToThriveMind's
+four (11-15, ``pages/studies/slot2_a.py``) are answered
 only when the statement equals the constant with ``{keyspace}`` filled
 (exact text, never a substring): the stored documents of the statement's
 ``type`` and bound ``owner`` inside the bound range (inclusive at both
@@ -109,6 +110,16 @@ _EXACT: list[tuple[str, tuple[str, ...]]] = [
     ("openwellness_api.compat.coachapp.summary", ("N1QL_WEIGHTS", "N1QL_FITBIT_WEIGHTS")),
     # stellar's own statements (11-14, D-26 slot 1).
     ("openwellness_api.compat.coachapp.pages.studies.slot1_b", ("N1QL_GOALS_BY_TYPE", "N1QL_CIGARETTES")),
+    # fitToThriveMind's own statements (11-15, D-26 slot 2).
+    (
+        "openwellness_api.compat.coachapp.pages.studies.slot2_a",
+        (
+            "N1QL_CONDITIONS_FOR_PARTICIPANT",
+            "N1QL_LAST_POST",
+            "N1QL_LAST_POST_IN_CONVO",
+            "N1QL_CONVERSATIONS",
+        ),
+    ),
 ]
 
 
@@ -287,3 +298,47 @@ class FakeCluster:
             {"id": doc_id, BUCKET: dict(body)}
             for doc_id, body, _ in _ordered(found, "fitbitDate", created_desc=False)
         ]
+
+    # ------------------------------------------------------------------ #
+    # fitToThriveMind's statements (11-15), by exact text
+    # ------------------------------------------------------------------ #
+
+    def _answer_N1QL_CONDITIONS_FOR_PARTICIPANT(self, params: dict[str, Any]) -> list[Any]:
+        """``createdAt`` in ``[$start, $end]``, ``ORDER BY createdAt DESC``; ``SELECT *`` rows."""
+        found = [
+            item
+            for item in self._typed("Condition", params["owner"])
+            if _in_range(item[1].get("createdAt"), params["start"], params["end"])
+        ]
+        return [
+            {BUCKET: dict(body), "id": doc_id, "_rev": rev}
+            for doc_id, body, rev in _ordered(found, None, created_desc=True)
+        ]
+
+    def _posts(self, params: dict[str, Any], conversation: bool) -> list[Any]:
+        found = [
+            item
+            for item in self._typed("Post", params["owner"], not_sync_rev=False)
+            if params["channel"] in (item[1].get("channels") or [])
+            and (not conversation or item[1].get("conversationId") == params["conversationId"])
+        ]
+        return [{**body, "id": doc_id, "_rev": rev} for doc_id, body, rev in _ordered(found, None, True)[:1]]
+
+    def _answer_N1QL_LAST_POST(self, params: dict[str, Any]) -> list[Any]:
+        """``$channel IN channels``, ``ORDER BY createdAt DESC LIMIT 1``; body, ``id`` and ``_rev``."""
+        return self._posts(params, conversation=False)
+
+    def _answer_N1QL_LAST_POST_IN_CONVO(self, params: dict[str, Any]) -> list[Any]:
+        """As ``N1QL_LAST_POST``, also ``conversationId=$conversationId``."""
+        return self._posts(params, conversation=True)
+
+    def _answer_N1QL_CONVERSATIONS(self, params: dict[str, Any]) -> list[Any]:
+        """Every Conversation (any owner) with ``$channel`` in ``channels``, ``ORDER BY kind, createdAt``."""
+        found = [
+            (doc_id, body, rev)
+            for doc_id, (body, rev) in self.docs.items()
+            if body.get("type") == "Conversation" and params["channel"] in (body.get("channels") or [])
+        ]
+        found.sort(key=lambda item: _num(item[1].get("createdAt")))
+        found.sort(key=lambda item: _num(item[1].get("kind")))
+        return [{**body, "id": doc_id, "_rev": rev} for doc_id, body, rev in found]
