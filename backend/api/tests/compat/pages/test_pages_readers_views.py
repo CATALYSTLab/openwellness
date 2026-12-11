@@ -649,3 +649,459 @@ def test_fetch_goals_with_no_rows_is_an_empty_object(deps: Any) -> None:
 
     assert data.fetch_goals() == {}
     assert data.goals == {}
+
+
+# --------------------------------------------------------------------------- #
+# Task 3: readers that read each row's document by key
+# --------------------------------------------------------------------------- #
+
+CPAP_VIEW = ("cpapSession", "byOwnerAndDateOfSleep")
+PROCESSED_SLEEP_VIEW = ("processedSleep", "byOwnerAndProcessedDateAndCreatedAt")
+ACTIVITY_VIEW = ("physicalActivity", "allByOwnerAndDateOfActivityAndCreatedAt")
+DAILY_STATE_VIEW = ("dailyState", "byOwnerAndDateAndCreatedAt")
+FITBIT_RECORD_VIEW = ("fitbitRecord", "byOwnerAndFitbitDateAndCreatedAt")
+FITBIT_SLEEP_VIEW = ("fitbitSleepSession", "byOwnerAndDateSleepAndCreatedAt")
+
+# (view, reader, start key, end key, request_plus, reduce, type)
+DOC_READERS: list[tuple[tuple[str, str], str, list[Any], list[Any], bool, Any, str]] = [
+    (
+        CPAP_VIEW,
+        "fetch_sleep_sessions",
+        [OWNER, "2019-12-02", 0],
+        [OWNER, "2019-12-08", 99999999999],
+        True,
+        False,
+        "CPAPSession",
+    ),
+    (
+        PROCESSED_SLEEP_VIEW,
+        "fetch_processed_sleep",
+        [OWNER, "2019-12-02", 0],
+        [OWNER, "2019-12-08", 99999999999],
+        True,
+        MISSING,
+        "processedSleep",
+    ),
+    (
+        DAILY_STATE_VIEW,
+        "fetch_daily_states",
+        [OWNER, "2019-12-02", 0],
+        [OWNER, "2019-12-08", 999999999999],
+        True,
+        MISSING,
+        "DailyState",
+    ),
+    (
+        FITBIT_RECORD_VIEW,
+        "fetch_fitbit_records",
+        [OWNER, "2019-12-02", 0],
+        [OWNER, "2019-12-08", 99999999999],
+        False,
+        MISSING,
+        "FitbitRecord",
+    ),
+    (
+        FITBIT_SLEEP_VIEW,
+        "fetch_fitbit_sleep_sessions",
+        [OWNER, "2019-12-02", 0],
+        [OWNER, "2019-12-08", 99999999999999],
+        False,
+        MISSING,
+        "FitbitSleep",
+    ),
+]
+FIELDS = {
+    "fetch_sleep_sessions": "s_sessions",
+    "fetch_processed_sleep": "processed_sleep_docs",
+    "fetch_daily_states": "daily_states",
+    "fetch_fitbit_records": "fitbit_records",
+    "fetch_fitbit_sleep_sessions": "fitbit_sleep_sessions",
+    "fetch_activities": "activities",
+}
+CATCHING = [r for r in DOC_READERS if r[1] != "fetch_daily_states"]
+
+
+def _doc_row(
+    bucket: FakeBucket, cluster: FakeCluster, view: tuple[str, str], doc_id: str, key: list[Any], **body: Any
+) -> None:
+    bucket.add(view, key, {"summary": True}, id=doc_id)
+    cluster.put(doc_id, {"owner": key[0], "studyId": "study-1", **body}, rev=f"5-{doc_id}")
+
+
+@pytest.mark.parametrize("view, reader, startkey, endkey, request_plus, reduce, type_name", DOC_READERS)
+def test_a_document_reader_issues_frames_view(
+    deps: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    view: tuple[str, str],
+    reader: str,
+    startkey: list[Any],
+    endkey: list[Any],
+    request_plus: bool,
+    reduce: Any,
+    type_name: str,
+) -> None:
+    bucket, cluster = couch
+    _doc_row(bucket, cluster, view, "d-1", [OWNER, "2019-12-03", 1], value=1)
+    _doc_row(bucket, cluster, view, "d-x", [OTHER, "2019-12-03", 1], value=9)
+    data = _data(deps)
+
+    result = getattr(data, reader)()
+
+    assert getattr(data, FIELDS[reader]) is result
+    assert [r["id"] for r in result] == ["d-1"]
+    opts = _calls(bucket)[view]
+    assert opts["startkey"] == startkey
+    assert opts["endkey"] == endkey
+    assert opts["inclusive_end"] is True
+    assert _request_plus(opts) is request_plus
+    assert ("scan_consistency" in opts) is request_plus
+    assert opts.get("reduce", MISSING) == reduce
+    assert "group_level" not in opts
+
+
+@pytest.mark.parametrize("view, reader, startkey, endkey, request_plus, reduce, type_name", DOC_READERS)
+def test_a_document_reader_builds_the_model_from_the_document(
+    deps: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    view: tuple[str, str],
+    reader: str,
+    startkey: list[Any],
+    endkey: list[Any],
+    request_plus: bool,
+    reduce: Any,
+    type_name: str,
+) -> None:
+    bucket, cluster = couch
+    bucket.add(view, [OWNER, "2019-12-03", 1], {"summary": True}, id="d-1")
+    cluster.put(
+        "d-1",
+        {"owner": "doc-owner", "studyId": "study-1", "createdAt": 11, "value": 1, "type": "Stored"},
+        rev="5-d-1",
+    )
+
+    [obj] = getattr(_data(deps), reader)()
+
+    # topLevelProperties(getDoc(id)) with id = the row id; owner and studyId
+    # from the document; then the class type.
+    assert obj == {
+        "owner": "doc-owner",
+        "studyId": "study-1",
+        "updatedBy": "doc-owner",
+        "createdAt": 11,
+        "updatedAt": NOW,
+        "value": 1,
+        "type": type_name,
+        "_sync": {"rev": "5-d-1"},
+        "id": "d-1",
+    }
+    assert list(obj) == [
+        "owner",
+        "studyId",
+        "updatedBy",
+        "createdAt",
+        "updatedAt",
+        "value",
+        "type",
+        "_sync",
+        "id",
+    ]
+
+
+@pytest.mark.parametrize("view, reader, startkey, endkey, request_plus, reduce, type_name", DOC_READERS)
+def test_a_document_reader_with_no_rows_is_empty(
+    deps: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    view: tuple[str, str],
+    reader: str,
+    startkey: list[Any],
+    endkey: list[Any],
+    request_plus: bool,
+    reduce: Any,
+    type_name: str,
+) -> None:
+    _, cluster = couch
+    data = _data(deps)
+
+    assert getattr(data, reader)() == []
+    assert getattr(data, FIELDS[reader]) == []
+    assert cluster.calls == []
+
+
+@pytest.mark.parametrize("view, reader, startkey, endkey, request_plus, reduce, type_name", CATCHING)
+def test_a_catching_reader_skips_a_row_whose_document_is_gone(
+    deps: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    caplog: pytest.LogCaptureFixture,
+    view: tuple[str, str],
+    reader: str,
+    startkey: list[Any],
+    endkey: list[Any],
+    request_plus: bool,
+    reduce: Any,
+    type_name: str,
+) -> None:
+    bucket, cluster = couch
+    _doc_row(bucket, cluster, view, "d-1", [OWNER, "2019-12-03", 1])
+    bucket.add(view, [OWNER, "2019-12-04", 1], {"summary": True}, id="d-gone")
+    _doc_row(bucket, cluster, view, "d-3", [OWNER, "2019-12-05", 1])
+
+    with caplog.at_level(logging.WARNING, logger="openwellness_api.compat"):
+        result = getattr(_data(deps), reader)()
+
+    assert [r["id"] for r in result] == ["d-1", "d-3"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == [f"pages_reader_skip step={'/'.join(view)} error=LookupError record=d-gone"]
+
+
+@pytest.mark.parametrize("view, reader, startkey, endkey, request_plus, reduce, type_name", CATCHING)
+def test_a_catching_reader_skips_every_row_when_the_document_read_fails(
+    deps: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    caplog: pytest.LogCaptureFixture,
+    view: tuple[str, str],
+    reader: str,
+    startkey: list[Any],
+    endkey: list[Any],
+    request_plus: bool,
+    reduce: Any,
+    type_name: str,
+) -> None:
+    bucket, cluster = couch
+    _doc_row(bucket, cluster, view, "d-1", [OWNER, "2019-12-03", 1])
+    _doc_row(bucket, cluster, view, "d-2", [OWNER, "2019-12-04", 1])
+    cluster.fail = True
+
+    with caplog.at_level(logging.WARNING, logger="openwellness_api.compat"):
+        result = getattr(_data(deps), reader)()
+
+    assert result == []
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == [f"pages_reader_skip step={'/'.join(view)} error=RuntimeError record=-"]
+    assert "query service down" not in caplog.text
+
+
+def test_fetch_daily_states_raises_when_a_document_is_gone(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages.couch import ReadFailed
+
+    bucket, cluster = couch
+    _doc_row(bucket, cluster, DAILY_STATE_VIEW, "d-1", [OWNER, "2019-12-03", 1])
+    bucket.add(DAILY_STATE_VIEW, [OWNER, "2019-12-04", 1], {}, id="d-gone")
+
+    with pytest.raises(ReadFailed):
+        _data(deps).fetch_daily_states()
+
+
+def test_fetch_daily_states_raises_when_the_document_read_fails(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages.couch import ReadFailed
+
+    bucket, cluster = couch
+    _doc_row(bucket, cluster, DAILY_STATE_VIEW, "d-1", [OWNER, "2019-12-03", 1])
+    cluster.fail = True
+
+    with pytest.raises(ReadFailed):
+        _data(deps).fetch_daily_states()
+
+
+def test_fetch_fitbit_records_end_date_is_inclusive(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    _doc_row(bucket, cluster, FITBIT_RECORD_VIEW, "before", [OWNER, "2019-12-01", 1])
+    _doc_row(bucket, cluster, FITBIT_RECORD_VIEW, "at-start", [OWNER, "2019-12-02", 0])
+    _doc_row(bucket, cluster, FITBIT_RECORD_VIEW, "at-end", [OWNER, "2019-12-08", 99999999999])
+    _doc_row(bucket, cluster, FITBIT_RECORD_VIEW, "next-day", [OWNER, "2019-12-09", 0])
+
+    records = _data(deps).fetch_fitbit_records()
+
+    assert [r["id"] for r in records] == ["at-start", "at-end"]
+
+
+def test_fetch_fitbit_records_takes_explicit_dates(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    bucket, _ = couch
+
+    _data(deps).fetch_fitbit_records("2019-11-01", "2019-11-30")
+
+    opts = _calls(bucket)[FITBIT_RECORD_VIEW]
+    assert opts["startkey"] == [OWNER, "2019-11-01", 0]
+    assert opts["endkey"] == [OWNER, "2019-11-30", 99999999999]
+
+
+def test_a_fitbit_record_has_frames_mvpa_minutes_getter(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages.components import js_plain
+    from openwellness_api.compat.coachapp.pages.page_data import js_prop
+
+    bucket, cluster = couch
+    _doc_row(
+        bucket, cluster, FITBIT_RECORD_VIEW, "r-1", [OWNER, "2019-12-03", 1],
+        fairlyActiveMinutes=10, veryActiveMinutes=5,
+    )
+
+    [record] = _data(deps).fetch_fitbit_records()
+
+    # fitbit-record.js 22-24: a getter, read like a property, not an own key
+    # (JSON.stringify leaves it out).
+    assert js_prop(record, "mvpaMinutes") == 15
+    assert "mvpaMinutes" not in js_plain(record)
+
+
+def test_a_fitbit_record_document_with_mvpa_minutes_is_skipped(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster], caplog: pytest.LogCaptureFixture
+) -> None:
+    bucket, cluster = couch
+    _doc_row(bucket, cluster, FITBIT_RECORD_VIEW, "r-1", [OWNER, "2019-12-03", 1], mvpaMinutes=3)
+    _doc_row(bucket, cluster, FITBIT_RECORD_VIEW, "r-2", [OWNER, "2019-12-04", 1])
+
+    with caplog.at_level(logging.WARNING, logger="openwellness_api.compat"):
+        records = _data(deps).fetch_fitbit_records()
+
+    # Object.assign onto the getter-only property throws in the constructor,
+    # inside frame's per-row catch.
+    assert [r["id"] for r in records] == ["r-2"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == ["pages_reader_skip step=fitbitRecord/byOwnerAndFitbitDateAndCreatedAt error=TypeError record=r-1"]
+
+
+def test_fetch_activities_issues_frames_view_and_adds_met(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    value = {"date": MON_1202 + 60, "steps": 100, "mvpa": 10}
+    bucket.add(ACTIVITY_VIEW, [OWNER, MON_1202 + 60, 1], value, id="pa-1")
+    cluster.put("pa-1", {"met": 4.5})
+    bucket.add(ACTIVITY_VIEW, [OWNER, MON_1202 + 120, 1], {"date": MON_1202 + 120}, id="pa-2")
+    cluster.put("pa-2", {"met": 0})
+    bucket.add(ACTIVITY_VIEW, [OWNER, MON_1202 + 180, 1], {"date": MON_1202 + 180}, id="pa-3")
+    cluster.put("pa-3", {})
+    bucket.add(ACTIVITY_VIEW, [OTHER, MON_1202 + 60, 1], {"date": MON_1202 + 60}, id="pa-x")
+    data = _data(deps)
+
+    activities = data.fetch_activities()
+
+    assert data.activities is activities
+    # Row values (not model objects) with met = fullDoc.met || null.
+    assert activities == [
+        {"date": MON_1202 + 60, "steps": 100, "mvpa": 10, "met": 4.5},
+        {"date": MON_1202 + 120, "met": None},
+        {"date": MON_1202 + 180, "met": None},
+    ]
+    assert value == {"date": MON_1202 + 60, "steps": 100, "mvpa": 10}
+    opts = _calls(bucket)[ACTIVITY_VIEW]
+    assert opts["startkey"] == [OWNER, MON_1202, 0]
+    assert opts["endkey"] == [OWNER, SUN_1208_END, 99999999999]
+    assert opts["inclusive_end"] is True
+    assert "scan_consistency" not in opts
+    assert "reduce" not in opts
+
+
+def test_fetch_activities_takes_explicit_bounds(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    bucket, _ = couch
+
+    _data(deps).fetch_activities(10, 20)
+
+    opts = _calls(bucket)[ACTIVITY_VIEW]
+    assert opts["startkey"] == [OWNER, 10, 0]
+    assert opts["endkey"] == [OWNER, 20, 99999999999]
+
+
+def test_fetch_activities_met_is_null_for_a_gone_document(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster], caplog: pytest.LogCaptureFixture
+) -> None:
+    bucket, cluster = couch
+    bucket.add(ACTIVITY_VIEW, [OWNER, MON_1202 + 60, 1], {"date": 1}, id="pa-1")
+    cluster.put("pa-1", {"met": 3})
+    bucket.add(ACTIVITY_VIEW, [OWNER, MON_1202 + 120, 1], {"date": 2}, id="pa-gone")
+
+    with caplog.at_level(logging.WARNING, logger="openwellness_api.compat"):
+        activities = _data(deps).fetch_activities()
+
+    assert activities == [{"date": 1, "met": 3}, {"date": 2, "met": None}]
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == [
+        "pages_reader_skip step=physicalActivity/allByOwnerAndDateOfActivityAndCreatedAt "
+        "error=LookupError record=pa-gone"
+    ]
+
+
+def test_fetch_activities_met_is_null_when_the_document_read_fails(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster], caplog: pytest.LogCaptureFixture
+) -> None:
+    bucket, cluster = couch
+    bucket.add(ACTIVITY_VIEW, [OWNER, MON_1202 + 60, 1], {"date": 1}, id="pa-1")
+    cluster.put("pa-1", {"met": 3})
+    cluster.fail = True
+
+    with caplog.at_level(logging.WARNING, logger="openwellness_api.compat"):
+        activities = _data(deps).fetch_activities()
+
+    assert activities == [{"date": 1, "met": None}]
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == [
+        "pages_reader_skip step=physicalActivity/allByOwnerAndDateOfActivityAndCreatedAt "
+        "error=RuntimeError record=-"
+    ]
+    assert "query service down" not in caplog.text
+
+
+def test_fetch_activities_with_no_rows_is_empty(deps: Any) -> None:
+    data = _data(deps)
+
+    assert data.fetch_activities() == []
+    assert data.activities == []
+
+
+def test_no_reader_writes(
+    deps: Any, frame_db: Any, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    import copy
+
+    bucket, cluster = couch
+    frame_seed.seed_study(name="Unrelated")
+    seed_participant(frame_db, WELLS_ID)
+    _seed_reader_page(bucket, cluster, OWNER)
+    _settings(cluster, "s-owner", OWNER, 500, MON_1125)
+    bucket.add(ACTIGRAPH_VIEW, [OWNER, MON_1202 + 60], {"steps": 12}, id="a-1")
+    bucket.add(USER_STRESS_VIEW, [OWNER, "2019-12-03", 5], {"level": 3})
+    bucket.add(USER_FOOD_VIEW, [OWNER, MON_1202 + 3600, 1], {"name": "apple"})
+    _goal(bucket, cluster, "goal-a", OWNER, MON_1202, steps=1000)
+    for view, *_ in DOC_READERS:
+        _doc_row(bucket, cluster, view, f"{view[0]}-1", [OWNER, "2019-12-03", 1], value=1)
+    bucket.add(ACTIVITY_VIEW, [OWNER, MON_1202 + 60, 1], {"date": 1}, id="pa-1")
+    cluster.put("pa-1", {"met": 3})
+
+    def snapshot() -> Any:
+        mongo = {
+            name: sorted(map(repr, frame_db[name].find()))
+            for name in sorted(frame_db.list_collection_names())
+        }
+        views = {v: [(r.key, r.value, r.id) for r in rows] for v, rows in bucket.views.items()}
+        return copy.deepcopy((mongo, views, cluster.docs))
+
+    before = snapshot()
+    data = _data(deps)
+    readers = [
+        "fetch_actigraph_records",
+        "fetch_sleep_sessions",
+        "fetch_processed_sleep",
+        "fetch_user_sleep",
+        "fetch_user_stress",
+        "fetch_user_foods",
+        "fetch_activities",
+        "fetch_daily_states",
+        "fetch_fitbit_records",
+        "fetch_fitbit_sleep_sessions",
+        "fetch_goals",
+        "fetch_user_settings",
+        "fetch_conditions",
+    ]
+    for reader in readers:
+        getattr(data, reader)()
+
+    assert snapshot() == before
+    assert cluster.calls
+    assert all(statement.lstrip().startswith("SELECT") for statement, _ in cluster.calls)
