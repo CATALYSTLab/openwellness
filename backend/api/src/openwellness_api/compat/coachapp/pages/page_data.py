@@ -23,20 +23,25 @@ Ported here (datastore-free, used by the study controllers):
   ``militaryToStandardTime``, ``roundIfDecimal``.
 
 The datastore readers (505-888), which only the study controllers call,
-are ported in two halves (WINDOWS #13). 11-19 ported the 13 that read
-Couchbase views or the UserSettings statement, with the model reads in
-:mod:`.model_views` and :mod:`.couch`: ``fetchActigraphRecords``,
-``fetchSleepSessions``, ``fetchUserSleep``, ``fetchFitbitSleepSessions``,
-``fetchProcessedSleep``, ``fetchActivities``, ``fetchConditions``,
-``fetchDailyStates``, ``fetchFitbitRecords``, ``fetchGoals``,
-``fetchUserFoods``, ``fetchUserStress`` and ``fetchUserSettings`` (as
-``fetch_actigraph_records`` and so on). ``fetchSleepSessions`` and
-``fetchProcessedSleep`` have one caller, ``cpap/cpPageData.js`` (cpap is
-accept-base under D-26); they are ported so a "port cpap" decision needs no
-reader work. 11-20 ports the other 11: ``fetchFitbit``, ``fetchFitbitSleep``,
-``fetchCoach``, ``fetchFitbitHeartRecords``, ``fetchParticipant``,
-``fetchParticipantsPaged``, ``fetchSurveyResults``, ``fetchUser``,
-``fetchSessions``, ``fetchSessionByType`` and ``fetchWeights``.
+are all ported (WINDOWS #13), as ``fetch_actigraph_records`` and so on:
+
+* 11-19, the 13 that read Couchbase views or the UserSettings statement,
+  with the model reads in :mod:`.model_views` and :mod:`.couch`:
+  ``fetchActigraphRecords``, ``fetchSleepSessions``, ``fetchUserSleep``,
+  ``fetchFitbitSleepSessions``, ``fetchProcessedSleep``, ``fetchActivities``,
+  ``fetchConditions``, ``fetchDailyStates``, ``fetchFitbitRecords``,
+  ``fetchGoals``, ``fetchUserFoods``, ``fetchUserStress`` and
+  ``fetchUserSettings``. ``fetchSleepSessions`` and ``fetchProcessedSleep``
+  have one caller, ``cpap/cpPageData.js`` (cpap is accept-base under D-26);
+  they are ported so a "port cpap" decision needs no reader work.
+* 11-20, the 6 that run N1QL statements, with the model reads and their
+  ``N1QL_*`` constants in :mod:`.model_queries`: ``fetchSessions``,
+  ``fetchSessionByType``, ``fetchFitbitHeartRecords``, ``fetchFitbitSleep``,
+  ``fetchSurveyResults`` and ``fetchWeights``; and the 5 that read Mongo,
+  with the model reads in :mod:`.model_mongo`: ``fetchParticipant``,
+  ``fetchUser``, ``fetchCoach``, ``fetchFitbit`` (the Google Health snapshot
+  only: the legacy Fitbit record is never read and Fitbit is never called)
+  and ``fetchParticipantsPaged``.
 
 frame starts a study's reads together (``Promise.all``); a study PageData
 here calls them in turn. Every reader only reads, so a failed page stores
@@ -215,6 +220,16 @@ class PageData:
     # Set only by the CPAP readers (cpap/cpPageData.js is their one caller).
     s_sessions: Any
     processed_sleep_docs: Any
+    # The inputs ``fetchParticipantsPaged`` reads (``this.limit``...), set by
+    # the study PageData that calls it; each reads ``MISSING`` when unset.
+    limit: Any
+    page: Any
+    sort: Any
+    order: Any
+    assigned_coach_id: Any
+    participant_number: Any
+    exclude_inactive: Any
+    in_participant_group: Any
 
     def __init__(self, page_input: dict[str, Any] | None = None) -> None:
         page_input = page_input if page_input is not None else {}
@@ -577,8 +592,9 @@ class PageData:
     # frame's readers are async and a study PageData awaits them; here they
     # are plain methods (the route runs the page in a worker thread). Each
     # reads ``self.cb_admin`` (the route's CompatDeps) and imports
-    # ``model_views`` and ``couch`` inside the method: ``couch`` imports
-    # ``js_prop`` from this module, so a module-level import is a cycle.
+    # ``model_views``, ``model_queries``, ``model_mongo`` or ``couch`` inside
+    # the method: each imports ``js_prop`` from this module, so a
+    # module-level import is a cycle.
 
     def _moment(self, name: str) -> datetime | None:
         """``this.<name>`` as a Moment: ``TypeError`` when it was never set.
@@ -846,3 +862,78 @@ class PageData:
         if not js_truthy(self.weights):
             self.weights = []
         return self.weights
+
+    def fetch_user(self) -> Any:
+        """``fetchUser`` (807-813): ``User.findById(participant.userId)``.
+
+        Reads the participant first when ``this.participant`` is falsy; with
+        no participant, ``this.participant.userId`` throws ``TypeError``. The
+        user is validated against frame's Joi schema with its defaults (a
+        refused document raises), or ``None`` when none matches.
+        """
+        from . import model_mongo
+
+        if not js_truthy(self.field("participant")):
+            self.fetch_participant()
+        user_id = js_prop(self.field("participant"), "userId")
+        self.user = model_mongo.user_by_id(self.cb_admin, user_id)
+        return self.user
+
+    def fetch_coach(self) -> Any:
+        """``fetchCoach`` (620-629): ``Admin.findById(participant.assignedCoachId)``.
+
+        As :meth:`fetch_user`, over ``admins`` and frame's Admin schema.
+        """
+        from . import model_mongo
+
+        if not js_truthy(self.field("participant")):
+            self.fetch_participant()
+        coach_id = js_prop(self.field("participant"), "assignedCoachId")
+        self.coach = model_mongo.admin_by_id(self.cb_admin, coach_id)
+        return self.coach
+
+    def fetch_fitbit(self) -> Any:
+        """``fetchFitbit`` (544-570): the participant's Google Health snapshot.
+
+        The active Google record becomes frame's ``googleSnapshot``. With
+        none, frame's legacy branch refreshes the legacy token against Fitbit,
+        which always fails since legacy Fitbit was decommissioned, leaving
+        ``this.fitbit`` unset: here ``None``, without reading the legacy
+        record or calling Fitbit. A failed Google read answers
+        ``unavailableSnapshot`` with one warning line (the class, never the
+        text).
+        """
+        from . import model_mongo
+
+        owner = self.field("owner")
+        try:
+            google = model_mongo.active_google_snapshot(self.cb_admin, owner)
+        except Exception as exc:
+            model_mongo.google_snapshot_warning(exc, owner)
+            self.fitbit = model_mongo.unavailable_snapshot()
+            return self.fitbit
+        self.fitbit = google
+        return self.fitbit
+
+    def fetch_participants_paged(self) -> Any:
+        """``fetchParticipantsPaged`` (712-785): the study's participants, joined and paged.
+
+        Reads ``this.studyId`` and the paging inputs (``limit``, ``page``,
+        ``sort``, ``order``, ``assignedCoachId``, ``participantNumber``,
+        ``excludeInactive``, ``inParticipantGroup``) a study PageData sets.
+        """
+        from . import model_mongo
+
+        self.participants_page = model_mongo.participants_paged(
+            self.cb_admin,
+            study_id=self.study_id,
+            limit=self.field("limit"),
+            page=self.field("page"),
+            sort=self.field("sort"),
+            order=self.field("order"),
+            assigned_coach_id=self.field("assigned_coach_id"),
+            participant_number=self.field("participant_number"),
+            exclude_inactive=self.field("exclude_inactive"),
+            in_participant_group=self.field("in_participant_group"),
+        )
+        return self.participants_page

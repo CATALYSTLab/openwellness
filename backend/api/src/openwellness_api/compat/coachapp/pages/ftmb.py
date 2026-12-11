@@ -96,6 +96,7 @@ __all__ = [
     "fetch_weekly_ftmb",
     "iso_week_window",
     "participant_group_for",
+    "pid_to_pgid",
 ]
 
 PA_VIEW: Final = ("physicalActivity", "allByOwnerAndDateOfActivityAndCreatedAt")
@@ -274,14 +275,19 @@ def participant_group_by_id(deps: CompatDeps, doc_id: Any) -> dict[str, Any] | N
     return props
 
 
-def participant_group_for(deps: CompatDeps, participant_id: str) -> dict[str, Any] | None:
-    """``ParticipantGroup.fetchForParticipant(cbAdmin, participantId)``."""
-    study_id = _participant_study(deps, participant_id)
-    if study_id is None:
-        return None
+def pid_to_pgid(deps: CompatDeps, study_id: Any) -> dict[str, Any]:
+    """``ParticipantGroup.fetchPidToPgid(cbAdmin, studyId)`` (``participantGroup.js`` 95-132).
+
+    The study's groups (view ``participantGroup/byStudyAndCreatedAt``,
+    ``[studyId, 0]`` to ``[studyId, 99999999999999]``, ``stale(BEFORE)``),
+    each row's value with ``id`` set to the row id; ``{participantId:
+    groupId}`` over each group's ``participantIds`` (a later group wins). An
+    unset ``studyId`` is ``null`` in the key.
+    """
     step = "/".join(PG_VIEW)
-    rows = view_rows(deps, PG_VIEW, [study_id, 0], [study_id, 99999999999999], request_plus=True)
-    pid_to_pgid: dict[str, Any] = {}
+    key = None if study_id is MISSING else study_id
+    rows = view_rows(deps, PG_VIEW, [key, 0], [key, 99999999999999], request_plus=True)
+    mapping: dict[str, Any] = {}
     try:
         for row in rows:
             value = row.value
@@ -290,10 +296,18 @@ def participant_group_for(deps: CompatDeps, participant_id: str) -> dict[str, An
             group = dict(value)
             group["id"] = row.id
             for pid in _iterate(group.get("participantIds", MISSING)):
-                pid_to_pgid[js_string_key(pid)] = group["id"]
+                mapping[js_string_key(pid)] = group["id"]
     except TypeError as exc:
         raise ReadFailed(step, exc) from exc
-    return participant_group_by_id(deps, pid_to_pgid.get(participant_id, MISSING))
+    return mapping
+
+
+def participant_group_for(deps: CompatDeps, participant_id: str) -> dict[str, Any] | None:
+    """``ParticipantGroup.fetchForParticipant(cbAdmin, participantId)``."""
+    study_id = _participant_study(deps, participant_id)
+    if study_id is None:
+        return None
+    return participant_group_by_id(deps, pid_to_pgid(deps, study_id).get(participant_id, MISSING))
 
 
 # --------------------------------------------------------------------------- #
