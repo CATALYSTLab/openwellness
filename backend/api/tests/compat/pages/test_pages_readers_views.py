@@ -403,3 +403,249 @@ def test_the_new_module_defines_no_n1ql_constant() -> None:
     from openwellness_api.compat.coachapp.pages import model_views
 
     assert [name for name in vars(model_views) if name.startswith("N1QL_")] == []
+
+
+# --------------------------------------------------------------------------- #
+# Task 2: actigraph, stress, food and goal readers
+# --------------------------------------------------------------------------- #
+
+ACTIGRAPH_VIEW = ("actigraphMinutes", "byOwnerAndStartAndEndTimeStamp")
+USER_STRESS_VIEW = ("userStress", "byOwnerStressDateAndCreatedAt")
+USER_FOOD_VIEW = ("userFood", "byOwnerAndDateEatenAndCreatedAt")
+GOAL_VIEW = ("goal", "byOwnerAndStartDateAndCreatedAt")
+WED_1204 = 1575439200  # Wed 2019-12-04 00:00
+
+
+def _request_plus(opts: dict[str, Any]) -> bool:
+    from couchbase.views import ViewScanConsistency
+
+    return opts.get("scan_consistency") == ViewScanConsistency.REQUEST_PLUS
+
+
+def test_fetch_actigraph_records_issues_frames_view(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    bucket, _ = couch
+    bucket.add(ACTIGRAPH_VIEW, [OWNER, MON_1202 + 60], {"steps": 12}, id="a-1")
+    bucket.add(ACTIGRAPH_VIEW, [OTHER, MON_1202 + 60], {"steps": 99}, id="a-x")
+    data = _data(deps)
+
+    records = data.fetch_actigraph_records()
+
+    assert data.a_records is records
+    assert [r["id"] for r in records] == ["a-1"]
+    opts = _calls(bucket)[ACTIGRAPH_VIEW]
+    assert opts["startkey"] == [OWNER, MON_1202]
+    assert opts["endkey"] == [OWNER, SUN_1208_END]
+    assert opts["inclusive_end"] is True
+    assert _request_plus(opts)
+    assert opts["reduce"] is False
+    assert "group_level" not in opts
+
+
+def test_fetch_actigraph_records_shape(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    bucket, _ = couch
+    value = {"steps": 12, "timestampSubjectTZ": "2019-12-02T00:01:00", "owner": "from-value"}
+    bucket.add(ACTIGRAPH_VIEW, [OWNER, MON_1202 + 60], value, id="a-1")
+
+    [record] = _data(deps).fetch_actigraph_records()
+
+    # fetchBetween: properties = row.value with id = row.id; studyId ''.
+    assert record == {
+        "owner": "from-value",
+        "studyId": "",
+        "updatedBy": OWNER,
+        "createdAt": NOW,
+        "updatedAt": NOW,
+        "steps": 12,
+        "timestampSubjectTZ": "2019-12-02T00:01:00",
+        "id": "a-1",
+        "type": "ActigraphRecord",
+    }
+    assert list(record)[:5] == ["owner", "studyId", "updatedBy", "createdAt", "updatedAt"]
+    # The fake datastore's value is not changed by the read.
+    assert value == {"steps": 12, "timestampSubjectTZ": "2019-12-02T00:01:00", "owner": "from-value"}
+
+
+def test_fetch_actigraph_records_end_key_is_inclusive(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, _ = couch
+    bucket.add(ACTIGRAPH_VIEW, [OWNER, MON_1202 - 1], {"steps": 1}, id="before")
+    bucket.add(ACTIGRAPH_VIEW, [OWNER, MON_1202], {"steps": 2}, id="at-start")
+    bucket.add(ACTIGRAPH_VIEW, [OWNER, SUN_1208_END], {"steps": 3}, id="at-end")
+    bucket.add(ACTIGRAPH_VIEW, [OWNER, SUN_1208_END + 1], {"steps": 4}, id="past-end")
+
+    records = _data(deps).fetch_actigraph_records()
+
+    assert [r["id"] for r in records] == ["at-start", "at-end"]
+
+
+def test_fetch_actigraph_records_a_null_value_is_a_type_error(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, _ = couch
+    bucket.add(ACTIGRAPH_VIEW, [OWNER, MON_1202 + 60], None, id="a-1")
+
+    with pytest.raises(TypeError):
+        _data(deps).fetch_actigraph_records()
+
+
+def test_fetch_actigraph_records_with_no_rows_is_empty(deps: Any) -> None:
+    data = _data(deps)
+
+    assert data.fetch_actigraph_records() == []
+    assert data.a_records == []
+
+
+def test_fetch_user_stress_issues_frames_view(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    bucket, _ = couch
+    bucket.add(USER_STRESS_VIEW, [OWNER, "2019-12-08", 5], {"stressDate": "2019-12-08", "level": 3})
+    bucket.add(USER_STRESS_VIEW, [OWNER, "2019-12-09", 5], {"stressDate": "2019-12-09", "level": 4})
+    bucket.add(USER_STRESS_VIEW, [OTHER, "2019-12-03", 5], {"stressDate": "2019-12-03", "level": 9})
+    data = _data(deps)
+
+    stress = data.fetch_user_stress()
+
+    assert data.user_stress is stress
+    assert stress == [
+        {
+            "owner": OWNER,
+            "studyId": "",
+            "updatedBy": OWNER,
+            "createdAt": NOW,
+            "updatedAt": NOW,
+            "stressDate": "2019-12-08",
+            "level": 3,
+            "type": "UserStress",
+        }
+    ]
+    opts = _calls(bucket)[USER_STRESS_VIEW]
+    assert opts["startkey"] == [OWNER, "2019-12-02", 0]
+    assert opts["endkey"] == [OWNER, "2019-12-08", 99999999999999]
+    assert opts["inclusive_end"] is True
+    assert "scan_consistency" not in opts
+    assert "reduce" not in opts
+    assert "group_level" not in opts
+
+
+def test_fetch_user_stress_with_no_rows_is_empty(deps: Any) -> None:
+    data = _data(deps)
+
+    assert data.fetch_user_stress() == []
+    assert data.user_stress == []
+
+
+def test_fetch_user_foods_issues_frames_view(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    bucket, _ = couch
+    bucket.add(USER_FOOD_VIEW, [OWNER, MON_1202 + 3600, 1], {"name": "apple", "calories": 95})
+    bucket.add(USER_FOOD_VIEW, [OTHER, MON_1202 + 3600, 1], {"name": "pear", "calories": 1})
+    data = _data(deps)
+
+    foods = data.fetch_user_foods()
+
+    assert data.foods is foods
+    assert [f["name"] for f in foods] == ["apple"]
+    opts = _calls(bucket)[USER_FOOD_VIEW]
+    assert opts["startkey"] == [OWNER, MON_1202, 0]
+    assert opts["endkey"] == [OWNER, SUN_1208_END, 9999999999999]
+    assert opts["inclusive_end"] is True
+    assert "scan_consistency" not in opts
+
+
+def test_fetch_user_foods_takes_explicit_bounds(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    bucket, _ = couch
+    data = _data(deps)
+
+    data.fetch_user_foods(10, 20)
+
+    opts = _calls(bucket)[USER_FOOD_VIEW]
+    assert opts["startkey"] == [OWNER, 10, 0]
+    assert opts["endkey"] == [OWNER, 20, 9999999999999]
+
+
+def test_fetch_user_foods_shape_defaults_protein_and_fv_credit(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, _ = couch
+    bucket.add(USER_FOOD_VIEW, [OWNER, MON_1202 + 1, 1], {"name": "apple", "protein": None, "createdAt": 7})
+    bucket.add(USER_FOOD_VIEW, [OWNER, MON_1202 + 2, 1], {"name": "egg", "protein": 6, "fvCredit": 0.5})
+
+    apple, egg = _data(deps).fetch_user_foods()
+
+    # UserFood's constructor: protein and fvCredit default to 0.0 when
+    # falsy (a present key keeps its place), then type.
+    assert apple == {
+        "owner": OWNER,
+        "studyId": "",
+        "updatedBy": OWNER,
+        "createdAt": 7,
+        "updatedAt": NOW,
+        "name": "apple",
+        "protein": 0,
+        "fvCredit": 0,
+        "type": "UserFood",
+    }
+    assert list(apple)[5:] == ["name", "protein", "fvCredit", "type"]
+    assert egg["protein"] == 6
+    assert egg["fvCredit"] == 0.5
+    assert list(egg)[5:] == ["name", "protein", "fvCredit", "type"]
+
+
+def test_fetch_user_foods_with_no_rows_is_empty(deps: Any) -> None:
+    data = _data(deps)
+
+    assert data.fetch_user_foods() == []
+    assert data.foods == []
+
+
+def _goal(bucket: FakeBucket, cluster: FakeCluster, doc_id: str, owner: str, start: int, **fields: Any) -> None:
+    bucket.add(GOAL_VIEW, [owner, start, start + 100], {"id": doc_id})
+    cluster.put(doc_id, {"type": "Goal", "owner": owner, "startDate": start, **fields}, rev=f"2-{doc_id}")
+
+
+def test_fetch_goals_issues_frames_view(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    bucket, cluster = couch
+    _goal(bucket, cluster, "goal-a", OWNER, MON_1202, steps=1000)
+    _goal(bucket, cluster, "goal-x", OTHER, MON_1202, steps=9)
+    data = _data(deps)
+
+    goals = data.fetch_goals()
+
+    assert data.goals is goals
+    assert goals == {
+        "2019-12-02": {
+            "type": "Goal",
+            "owner": OWNER,
+            "startDate": MON_1202,
+            "steps": 1000,
+            "_sync": {"rev": "2-goal-a"},
+            "id": "goal-a",
+        }
+    }
+    opts = _calls(bucket)[GOAL_VIEW]
+    assert opts["startkey"] == [OWNER, MON_1202, 0]
+    assert opts["endkey"] == [OWNER, SUN_1208_END, 999999999999]
+    assert opts["inclusive_end"] is True
+    assert opts["group_level"] == 2
+    assert _request_plus(opts)
+
+
+def test_fetch_goals_keys_follow_rows_and_a_later_goal_on_a_date_wins(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    _goal(bucket, cluster, "goal-mon", OWNER, MON_1202, steps=1)
+    _goal(bucket, cluster, "goal-mon-later", OWNER, MON_1202 + 33600, steps=2)  # 09:20 the same day
+    _goal(bucket, cluster, "goal-wed", OWNER, WED_1204, steps=3)
+
+    goals = _data(deps).fetch_goals()
+
+    assert list(goals) == ["2019-12-02", "2019-12-04"]
+    assert goals["2019-12-02"]["id"] == "goal-mon-later"
+    assert goals["2019-12-04"]["id"] == "goal-wed"
+
+
+def test_fetch_goals_with_no_rows_is_an_empty_object(deps: Any) -> None:
+    data = _data(deps)
+
+    assert data.fetch_goals() == {}
+    assert data.goals == {}
