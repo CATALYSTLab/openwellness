@@ -483,6 +483,47 @@ class StellarPageData(PageData):
         self.fetch_fitbit()
         self.fetch_weights()
 
+    def _day_inputs(self) -> list[dict[str, Any]]:
+        """``Moment(day).startOf('day')`` to ``endOf('day')`` for each day of ``datesByDay``."""
+        base = self.fetch_inputs()
+        inputs: list[dict[str, Any]] = []
+        for day in self.dates_by_day:
+            moment = from_value(day)
+            inputs.append(
+                {
+                    **base,
+                    "startDate": None if moment is None else start_of_day(moment),
+                    "endDate": None if moment is None else end_of_day(moment),
+                }
+            )
+        return inputs
+
+    def _fetch_daily_summary(self) -> None:
+        """``_fetchDailySummary`` (381-401): a row per day."""
+        summary: list[StellarPageData] = []
+        for day_input in self._day_inputs():
+            row = StellarPageData(day_input)
+            summary.append(row)
+            row._fetch_daily_summary_row()
+        self.data_by_id["dailySummary"] = summary
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_weekly_goals()
+
+    def _fetch_daily_summary_row(self) -> None:
+        """``_fetchDailySummaryRow`` (409-421)."""
+        self.fetch_weights()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        self.fetch_user_stress()
+        self.fetch_user_sleep()
+        self.fetch_fitbit_sleep_sessions()
+        self.fetch_sessions()
+        self.fetch_user_foods()
+
 
 class StellarPageView(PageView):
     """``stellarPageView`` (``stellarPageView.js``)."""
@@ -515,6 +556,14 @@ class StellarPageView(PageView):
             self.generate_weekly_information_table(),
             self.generate_avgs_table(),
         ]
+        return self.content
+
+    def _generate_daily_summary(self) -> list[Any]:
+        """``_generateDailySummary`` (38-48)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_SUMMARY))
+        content.append(self.generate_daily_summary_table())
+        self.content = content
         return self.content
 
     # ---------------------------------------------------------------- helpers
@@ -581,6 +630,35 @@ class StellarPageView(PageView):
             TableRow([data.avg_cigs, data.avg_activity]),
         ]
         return Table("Averages", rows).generate_displayed()
+
+    def generate_daily_summary_table(self) -> dict[str, Any]:
+        """``generateDailySummaryTable`` (286-316): one row per day.
+
+        ``latestWeight`` is -1 on a day with no weight, so its ``weight`` is
+        ``undefined`` (``null`` in the array).
+        """
+        rows: list[Any] = [
+            TableHeader(
+                ["Date", "Weight", "Calories", "Sat Fat Grams", "Fat Grams", "Protein Grams", "MVPA", "Steps"]
+            )
+        ]
+        for datum in self.data.data_by_id["dailySummary"]:
+            rows.append(
+                TableRow(
+                    [
+                        datum.formatted_start_date,
+                        js_prop(datum.latest_weight, "weight"),
+                        datum.totalcalories,
+                        js_add(datum.totalsatfat, " g"),
+                        js_add(datum.totalfat, " g"),
+                        js_add(datum.total_protein, " g"),
+                        datum.total_mvpa_minutes,
+                        datum.fitbit_steps,
+                    ]
+                )
+            )
+        title = js_add(js_add("Week ", self.data.calculate_week_number()), " - Day by Day Summary")
+        return Table(title, rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
         """``generateTabbedControls`` (687-690) over stellar's ``DailyControl`` (706-780)."""
