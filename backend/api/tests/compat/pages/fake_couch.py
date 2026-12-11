@@ -13,6 +13,14 @@ most one row per group, so the stand-in never decides a value.
 its Sync Gateway revision) and ``N1QL_USER_SETTINGS`` (the owner's
 UserSettings, newest ``createdAt`` first, as ``SELECT *`` rows keyed by the
 bucket name).
+
+The base PageData readers' statements (11-20, ``pages/model_queries.py``)
+are answered only when the statement equals the constant with
+``{keyspace}`` filled (exact text, never a substring): the stored documents
+of the statement's ``type`` and bound ``owner`` inside the bound range
+(inclusive at both ends), in the statement's ``ORDER BY``, shaped as the
+statement's ``SELECT`` list shapes them. Any other statement raises
+``AssertionError``.
 """
 
 from __future__ import annotations
@@ -69,6 +77,39 @@ class FakeBucket:
         return _Rows(list(grouped.values()))
 
 
+def _exact_statements() -> dict[str, str]:
+    """Filled statement text -> constant name, for the constants answered by exact text."""
+    import importlib
+
+    found: dict[str, str] = {}
+    for module_name, names in _EXACT:
+        try:
+            module = importlib.import_module(module_name)
+        except ModuleNotFoundError:
+            continue
+        for name in names:
+            text = getattr(module, name, None)
+            if isinstance(text, str):
+                found[text.replace("{keyspace}", f"`{BUCKET}`")] = name
+    return found
+
+
+_EXACT: list[tuple[str, tuple[str, ...]]] = [
+    ("openwellness_api.compat.coachapp.pages.model_queries", ("N1QL_SESSIONS",)),
+]
+
+
+def _in_range(value: Any, lo: Any, hi: Any) -> bool:
+    try:
+        return bool(lo <= value <= hi)
+    except TypeError:
+        return False
+
+
+def _num(value: Any) -> Any:
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else float("-inf")
+
+
 class FakeCluster:
     def __init__(self) -> None:
         # doc id -> (document body, Sync Gateway revision)
@@ -84,6 +125,9 @@ class FakeCluster:
         self.calls.append((statement, params))
         if self.fail:
             raise RuntimeError("query service down")
+        exact = _exact_statements().get(statement)
+        if exact is not None:
+            return _Rows(getattr(self, "_answer_" + exact)(params))
         if "USE KEYS $ids" in statement:
             out = []
             for doc_id in params["ids"]:
@@ -100,3 +144,30 @@ class FakeCluster:
             found.sort(key=lambda item: item[1].get("createdAt", 0), reverse=True)
             return _Rows([{BUCKET: dict(body), "_rev": rev, "id": doc_id} for doc_id, body, rev in found])
         raise AssertionError(f"unexpected statement: {statement}")
+
+    # ------------------------------------------------------------------ #
+    # The base readers' statements (11-20), by exact text
+    # ------------------------------------------------------------------ #
+
+    def _typed(
+        self, type_name: str, owner: Any, *, not_sync_rev: bool = True
+    ) -> list[tuple[str, dict[str, Any], str]]:
+        """The stored documents of ``type_name`` and ``owner`` (and, when the
+        statement says so, ``meta().id NOT LIKE "_sync:rev%"``)."""
+        return [
+            (doc_id, body, rev)
+            for doc_id, (body, rev) in self.docs.items()
+            if body.get("type") == type_name
+            and body.get("owner") == owner
+            and not (not_sync_rev and doc_id.startswith("_sync:rev"))
+        ]
+
+    def _answer_N1QL_SESSIONS(self, params: dict[str, Any]) -> list[Any]:
+        """``timeStartInMS BETWEEN $start AND $end ORDER BY createdAt``; ``{bucket}.*`` rows."""
+        found = [
+            item
+            for item in self._typed("Session", params["owner"], not_sync_rev=False)
+            if _in_range(item[1].get("timeStartInMS"), params["start"], params["end"])
+        ]
+        found.sort(key=lambda item: _num(item[1].get("createdAt")))
+        return [dict(body) for _, body, _ in found]
