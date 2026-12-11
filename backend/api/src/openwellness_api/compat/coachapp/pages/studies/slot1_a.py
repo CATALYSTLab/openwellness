@@ -34,7 +34,17 @@ from typing import Any, ClassVar, Final
 
 from ....shared.joi import MISSING
 from ...summary import js_add
-from ..components import Button, Table, TableHeader, TableRow, js_truthy
+from ..components import (
+    Button,
+    Chart,
+    ChartData,
+    ChartGoalLine,
+    ChartSubtitle,
+    Table,
+    TableHeader,
+    TableRow,
+    js_truthy,
+)
 from ..controller import PageController
 from ..link import Link
 from ..moment import (
@@ -42,6 +52,7 @@ from ..moment import (
     end_of_day,
     end_of_isoweek,
     format_moment,
+    from_unix,
     from_value,
     in_zone,
     start_of_day,
@@ -55,11 +66,14 @@ from . import (
     PageInputError,
     call_page_method,
     daily_controls,
+    js_div,
     js_list,
     js_strict_eq,
+    js_sub,
     moment_input,
     ms_to_seconds,
     page_method,
+    participant_tz,
 )
 
 __all__ = ["EVO_KEY", "EvoPageController", "EvoPageData", "EvoPageView"]
@@ -319,6 +333,45 @@ class EvoPageData(PageData):
         self.fetch_weights()
         self.fetch_user_foods()
 
+    def _fetch_daily_nutrition(self) -> None:
+        """``_fetchDailyNutrition`` (247-288): the window's foods and weights, and a chart row per day.
+
+        With a participant zone the foods run from the zone's start of the
+        first day to its end of the last day.
+        """
+        from ..couch import unix_or_nan
+
+        self.fetch_user_settings()
+        self.fetch_participant()
+        tz = self._tz()
+        if tz is not None:
+            start_moment = tz_parse(self._moment("start_date"), tz)
+            end_moment = tz_parse(self._moment("end_date"), tz)
+            start = unix_or_nan(None if start_moment is None else start_of_day(start_moment))
+            end = unix_or_nan(None if end_moment is None else end_of_day(end_moment))
+            self.fetch_conditions()
+            self.fetch_user_foods(start, end)
+            self.fetch_weights()
+        else:
+            self.fetch_conditions()
+            self.fetch_user_foods()
+            self.fetch_weights()
+        day_input = self.fetch_inputs()
+        chart: list[EvoPageData] = []
+        for day in self.dates_by_day:
+            day_start, day_end = self._day_bounds(day)
+            day_input = {**day_input, "startDate": day_start, "endDate": day_end}
+            datum = EvoPageData(day_input)
+            chart.append(datum)
+            datum._fetch_daily_nutrition_charts_daily_data()
+        self.data_by_id["dailyNutritionChart"] = chart
+        self.fetch_goals()
+
+    def _fetch_daily_nutrition_charts_daily_data(self) -> None:
+        """``_fetchDailyNutritionChartsDailyData`` (374-379)."""
+        self.fetch_user_foods()
+        self.fetch_weights()
+
     def _fetch_week_row(self) -> None:
         """``_fetchWeekRow`` (403-413)."""
         self.fetch_user_settings()
@@ -336,6 +389,7 @@ class EvoPageView(PageView):
     page_ids: ClassVar[dict[str, str]] = {
         "weekly": "_generate_weekly",
         "dailySummary": "_generate_daily_summary",
+        "dailyNutrition": "_generate_daily_nutrition",
     }
 
     def generate_content(self, page_id: str) -> Any:
@@ -363,6 +417,119 @@ class EvoPageView(PageView):
         content.append(self.generate_daily_summary_activity_table())
         self.content = content
         return self.content
+
+    def _generate_daily_nutrition(self) -> list[Any]:
+        """``_generateDailyNutrition`` (83-99)."""
+        data = self.data
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_NUTRITION))
+        content.append(self.generate_daily_nutrition_details_table())
+        content.append(self.generate_daily_nutrition_meals_table())
+        content.append(
+            self.generate_daily_nutrition_chart_for(
+                data.goal_calories, "Calories", "Avg Calories - ", "calories", "cals"
+            )
+        )
+        content.append(
+            self.generate_daily_nutrition_chart_for(data.goal_fat, "Fat Grams", "Avg Fat Grams - ", "fat", "grams")
+        )
+        content.append(
+            self.generate_daily_nutrition_chart_for(
+                data.goal_weight, "Weight", js_add("Current Weight - ", data.weight), "weight", "lbs", False
+            )
+        )
+        self.content = content
+        return self.content
+
+    def generate_daily_nutrition_details_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionDetailsTable`` (106-127).
+
+        ``latestWeight`` is the weight object (or -1), so frame's differences
+        read ``NaN`` whenever a weight exists.
+        """
+        data = self.data
+        latest = data.latest_weight
+        rows: list[Any] = [
+            TableHeader(["Starting Weight", "Wt Goal", "Tot Wt Lost", "Wt Loss To Go", "Cal Goal", "Fat Goal"]),
+            TableRow(
+                [
+                    data.start_weight,
+                    js_add(data.goal_weight, " lbs"),
+                    js_add(js_sub(latest, data.start_weight), " lbs"),
+                    js_add(js_sub(data.latest_weight, data.goal_weight), " lbs"),
+                    js_add(data.goal_calories, " cals"),
+                    js_add(data.goal_fat, " g"),
+                ]
+            ),
+        ]
+        title = js_add(js_add(js_add(js_add("Week ", data.week), " Details ("), data.date_range()), ")")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_nutrition_meals_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionMealsTable`` (132-169): ``No Food``, or one row per food."""
+        data = self.data
+        foods = js_list(data.field("foods"))
+        rows: list[Any] = []
+        if len(foods) == 0:
+            rows.append(TableRow(["No Food", "", "", "", "", ""]))
+        else:
+            rows.append(TableHeader(["Day & Date", "Time", "Food", "Calories", "Fat Grams"]))
+            for food in foods:
+                eaten_at = js_prop(food, "eatenAt")
+                tz = participant_tz(data)
+                if js_truthy(tz):
+                    adjusted = in_zone(from_unix(eaten_at), tz)
+                    eaten_date = format_moment(adjusted, "dddd L")
+                    eaten_time = format_moment(adjusted, "hh:mm A")
+                else:
+                    eaten_date = data.format_date("dddd L", eaten_at)
+                    eaten_time = data.format_date("hh:mm A", eaten_at)
+                rows.append(
+                    TableRow(
+                        [
+                            eaten_date,
+                            eaten_time,
+                            js_prop(food, "name"),
+                            js_add(js_parse_int(js_prop(food, "calories")), " cal"),
+                            js_add(js_parse_int(js_prop(food, "fat")), " g"),
+                        ]
+                    )
+                )
+        title = js_add(js_add("Week ", data.week), " Meals by Day")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_nutrition_chart_for(
+        self,
+        goal: Any,
+        title: str,
+        subtitle_base: Any,
+        metric: str,
+        measurement: str,
+        do_avg: bool = True,
+    ) -> dict[str, Any]:
+        """``generateDailyNutritionChartFor`` (184-206): a line chart over the chart rows.
+
+        Each point is labelled ``ddd`` of the row's start on the process
+        zone's clock; the average is ``parseInt(sum / days)``.
+        """
+        from ..couch import unix_or_nan
+
+        data = self.data
+        heading = js_add(js_add(js_add(js_add(js_add("Week ", data.week), " Goal - "), goal), " "), measurement)
+        content: list[Any] = [ChartSubtitle(heading), ChartSubtitle(subtitle_base)]
+        daily = data.data_by_id["dailyNutritionChart"]
+        content.append(ChartGoalLine("Goal", [data.fetch_goal_for(metric)] * len(daily)))
+        total: Any = 0.0
+        for datum in daily:
+            label = datum.format_date("ddd", unix_or_nan(datum.start_date))
+            value = getattr(datum, metric)
+            total = js_add(total, value)
+            content.append(ChartData(label, [label, value]))
+        if do_avg:
+            average = js_parse_int(js_div(total, len(daily)))
+            subtitle = content[1]
+            subtitle.title = js_add(subtitle.title, js_add(js_add(average, " "), measurement))
+        return Chart(title, content, Chart.types["line"]).generate_displayed()
 
     def generate_daily_summary_goals_table(self) -> dict[str, Any]:
         """``generateDailySummaryGoalsTable`` (212-240)."""
