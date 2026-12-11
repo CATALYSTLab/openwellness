@@ -763,3 +763,23 @@ class PageData:
         latest = rows[0] if rows and js_truthy(rows[0]) else {}
         self.settings = js_prop(latest, couch.keyspace_of(deps))
         return self.settings
+
+    def fetch_participant(self) -> Any:
+        """``fetchParticipant`` (703-706): ``Participant.findById(new ObjectID(owner))``.
+
+        The mongoose document with its schema defaults, or ``None`` when no
+        participant matches; an owner the cast refuses raises.
+        """
+        from . import model_mongo
+
+        self.participant = model_mongo.participant_by_id(self.cb_admin, self.field("owner"))
+        return self.participant
+
+    def fetch_sessions(self) -> Any:
+        """``fetchSessions`` (853-858): ``Session.fetchSessions`` over unix bounds."""
+        from . import model_queries
+
+        start = self._unix("start_date")
+        end = self._unix("end_date")
+        self.sessions = model_queries.sessions_between(self.cb_admin, self.field("owner"), start, end)
+        return self.sessions
