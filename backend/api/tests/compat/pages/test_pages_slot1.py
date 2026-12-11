@@ -50,6 +50,7 @@ PAGE_ERROR_BYTES = (
 # coachapp sends couchId as ``owner``).
 EVO_PID = "5dd0c0ffee0000000000e001"
 EVO_TZ_PID = "5dd0c0ffee0000000000e002"
+EVO_EMPTY_PID = "5dd0c0ffee0000000000e003"
 
 # America/Chicago (CST, UTC-6).
 MON_1125 = 1574661600  # Mon 2019-11-25 00:00, the intervention start
@@ -172,9 +173,22 @@ def seed_goal(bucket: FakeBucket, cluster: FakeCluster, owner: str, doc_id: str,
     cluster.put(doc_id, {"type": "Goal", "owner": owner, "startDate": start, **values})
 
 
+def seed_weight(cluster: FakeCluster, owner: str, doc_id: str, created: int, weight: Any) -> None:
+    """A manual Weight; ``createdAtTzOffset`` CST, so its ``ymd`` is the CST date."""
+    cluster.put(
+        doc_id,
+        {"type": "Weight", "owner": owner, "createdAt": created, "createdAtTzOffset": -21600, "weight": weight},
+    )
+
+
 def seed_evo(db: Any, bucket: FakeBucket, cluster: FakeCluster, pid: str = EVO_PID, **participant: Any) -> None:
     """The evo fixture: two weeks (Mon 2019-12-02 to Sun 2019-12-15), golden/README.md."""
     seed_study_participant(db, pid, EVO_ID, participantNumber="E100", startWeight=200, **participant)
+    # Mon 12-02 09:00
+    seed_goal(bucket, cluster, pid, f"goal-{pid}", MON_1202 + 32400, calories=1500, fat=50, weight=190, activity="150")
+    # Tue 12-03 07:00 and Fri 12-06 07:30
+    seed_weight(cluster, pid, f"weight-1-{pid}", MON_1202 + DAY + 25200, 198.4)
+    seed_weight(cluster, pid, f"weight-2-{pid}", MON_1202 + 4 * DAY + 27000, 197)
     seed_settings(cluster, pid)
     seed_condition(
         bucket, pid, 2, appGroup=0, coaching=0, mealReplacements=0, notificationGroup=1, weightDelta=-1.5
@@ -297,3 +311,167 @@ def test_evo_getters_match_frame() -> None:
             "weightDelta": data.weight_delta,
         }
         assert js_json(got) == cases[name], name
+
+
+WEEK_1 = "startDate=2019-12-02&endDate=2019-12-08"
+
+
+@pytest.mark.parametrize("page_id", ["dailySummary", "dailyNutrition", "dailyActivity"])
+def test_evo_daily_pages_answer_frames_body(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    bucket, cluster = couch
+    seed_evo(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, page_id, f"owner={EVO_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"evo_{page_id}.json")
+
+
+def test_evo_daily_nutrition_in_the_participant_zone(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # evPageData.js 247-288 and evPageView.js 132-206 with participant.tz:
+    # the parent's foods and each chart day move to the zone's days, the
+    # chart labels stay on the process zone's clock (a day early here).
+    bucket, cluster = couch
+    seed_evo(frame_db, bucket, cluster, pid=EVO_TZ_PID, tz="America/New_York")
+    # Mon 12-09 07:00 EST: inside the zone's end of day, past the CST window.
+    seed_food(bucket, EVO_TZ_PID, MON_1202 + 7 * DAY + 21600, name="Bagel", calories=300, fat=5)
+
+    resp = get_page(client, frame_seed, "dailyNutrition", f"owner={EVO_TZ_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("evo_dailyNutrition_tz.json")
+
+
+@pytest.mark.parametrize("page_id", ["dailyNutrition", "dailyActivity"])
+def test_evo_daily_pages_with_no_data_answer_frames_empty_body(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    _, cluster = couch
+    seed_study_participant(frame_db, EVO_EMPTY_PID, EVO_ID, participantNumber="E101")
+    seed_settings(cluster, EVO_EMPTY_PID)
+
+    resp = get_page(client, frame_seed, page_id, f"owner={EVO_EMPTY_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"evo_{page_id}_empty.json")
+
+
+def test_evo_daily_summary_in_run_in_has_no_goals_table(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # evPageView.js 56-81: group 0 (the latest condition, week 4, is Run In).
+    bucket, cluster = couch
+    seed_evo(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "dailySummary", f"owner={EVO_PID}&startDate=2019-12-09&endDate=2019-12-15")
+
+    assert resp.status_code == 200, resp.text
+    titles = [item.get("title") for item in resp.json()]
+    assert titles == [
+        "Participant Information",
+        "Summary",
+        "Nutrition",
+        "Activity",
+        "Week 3 - Day by Day Nutrition Summary",
+        "Week 3 - Day by Day Activity Summary",
+    ]
+
+
+def test_evo_answers_an_unknown_page_id_with_the_empty_content(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_evo(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "dailySleep", f"owner={EVO_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200
+    assert resp.content == b"[]"
+    assert bucket.calls == []
+    assert cluster.calls == []
+
+
+@pytest.mark.parametrize(
+    ("page_id", "query"),
+    [
+        # _validateInputFor (evPageData.js 193-204): no owner.
+        ("weekly", f"studyId={EVO_ID}&{WEEK_1}"),
+        # pageIDs['constructor'] is Object's: this[f] is not a function.
+        ("constructor", f"owner={EVO_PID}&{WEEK_1}"),
+    ],
+)
+def test_evo_page_errors_are_d12s_400(
+    page_id: str,
+    query: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    bucket, cluster = couch
+    seed_evo(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, page_id, query)
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    [line] = capture.lines()
+    assert line.startswith("compat_error route=/api/pages/{pageId} step=page_data error=")
+    assert line.endswith(f"record={EVO_ID}")
+
+
+@pytest.mark.parametrize("page_id", ["weekly", "dailySummary", "dailyNutrition", "dailyActivity"])
+def test_evo_a_failing_read_is_d12s_400_with_one_line(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    bucket, cluster = couch
+    seed_evo(frame_db, bucket, cluster)
+    bucket.fail = CONDITION_VIEW
+
+    resp = get_page(client, frame_seed, page_id, f"owner={EVO_PID}&{WEEK_1}")
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_data error=ReadFailed record={EVO_ID}"
+    ]
+    assert "view engine down" not in resp.text
+    for record in capture.records:
+        assert "view engine down" not in record.getMessage()
+
+
+def test_evo_with_no_user_settings_is_d12s_400(
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    # fetchConditions reads this.settings.startDate: TypeError with none.
+    seed_study_participant(frame_db, EVO_EMPTY_PID, EVO_ID, participantNumber="E101")
+
+    resp = get_page(client, frame_seed, "dailyActivity", f"owner={EVO_EMPTY_PID}&{WEEK_1}")
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_data error=TypeError record={EVO_ID}"
+    ]

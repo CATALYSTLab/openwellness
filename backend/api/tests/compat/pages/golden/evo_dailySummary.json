@@ -1,0 +1,230 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Condition"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "E100",
+          "App 1"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000e001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000e001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000e001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 - Goals Summary",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Starting Weight",
+          "Weight Goal",
+          "Cal Budget",
+          "Fat Budget",
+          "PA Goal",
+          "Coaching",
+          "MR",
+          "Messages"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          200,
+          190,
+          1500,
+          50,
+          150,
+          1,
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 - Day by Day Nutrition Summary",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Weight",
+          "Calories",
+          "Fat"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/2/2019",
+          0,
+          0,
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/3/2019",
+          198.4,
+          500,
+          "20 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/4/2019",
+          0,
+          0,
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/5/2019",
+          0,
+          250,
+          "10 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/6/2019",
+          197,
+          0,
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/7/2019",
+          0,
+          0,
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/8/2019",
+          0,
+          0,
+          "0 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 - Day by Day Activity Summary",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Total MVPA Mins"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/2/2019",
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/3/2019",
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/4/2019",
+          30
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/5/2019",
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/6/2019",
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/7/2019",
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/8/2019",
+          0
+        ]
+      }
+    ]
+  }
+]
