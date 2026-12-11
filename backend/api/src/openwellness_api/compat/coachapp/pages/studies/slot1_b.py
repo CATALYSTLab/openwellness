@@ -524,6 +524,31 @@ class StellarPageData(PageData):
         self.fetch_sessions()
         self.fetch_user_foods()
 
+    def _fetch_daily_activity(self) -> None:
+        """``_fetchDailyActivity`` (428-451): the window's activity and a chart row per day.
+
+        The chart rows are fetched but the stellar view never renders them.
+        """
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_weekly_goals()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        chart: list[StellarPageData] = []
+        for day_input in self._day_inputs():
+            datum = StellarPageData(day_input)
+            chart.append(datum)
+            datum._fetch_daily_activity_charts_data()
+        self.data_by_id["dailyActivityChart"] = chart
+
+    def _fetch_daily_activity_charts_data(self) -> None:
+        """``_fetchDailyActivityChartsData`` (453-458)."""
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+
 
 class StellarPageView(PageView):
     """``stellarPageView`` (``stellarPageView.js``)."""
@@ -563,6 +588,15 @@ class StellarPageView(PageView):
         content: list[Any] = [self.generate_participant_information_table(False, False)]
         content.extend(self.generate_tabbed_controls(_SUMMARY))
         content.append(self.generate_daily_summary_table())
+        self.content = content
+        return self.content
+
+    def _generate_daily_activity(self) -> list[Any]:
+        """``_generateDailyActivity`` (50-61)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_ACTIVITY))
+        content.append(self.generate_daily_activity_details_table())
+        content.append(self.generate_daily_activity_sessions_table())
         self.content = content
         return self.content
 
@@ -659,6 +693,68 @@ class StellarPageView(PageView):
             )
         title = js_add(js_add("Week ", self.data.calculate_week_number()), " - Day by Day Summary")
         return Table(title, rows).generate_displayed()
+
+    def _week_title(self, middle: str) -> Any:
+        """``Week ${calculateWeekNumber()}<middle> (${dateRange()})``."""
+        data = self.data
+        return js_add(js_add(js_add(js_add("Week ", data.calculate_week_number()), middle), data.date_range()), ")")
+
+    def generate_daily_activity_details_table(self) -> dict[str, Any]:
+        """``generateDailyActivityDetailsTable`` (320-340), stellar's own."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["Fitbit Mins", "Manual Mins", "MVPA Total", "Activity Goal", "% Goal Met"]),
+            TableRow(
+                [
+                    data.fitbit_mvpa_minutes,
+                    data.manual_mvpa_minutes,
+                    data.total_mvpa_minutes,
+                    data.goal_minutes,
+                    data.percent_goal_complete,
+                ]
+            ),
+        ]
+        return Table(self._week_title(" Activity Summary ("), rows).generate_displayed()
+
+    def generate_daily_activity_sessions_table(self) -> dict[str, Any]:
+        """``generateDailyActivitySessionsTable`` (345-384): ``combinedActivity``, by date.
+
+        ``combinedActivity`` spreads each record into a plain object, which
+        drops the FitbitRecord class getter ``mvpaMinutes``: a Fitbit row's
+        MVPA is ``undefined`` (``null``).
+        """
+        data = self.data
+        rows: list[Any] = [TableHeader(["Type", "Date", "Steps", "MVPA", "Actvity Name"])]
+        combined = data.combined_activity
+        if len(combined) == 0:
+            rows.append(TableRow(["No Activity Data", "", "", ""]))
+        else:
+            for pad in combined:
+                if js_strict_eq(js_prop(pad, "type"), "FitbitRecord"):
+                    rows.append(
+                        TableRow(
+                            [
+                                "Fitbit",
+                                js_prop(pad, "fitbitDate"),
+                                js_prop(pad, "steps"),
+                                js_prop(pad, "mvpaMinutes"),
+                                "-",
+                            ]
+                        )
+                    )
+                else:
+                    rows.append(
+                        TableRow(
+                            [
+                                "Manual",
+                                format_moment(from_unix(js_prop(pad, "date")), "YYYY-MM-DD"),
+                                js_prop(pad, "steps"),
+                                js_prop(pad, "mvpa"),
+                                js_prop(pad, "paName"),
+                            ]
+                        )
+                    )
+        return Table(self._week_title(" Activity Details ("), rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
         """``generateTabbedControls`` (687-690) over stellar's ``DailyControl`` (706-780)."""
