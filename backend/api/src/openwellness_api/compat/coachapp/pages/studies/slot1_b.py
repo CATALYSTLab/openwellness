@@ -549,6 +549,31 @@ class StellarPageData(PageData):
         self.fetch_fitbit_records()
         self.fetch_activities()
 
+    def _fetch_daily_nutrition(self) -> None:
+        """``_fetchDailyNutrition`` (465-486): the window's foods and weights, and a chart row per day.
+
+        ``fetchCoach`` runs first and reads the participant itself. The chart
+        rows are fetched but the stellar view never renders them.
+        """
+        self.fetch_user_settings()
+        self.fetch_coach()
+        self.fetch_conditions()
+        self.fetch_weekly_goals()
+        self.fetch_user_foods()
+        self.fetch_participant()
+        self.fetch_weights()
+        chart: list[StellarPageData] = []
+        for day_input in self._day_inputs():
+            datum = StellarPageData(day_input)
+            chart.append(datum)
+            datum._fetch_daily_nutrition_charts_daily_data()
+        self.data_by_id["dailyNutritionChart"] = chart
+
+    def _fetch_daily_nutrition_charts_daily_data(self) -> None:
+        """``_fetchDailyNutritionChartsDailyData`` (488-493)."""
+        self.fetch_user_foods()
+        self.fetch_weights()
+
 
 class StellarPageView(PageView):
     """``stellarPageView`` (``stellarPageView.js``)."""
@@ -597,6 +622,17 @@ class StellarPageView(PageView):
         content.extend(self.generate_tabbed_controls(_ACTIVITY))
         content.append(self.generate_daily_activity_details_table())
         content.append(self.generate_daily_activity_sessions_table())
+        self.content = content
+        return self.content
+
+    def _generate_daily_nutrition(self) -> list[Any]:
+        """``_generateDailyNutrition`` (63-75)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_NUTRITION))
+        content.append(self.generate_daily_nutrition_details_table())
+        content.append(self.generate_daily_nutrition_meals_table())
+        content.append(self.generate_daily_weight_details_table())
+        content.append(self.generate_daily_weight_logs_table())
         self.content = content
         return self.content
 
@@ -755,6 +791,98 @@ class StellarPageView(PageView):
                         )
                     )
         return Table(self._week_title(" Activity Details ("), rows).generate_displayed()
+
+    def _details_title(self) -> Any:
+        """``Week ${data.week} Details (${data.dateRange()})``: ``week`` is the first condition's."""
+        data = self.data
+        return js_add(js_add(js_add(js_add("Week ", data.week), " Details ("), data.date_range()), ")")
+
+    def _in_participant_zone(self, seconds: Any) -> Any:
+        """``Moment.unix(seconds).tz(participant.tz)`` when ``tz`` is truthy, else ``Moment.unix(seconds)``."""
+        tz = participant_tz(self.data)
+        moment = from_unix(seconds)
+        return in_zone(moment, tz) if js_truthy(tz) else moment
+
+    def generate_daily_nutrition_details_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionDetailsTable`` (391-406)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["Cal Goal", "Fat Goal", "Protein Goal"]),
+            TableRow(
+                [
+                    js_add(data.goal_calories, " cals"),
+                    js_add(data.goal_fat, " g"),
+                    js_add(data.goal_protein, " g"),
+                ]
+            ),
+        ]
+        return Table(self._details_title(), rows).generate_displayed()
+
+    def generate_daily_nutrition_meals_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionMealsTable`` (411-450): ``No Food``, or one row per food."""
+        data = self.data
+        foods = js_list(data.field("foods"))
+        rows: list[Any] = []
+        if len(foods) == 0:
+            rows.append(TableRow(["No Food", "", "", "", "", ""]))
+        else:
+            rows.append(TableHeader(["Day & Date", "Time", "Food", "Calories", "Fat Grams", "Protein"]))
+            for food in foods:
+                eaten = self._in_participant_zone(js_prop(food, "eatenAt"))
+                rows.append(
+                    TableRow(
+                        [
+                            format_moment(eaten, "dddd L"),
+                            format_moment(eaten, "hh:mm a"),
+                            js_prop(food, "name"),
+                            js_add(js_parse_int(js_prop(food, "calories")), " cal"),
+                            js_add(js_parse_int(js_prop(food, "fat")), " g"),
+                            js_add(js_parse_int(js_prop(food, "protein")), " g"),
+                        ]
+                    )
+                )
+        title = js_add(js_add("Week ", data.week), " Meals by Day")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_weight_details_table(self) -> dict[str, Any]:
+        """``generateDailyWeightDetailsTable`` (454-488)."""
+        data = self.data
+        latest = js_prop(data.latest_weight, "weight")
+        if js_truthy(latest):
+            lost = js_add(js_sub(latest, data.start_weight), " lbs")
+            to_go = js_add(js_sub(latest, data.goal_weight), " lbs")
+            shown: Any = js_add(latest, " lbs")
+        else:
+            shown, lost, to_go = "No weights this week", "", ""
+        rows: list[Any] = [
+            TableHeader(["Starting Weight", "Latest Weight", "Total Wt Change", "Wt Goal", "Wt Loss To Go"]),
+            TableRow([js_add(data.start_weight, " lbs"), shown, lost, js_add(data.goal_weight, " lbs"), to_go]),
+        ]
+        return Table(self._details_title(), rows).generate_displayed()
+
+    def generate_daily_weight_logs_table(self) -> dict[str, Any]:
+        """``generateDailyWeightLogsTable`` (490-528): one row per weight, in the participant's zone."""
+        data = self.data
+        rows: list[Any] = [TableHeader(["Type", "Weight", "Logged at Time"])]
+        weights = _js_values(data.field("weights"))
+        if len(weights) == 0:
+            rows.append(TableRow(["No weights Logged this week"]))
+        else:
+            for weight in weights:
+                logged = self._in_participant_zone(js_prop(weight, "createdAt"))
+                rows.append(
+                    TableRow(
+                        [
+                            js_prop(weight, "weightType"),
+                            js_add(js_prop(weight, "weight"), " lbs"),
+                            format_moment(logged, "dddd L hh:mm a"),
+                        ]
+                    )
+                )
+        title = js_add(
+            js_add(js_add(js_add("Week ", data.week), " Weights Logged - "), len(weights)), " weights logged this week"
+        )
+        return Table(title, rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
         """``generateTabbedControls`` (687-690) over stellar's ``DailyControl`` (706-780)."""
