@@ -537,3 +537,79 @@ class PageData:
                 raise TypeError("num.toFixed is not a function")
             return to_fixed(float(num), 2)
         return num
+
+    # ----------------------------------------------------------------- readers
+    #
+    # frame's readers are async and a study PageData awaits them; here they
+    # are plain methods (the route runs the page in a worker thread). Each
+    # reads ``self.cb_admin`` (the route's CompatDeps) and imports
+    # ``model_views`` and ``couch`` inside the method: ``couch`` imports
+    # ``js_prop`` from this module, so a module-level import is a cycle.
+
+    def _moment(self, name: str) -> datetime | None:
+        """``this.<name>`` as a Moment: ``TypeError`` when it was never set.
+
+        ``None`` is an invalid Moment (``.unix()`` is NaN, ``.format()`` is
+        ``'Invalid date'``).
+        """
+        value = self.field(name)
+        if value is MISSING:
+            raise TypeError(f"Cannot read properties of undefined (reading '{name}')")
+        if value is not None and not isinstance(value, datetime):
+            raise TypeError(f"this.{name} is not a Moment")
+        return value
+
+    def _unix(self, name: str) -> int | float:
+        """``this.<name>.unix()``."""
+        from .couch import unix_or_nan
+
+        return unix_or_nan(self._moment(name))
+
+    def _ymd(self, name: str) -> str:
+        """``this.<name>.format('YYYY-MM-DD')``."""
+        return format_moment(self._moment(name), "YYYY-MM-DD")
+
+    def fetch_user_sleep(self) -> Any:
+        """``fetchUserSleep`` (532-538): ``UserSleep.fetchSleep`` over local dates."""
+        from . import model_views
+
+        start = self._ymd("start_date")
+        end = self._ymd("end_date")
+        self.user_sleep = model_views.user_sleep_between(self.cb_admin, self.field("owner"), start, end)
+        return self.user_sleep
+
+    def fetch_conditions(self) -> Any:
+        """``fetchConditions`` (637-648): the weekly conditions of the window.
+
+        Reads the settings first only when ``this.settings`` is falsy; with no
+        UserSettings, ``this.settings.startDate`` throws ``TypeError``.
+        """
+        from . import couch
+
+        if not js_truthy(self.field("settings")):
+            self.fetch_user_settings()
+        int_start = js_prop(self.field("settings"), "startDate")
+        data_start = self._unix("start_date")
+        data_end = self._unix("end_date")
+        start_week = couch.calculate_week_number(int_start, data_start)
+        end_week = couch.calculate_week_number(int_start, data_end)
+        self.conditions = couch.conditions_by_week(
+            self.cb_admin, self.field("owner"), start_week, end_week
+        )
+        return self.conditions
+
+    def fetch_user_settings(self) -> Any:
+        """``fetchUserSettings`` (841-847): ``UserSettings.fetchLatest(owner)[bucket]``.
+
+        ``fetchLatest`` (``user-settings.js`` 126-141) resolves the newest row,
+        or ``{}`` when there is none, whose ``[bucket]`` is ``undefined``.
+        frame concatenates ``owner`` into the statement, so an unset owner
+        reads as the string ``'undefined'``; here it is bound as that string.
+        """
+        from . import couch
+
+        deps = self.cb_admin
+        rows = couch.user_settings(deps, couch.js_string_key(self.field("owner")))
+        latest = rows[0] if rows and js_truthy(rows[0]) else {}
+        self.settings = js_prop(latest, couch.keyspace_of(deps))
+        return self.settings
