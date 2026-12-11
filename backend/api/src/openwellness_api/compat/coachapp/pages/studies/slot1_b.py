@@ -584,6 +584,15 @@ class StellarPageData(PageData):
         self.fetch_daily_goals()
         self.fetch_cigarettes()
 
+    def _fetch_info(self) -> None:
+        """``_fetchInfo`` (343-352)."""
+        self.fetch_participant()
+        self.fetch_user_settings()
+        self.fetch_conditions()
+        self.fetch_user()
+        self.fetch_coach()
+        self.fetch_fitbit()
+
 
 class StellarPageView(PageView):
     """``stellarPageView`` (``stellarPageView.js``)."""
@@ -655,7 +664,25 @@ class StellarPageView(PageView):
         self.content = content
         return self.content
 
+    def _generate_participant_info(self) -> list[Any]:
+        """``_generateParticipantInfo`` (90-99): the base participant and Fitbit tables around the conditions."""
+        self.content = [
+            self.generate_participant_info(),
+            self.generate_condition_info(),
+            self.generate_fitbit_info(),
+        ]
+        return self.content
+
     # ---------------------------------------------------------------- helpers
+
+    def generate_condition_info(self) -> dict[str, Any]:
+        """``generateConditionInfo`` (114-135)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["Activity", "Obesity", "Smoking"]),
+            TableRow([data.condition("PA"), data.condition("OB"), data.condition("SM")]),
+        ]
+        return Table("Participant Conditions", rows).generate_displayed()
 
     def generate_participant_information_table(
         self, has_add_butt: bool = True, has_start_butt: bool = True
