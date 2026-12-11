@@ -574,6 +574,16 @@ class StellarPageData(PageData):
         self.fetch_user_foods()
         self.fetch_weights()
 
+    def _fetch_daily_smoking(self) -> None:
+        """``_fetchDailySmoking`` (497-507)."""
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_daily_goals()
+        self.fetch_cigarettes()
+
 
 class StellarPageView(PageView):
     """``stellarPageView`` (``stellarPageView.js``)."""
@@ -633,6 +643,15 @@ class StellarPageView(PageView):
         content.append(self.generate_daily_nutrition_meals_table())
         content.append(self.generate_daily_weight_details_table())
         content.append(self.generate_daily_weight_logs_table())
+        self.content = content
+        return self.content
+
+    def _generate_daily_smoking(self) -> list[Any]:
+        """``_generateDailySmoking`` (77-88)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_SMOKING))
+        content.append(self._generate_smoking_intentions_table())
+        content.append(self._generate_daily_smoking_table())
         self.content = content
         return self.content
 
@@ -883,6 +902,45 @@ class StellarPageView(PageView):
             js_add(js_add(js_add("Week ", data.week), " Weights Logged - "), len(weights)), " weights logged this week"
         )
         return Table(title, rows).generate_displayed()
+
+    def _generate_daily_smoking_table(self) -> dict[str, Any]:
+        """``_generateDailySmokingTable`` (532-566): one row per cigarette, in the participant's zone."""
+        rows: list[Any] = [TableHeader(["Smoked at Time"])]
+        cigarettes = _js_values(self.data.field("cigarettes"))
+        if len(cigarettes) == 0:
+            rows.append(TableRow(["No Cigarettes Logged"]))
+        else:
+            for cigarette in cigarettes:
+                smoked = self._in_participant_zone(js_prop(cigarette, "smokedAt"))
+                rows.append(TableRow([format_moment(smoked, "dddd L hh:mm a")]))
+        title = js_add(js_add("Cigarettes Logged - ", len(cigarettes)), " total logged this week")
+        return Table(title, rows).generate_displayed()
+
+    def _generate_smoking_intentions_table(self) -> Any:
+        """``_generateSmokingIntentionsTable`` (568-639): one row per daily goal.
+
+        An intention other than 0, 1 or 2 hits ``default: return '-'``,
+        which returns from the generator: the whole table is ``'-'``.
+        """
+        rows: list[Any] = [TableHeader(["Start Date", "Intention", "Max", "Quit Date", "Max Streak"])]
+        goals = self.data.field("daily_goals")
+        if js_prop(goals, "length") == 0:
+            rows.append(TableRow(["No Goals Created"]))
+        else:
+            for goal in js_list(goals):
+                start = format_moment(self._in_participant_zone(js_prop(goal, "startDate")), "dddd L")
+                intention = js_prop(goal, "intention")
+                streak = js_prop(goal, "streakMax")
+                if js_strict_eq(intention, 0):
+                    rows.append(TableRow([start, "Preparing", "-", "-", streak]))
+                elif js_strict_eq(intention, 1):
+                    rows.append(TableRow([start, "Reducing", js_prop(goal, "max"), "-", streak]))
+                elif js_strict_eq(intention, 2):
+                    quit_date = format_moment(self._in_participant_zone(js_prop(goal, "quitDate")), "dddd L")
+                    rows.append(TableRow([start, "Quitting", "0", quit_date, streak]))
+                else:
+                    return "-"
+        return Table("Smoking Intentions", rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
         """``generateTabbedControls`` (687-690) over stellar's ``DailyControl`` (706-780)."""
