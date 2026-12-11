@@ -1,0 +1,177 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Coach",
+          "Buddy",
+          "eCoach",
+          "Last Message",
+          "Mind",
+          "PAMind",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "T100",
+          "Lovelace, Ada",
+          "True",
+          "True",
+          "Thu Dec 5th 4:40 PM",
+          "True",
+          "False",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Buddy",
+    "_links": [
+      {
+        "rel": "Buddy",
+        "action": "GET",
+        "href": "/pages/dailyBuddy?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Pamind",
+    "_links": [
+      {
+        "rel": "Pamind",
+        "action": "GET",
+        "href": "/pages/dailyPamind?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Mind",
+    "_links": [
+      {
+        "rel": "Mind",
+        "action": "GET",
+        "href": "/pages/dailyMind?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Conversations with T100",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week",
+          "Title",
+          "Last Message From Participant"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "Week 2 check-in",
+          "Thu Dec 5th 4:41 PM",
+          "-"
+        ],
+        "_links": [
+          {
+            "rel": "posts",
+            "action": "GET",
+            "href": "pg-ecoach",
+            "types": []
+          },
+          {
+            "rel": "posts",
+            "action": "GET",
+            "href": "conv-1",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "Goals",
+          "Wed Dec 4th 8:06 AM",
+          "-"
+        ],
+        "_links": [
+          {
+            "rel": "posts",
+            "action": "GET",
+            "href": "pg-ecoach",
+            "types": []
+          },
+          {
+            "rel": "posts",
+            "action": "GET",
+            "href": "conv-2",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          1,
+          "Welcome",
+          "-",
+          "-"
+        ],
+        "_links": [
+          {
+            "rel": "posts",
+            "action": "GET",
+            "href": "pg-ecoach",
+            "types": []
+          },
+          {
+            "rel": "posts",
+            "action": "GET",
+            "href": "conv-3",
+            "types": []
+          }
+        ]
+      }
+    ]
+  }
+]

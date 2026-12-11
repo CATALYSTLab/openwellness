@@ -379,6 +379,138 @@ async function main () {
     }
   }
   write('stellar_getters.json', stellarGetters)
+
+  // 6. D-26 slot 2 (11-15): fitToThriveMind and myActivity. pages() for
+  //    each controller and the Moment-free getters over fixed fetched
+  //    objects, as section 5 does. A getter that throws records the error's
+  //    class name.
+  const FttmPageController = require(path.join(pagesDir, 'fitToThriveMind', 'fitToThriveMindPageController.js'))
+  const FttmPageData = require(path.join(pagesDir, 'fitToThriveMind', 'fitToThriveMindPageData.js'))
+  const MAPageController = require(path.join(pagesDir, 'myActivity', 'maPageController.js'))
+  const MAPageData = require(path.join(pagesDir, 'myActivity', 'maPageData.js'))
+  write('pages_links_fitToThriveMind.json', new FttmPageController(studyId).pages())
+  write('pages_links_myActivity.json', new MAPageController(studyId).pages())
+
+  const attempt = (f) => {
+    try {
+      return f()
+    } catch (err) {
+      return { error: err.constructor.name }
+    }
+  }
+  const heart = (fatBurn, cardio, peak, zone) => ({
+    spring: { fatBurn: { zoneMinutes: fatBurn }, cardio: { zoneMinutes: cardio }, peak: { zoneMinutes: peak }, zoneMinutes: zone }
+  })
+  const fttmCases = {
+    empty: {
+      conditions: [], fitbitHeartRecords: [], weights: [], goals: {},
+      lastWeeksfitbitRecords: [], lastWeeksfitbitHeartRecords: []
+    },
+    full: {
+      conditions: [
+        { spring: { buddy: 0, eCoach: 0, mind: false, paMind: true, wave: 3 }, weightDelta: 1.5 },
+        { spring: { buddy: 'pg-b', eCoach: 'pg-e', mind: true, paMind: false, wave: 2 } }
+      ],
+      fitbitHeartRecords: [heart(20, 10, 5, 40), heart(15, 0, 0, 15)],
+      buddy: { fitbitHeartRecords: [heart(25, 8, 2, 35)] },
+      weights: [{ weight: 182.5 }, { weight: 180 }],
+      goals: { '2019-12-02': { activity: '150' } },
+      lastWeeksfitbitRecords: [{ steps: 100 }, { steps: 250 }],
+      lastWeeksfitbitHeartRecords: [{ spring: { zoneMinutes: 7 } }, { spring: { zoneMinutes: 3 } }],
+      latestPost: []
+    },
+    noSpring: {
+      conditions: [{ id: 'cond-1' }],
+      fitbitHeartRecords: null,
+      weights: [{}],
+      goals: { a: { activity: '0' } },
+      lastWeeksfitbitRecords: null,
+      lastWeeksfitbitHeartRecords: null
+    },
+    nullSpring: {
+      conditions: [{ spring: null }],
+      fitbitHeartRecords: [heart('5', 1, 1, '2')],
+      weights: [],
+      goals: {},
+      lastWeeksfitbitRecords: [{ steps: '9' }],
+      lastWeeksfitbitHeartRecords: [{ spring: {} }]
+    }
+  }
+  const fttmGetters = {}
+  for (const [name, fetched] of Object.entries(fttmCases)) {
+    const d = new FttmPageData({})
+    Object.assign(d, fetched)
+    fttmGetters[name] = {
+      latestCondition: attempt(() => d.latestCondition),
+      conditionBuddy: attempt(() => d.condition('Buddy')),
+      conditionECoach: attempt(() => d.condition('eCoach')),
+      conditionMind: attempt(() => d.condition('Mind')),
+      conditionPAMind: attempt(() => d.condition('PAMind')),
+      conditionOther: attempt(() => d.condition('X')),
+      shortCondition: attempt(() => d.shortCondition),
+      wave: attempt(() => d.wave),
+      buddygroup: attempt(() => d.buddygroup),
+      ecoachgroup: attempt(() => d.ecoachgroup),
+      hrModerate: attempt(() => d.fetchfitbitHRmins('moderate')),
+      hrVigorous: attempt(() => d.fetchfitbitHRmins('vigorous')),
+      hrMvpa: attempt(() => d.fetchfitbitHRmins('mvpa')),
+      hrOther: attempt(() => d.fetchfitbitHRmins('steps')),
+      buddyHrMvpa: attempt(() => d.fetchfitbitHRmins('mvpa', 'buddy')),
+      weight: attempt(() => d.weight),
+      weightDelta: attempt(() => d.weightDelta),
+      lastWeeksfitbitSteps: attempt(() => d.lastWeeksfitbitSteps),
+      lastWeeksHRmins: attempt(() => d.fetchLastWeeksfitbitHRmins),
+      percentGoalComplete: attempt(() => d.percentGoalComplete),
+      goalFor: attempt(() => d.fetchGoalFor('steps')),
+      lastMessageTs: attempt(() => d.lastMessageTs),
+      weekNumber: attempt(() => d.calculateWeekNumber()),
+      convoHasUnread: ['conv-1', 'size', 'get'].map((id) => attempt(() => d.convoHasUnread(id)))
+    }
+  }
+  write('fitToThriveMind_getters.json', fttmGetters)
+
+  const maCases = {
+    empty: { conditions: [], fitbitRecords: [], goals: [] },
+    full: {
+      conditions: [
+        { week: 2, wave: 1, randomization: 1, randomizationWeek: 4 },
+        { week: 3, randomization: 2, randomizationWeek: 5 }
+      ],
+      participant: { isDropped: true },
+      user: { location: 'Evanston' },
+      fitbitRecords: [{ fairlyActiveMinutes: 10, veryActiveMinutes: 5 }],
+      goals: [{ activity: '60' }, { activity: '30' }]
+    },
+    responder: {
+      conditions: [{ wave: 0, randomization: 0, randomizationWeek: 0 }],
+      participant: { isDropped: false },
+      user: {},
+      fitbitRecords: [],
+      goals: [{ activity: '0' }]
+    },
+    strings: {
+      conditions: [{ randomization: '1', wave: '2', randomizationWeek: '3' }],
+      participant: null,
+      user: null,
+      fitbitRecords: [{ fairlyActiveMinutes: '3', veryActiveMinutes: 2 }],
+      goals: [{ activity: '8' }]
+    }
+  }
+  const maGetters = {}
+  for (const [name, fetched] of Object.entries(maCases)) {
+    const d = new MAPageData({})
+    Object.assign(d, fetched)
+    maGetters[name] = {
+      isInactive: attempt(() => d.isInactive),
+      location: attempt(() => d.location),
+      percentGoalComplete: attempt(() => d.percentGoalComplete),
+      randomization: attempt(() => d.randomization),
+      randomizationWeek: attempt(() => d.randomizationWeek),
+      wave: attempt(() => d.wave),
+      week: attempt(() => d.week)
+    }
+  }
+  write('myActivity_getters.json', maGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

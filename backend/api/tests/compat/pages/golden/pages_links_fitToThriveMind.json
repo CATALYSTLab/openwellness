@@ -1,0 +1,44 @@
+{
+  "_links": {
+    "self": {
+      "href": "/api/studies/{studyId}/pages"
+    },
+    "curies": [
+      {
+        "name": "fitToThriveMind",
+        "href": "/rels/fitToThriveMind/rel",
+        "templated": true
+      }
+    ],
+    "fitToThriveMind:weekly": {
+      "href": "/api/studies/{studyId}/pages/weekly"
+    },
+    "fitToThriveMind:dailySummary": {
+      "href": "/api/studies/{studyId}/pages/dailySummary"
+    },
+    "fitToThriveMind:dailyActivity": {
+      "href": "/api/studies/{studyId}/pages/dailyActivity"
+    },
+    "fitToThriveMind:dailyBuddy": {
+      "href": "/api/studies/{studyId}/pages/dailyBuddy"
+    },
+    "fitToThriveMind:info": {
+      "href": "/api/studies/{studyId}/pages/info"
+    },
+    "fitToThriveMind:participants": {
+      "href": "/api/studies/{studyId}/pages/participants"
+    },
+    "fitToThriveMind:dailyMind": {
+      "href": "/api/studies/{studyId}/pages/dailyMind"
+    },
+    "fitToThriveMind:dailyPamind": {
+      "href": "/api/studies/{studyId}/pages/dailyPamind"
+    },
+    "fitToThriveMind:ecoach": {
+      "href": "/api/studies/{studyId}/pages/ecoach"
+    },
+    "fitToThriveMind:notifications": {
+      "href": "/api/studies/{studyId}/pages/notifications"
+    }
+  }
+}

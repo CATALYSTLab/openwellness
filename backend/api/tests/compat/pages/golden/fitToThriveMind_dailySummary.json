@@ -1,0 +1,180 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Coach",
+          "Buddy",
+          "eCoach",
+          "Last Message",
+          "Mind",
+          "PAMind",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "T100",
+          "Lovelace, Ada",
+          "True",
+          "True",
+          "-",
+          "True",
+          "False",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Buddy",
+    "_links": [
+      {
+        "rel": "Buddy",
+        "action": "GET",
+        "href": "/pages/dailyBuddy?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Pamind",
+    "_links": [
+      {
+        "rel": "Pamind",
+        "action": "GET",
+        "href": "/pages/dailyPamind?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Mind",
+    "_links": [
+      {
+        "rel": "Mind",
+        "action": "GET",
+        "href": "/pages/dailyMind?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 - Day by Day Summary",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Moderate",
+          "Vigorous",
+          "Active Zone Mins",
+          "Steps"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/2/2019",
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/3/2019",
+          20,
+          15,
+          40,
+          4000
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/4/2019",
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/5/2019",
+          15,
+          0,
+          15,
+          6500
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/6/2019",
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/7/2019",
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/8/2019",
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+]

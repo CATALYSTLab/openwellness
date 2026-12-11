@@ -36,6 +36,9 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `pages_links_evo.json`, `pages_links_stellar.json` (11-14) | `new <Study>PageController(id).pages()` (`pageController.js:107-122`) over each study's `pageIDs`. |
 | `evo_getters.json` (11-14) | The Moment-free `EVPageData` getters (`evPageData.js:29-159`) over five fixed sets of fetched objects (`evCases` in the script). |
 | `stellar_getters.json` (11-14) | The Moment-free `stellarPageData` getters and helpers (`stellarPageData.js:58-276`: the totals, `weight`, `weightDelta`, `condition`, `percentGoalComplete`, `fitbitStatus`, `fetchGoalFor`, `smokingIntention`) over four fixed sets (`stellarCases`). |
+| `pages_links_fitToThriveMind.json`, `pages_links_myActivity.json` (11-15) | `new <Study>PageController(id).pages()` (`pageController.js:107-122`) over each study's `pageIDs`. |
+| `fitToThriveMind_getters.json` (11-15) | The Moment-free `fitToThriveMindPageData` getters and helpers (`fitToThriveMindPageData.js:65-330`: `latestCondition`, `fetchfitbitHRmins`, `weight`, `weightDelta`, `condition`, `shortCondition`, `wave`, `buddygroup`, `ecoachgroup`, the last-week totals, `lastMessageForConvo`, `convoHasUnread`, `daysLogged`, `fetchGoalFor`, `percentGoalComplete`) over four fixed sets (`fttmCases`: empty, full, a condition with no `spring`, a `spring` of `null`). A thrown error is recorded as its class name. |
+| `myActivity_getters.json` (11-15) | The Moment-free `maPageData` getters (`maPageData.js`: `isInactive`, `location`, `percentGoalComplete`, `randomization`, `randomizationWeek`, `wave`) over four fixed sets (`maCases`: empty, full, responder, string values). |
 
 ## Derived by hand
 
@@ -295,3 +298,83 @@ hour before the fixed clock, every scope granted), so
   `No Condition` (latest condition `null`), `No Fitbit credentials`, goal
   minutes -1 so `% Goal Met` is `-`; start weight -1, `No weights this
   week`; `No Goals Created`, `No Cigarettes Logged`.
+
+## D-26 slot 2: fitToThriveMind (11-15)
+
+`GET /api/pages/{pageId}` for a fitToThriveMind participant. Every page
+goes through Moment, so the tracer golden (`fitToThriveMind_weekly.json`)
+was derived by hand before the port ran. The other page goldens were
+rendered through the port and then checked by hand, cell by cell, against
+`fitToThriveMindPageView.js` and `fitToThriveMindPageData.js` and the
+fixtures in `test_pages_slot2.py`. The lines are cited below. Zone and
+window are the same as slot 1: America/Chicago; settings start Mon
+2019-11-25; daily pages `2019-12-02` to `2019-12-08`, weekly `2019-12-02`
+to `2019-12-15`.
+
+Fixture (`seed_fttm`): T100, coach Ada Lovelace, location Evanston, a
+Google record synced an hour before the fixed clock (so `Data received Dec
+4th 5:00 AM (Google Health)`). Two conditions: `Condition.fetchForParticipant`
+orders `createdAt DESC` and `latestCondition` (65-70) takes the **last**
+row's `spring`, so the earliest one (Tue 11-26: buddy `pg-buddy`, eCoach
+`pg-ecoach`, mind true, paMind false, wave 2) is read, not Mon 12-02's.
+`condition(...)` prints `True`/`False` (`No Condition` without one). Heart
+records (fatBurn, cardio, peak, zone) 12-03 (20, 10, 5, 40), 12-05 (15, 0,
+0, 15), 12-10 (30, 12, 3, 48); Fitbit steps 12-03 4000, 12-05 6500, 12-11
+3000; goals Mon 12-02 `"150"` and Tue 12-10 `"120"`.
+
+- `fitToThriveMind_weekly.json` (`_fetchWeekly`, `_generateWeekly`): the
+  participant table's `Last Message` is `lastMessageTs` (258-263), the
+  newest Post in the eCoach channel by `createdAt` (Thu 12-05 16:40, `ddd
+  MMM Do LT`). Week 2: moderate 20 + 15 = 35, vigorous 10 + 5 + 0 = 15,
+  zone 40 + 15 = 55, goal 150, `toFixed(0)` of 55 / 150 = `37 %`, steps
+  10500. Week 3: 30, 15, 48, goal 120, `40 %`, 3000. Each row links
+  `dailySummary` for its week.
+- `fitToThriveMind_dailySummary.json`: the daily pages do not fetch
+  `latestPost`, so `Last Message` is `-`. `Week 2 - Day by Day Summary`,
+  one row per day (`M/D/YYYY`), 0 where no record.
+- `fitToThriveMind_dailyActivity.json` (499-540): 35, 15, the goal's 150,
+  55; sessions are the heart records (`fitbitDate`, zone minutes,
+  `Fitbit`). `_empty` (`seed_fttm_empty`, T101): `Unknown` coach, `No
+  Condition`, `No Fitbit credentials`, `[0, 0, -1, 0]`, `No Fitbit Activity
+  Data`.
+- `fitToThriveMind_dailyBuddy.json` (547-602): the buddy is the last other
+  id of ParticipantGroup `pg-buddy` (T200, `seed_fttm_buddy`): moderate 25,
+  vigorous 8 + 2 = 10, `MVPA Goal` the literal `-`, zone 35; the sessions
+  table has its Fitbit day 12-04: 7000 steps, MVPA 10 + 5 = 15, active 30 +
+  10 + 5 = 45, type `FitbitRecord`. `_empty`: no buddy, so the title-only
+  table, and the sessions method returns `undefined`, which `concat` keeps:
+  the last element is `null`.
+- `fitToThriveMind_info.json` (124-176): the base `generateParticipantInfo`
+  and `generateFitbitInfo` (as in `stellar_info.json`), and the conditions
+  table: `True`, `pg-buddy`, `True`, `pg-ecoach`, `True`, `False`.
+- `fitToThriveMind_dailyMind.json`, `fitToThriveMind_dailyPamind.json`
+  (340-432): `sessionsByType` from `Session.fetchBySessionType`, `createdAt
+  DESC`. Audio rows (types 1 and 3) first, then video (0 and 2). Mind:
+  Sitting Sat 12-07 06:15 (89999 ms rounds to `1 mins`, notes `Sleepy`),
+  Body scan Tue 12-03 20:00 (`10 mins`, `Calm`), video Breathing Wed 07:30
+  (450000 ms is 7.5, `Math.round` gives `8 mins`, reflection `-`). The
+  session the week after is outside the window. PA Mind: Stretch with no
+  intensity, duration or notes (`null`, `Moment.duration(undefined)` is
+  `0 mins`, `null`), video Walk and breathe (20.5 rounds up to `21 mins`).
+- `fitToThriveMind_ecoach.json` (437-492): conversations of the eCoach
+  channel, `kind` then `createdAt` (conv-1, conv-2, then kind 1's conv-3).
+  `lastMessageForConvo` (271-278) prints the newest post's **`updatedAt`**
+  (a minute after `createdAt`: 4:41 PM, Wed 8:06 AM), `-` for conv-3.
+  `convoHasUnread` (280-290) tests `in` on a Map, false for a
+  conversation id, so `-`. Four cells under a three-column header; links
+  `posts` to the channel id, then to the conversation id. `_empty` (T103,
+  eCoach `pg-quiet` with no conversation): the one-cell header `There are
+  no Conversations to display`. `_none` (T104, eCoach 0): `T104 is Not in
+  the Ecoach Condition` with empty content.
+- `fitToThriveMind_participants.json` (333-350, 185-230): fixed clock Fri
+  2026-12-04, rows for Mon 2026-11-30 to Sun 12-06 (`seed_fttm_current_week`:
+  zone 22 this week, 9 last week; steps 5000 and 1200). T100 week 367 (2562
+  days since 2019-11-25, as for stellar), `Bd Ec Md -`, wave 2, last
+  message Thu Dec 5th 4:40 PM. T200 has no settings, so week `error`. T101
+  has settings but no condition: `- - - -`, wave `-`. `_empty`
+  (`participantNumber=Z9`): `No participants to display`, Paging items 0.
+- `fitToThriveMind_notifications.json` (544-600, 607-650), `wave=2`: only a
+  row with an eCoach group whose latest condition's `wave == 2` (loose) is
+  kept, T100. `_empty` (no `wave`): `waveFilter === null` is never true for
+  `undefined`, and `2 == undefined` is false, so no row; the Paging items
+  still count all three participants.

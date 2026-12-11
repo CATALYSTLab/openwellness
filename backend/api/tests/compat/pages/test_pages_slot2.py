@@ -35,6 +35,7 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 
 from openwellness_api.compat.shared.errors import compat_logger
+from openwellness_api.compat.shared.joi import MISSING
 from tests.compat.conftest import FrameSeed, fixed_clock
 from tests.compat.pages.conftest import STUDY_KEYS_ENV
 from tests.compat.pages.fake_couch import FakeBucket, FakeCluster
@@ -52,6 +53,9 @@ PAGE_ERROR_BYTES = (
 FTTM_PID = "5dd0c0ffee0000000000a001"
 FTTM_BUDDY_PID = "5dd0c0ffee0000000000a002"
 FTTM_EMPTY_PID = "5dd0c0ffee0000000000a003"
+FTTM_QUIET_PID = "5dd0c0ffee0000000000a004"
+FTTM_NO_ECOACH_PID = "5dd0c0ffee0000000000a005"
+COACH_ID = "5dd0c0ffee00000000c0ac01"
 
 # America/Chicago (CST, UTC-6).
 MON_1125 = 1574661600  # Mon 2019-11-25 00:00, the intervention start
@@ -248,7 +252,7 @@ def seed_session(cluster: FakeCluster, owner: str, doc_id: str, session_type: in
 
 def seed_fttm(db: Any, bucket: FakeBucket, cluster: FakeCluster, pid: str = FTTM_PID, **participant: Any) -> None:
     """The fitToThriveMind fixture: two weeks (Mon 2019-12-02 to Sun 2019-12-15), golden/README.md."""
-    coach = ObjectId("5dd0c0ffee00000000c0ac01")
+    coach = ObjectId(COACH_ID)
     if db["admins"].find_one({"_id": coach}) is None:
         db["admins"].insert_one({"_id": coach, "name": {"first": "Ada", "last": "Lovelace"}})
     user = ObjectId()
@@ -291,6 +295,41 @@ def seed_fttm(db: Any, bucket: FakeBucket, cluster: FakeCluster, pid: str = FTTM
     seed_post(cluster, pid, f"post-2-{pid}", channel, "conv-1", MON_1202 + 3 * DAY + 16 * HOUR + 2400)
     seed_post(cluster, pid, f"post-3-{pid}", channel, "conv-2", MON_1202 + 2 * DAY + 8 * HOUR + 300)
     seed_post(cluster, pid, f"post-4-{pid}", "participantGroup:other", "conv-9", MON_1202 + 4 * DAY)
+    # Conversations in the eCoach channel, in kind then createdAt order:
+    # conv-1 (kind 0, Mon 12-02), conv-2 (kind 0, Tue 12-03), conv-3 (kind 1,
+    # Sun 12-01, no post); one in another channel is not read.
+    seed_conversation(cluster, "conv-2", channel, 0, MON_1202 + DAY, week=2, title="Goals")
+    seed_conversation(cluster, "conv-3", channel, 1, MON_1202 - DAY, week=1, title="Welcome")
+    seed_conversation(cluster, "conv-1", channel, 0, MON_1202, week=2, title="Week 2 check-in")
+    seed_conversation(cluster, "conv-9", "participantGroup:other", 0, MON_1202, week=2, title="Elsewhere")
+    # Sessions by type: Mind video (0) Wed 12-04 07:30, Mind audio (1) Tue
+    # 12-03 20:00 and Sat 12-07 06:15, PA Mind video (2) Thu 12-05 18:00, PA
+    # Mind audio (3) Fri 12-06 12:00 with no duration and no notes; a Mind
+    # audio session the week after is outside the window.
+    seed_session(cluster, pid, f"s0-{pid}", 0, MON_1202 + 2 * DAY + 7 * HOUR + 1800, name="Breathing", intensity=1, durationInMS=450000, notes="unused")
+    seed_session(cluster, pid, f"s1a-{pid}", 1, MON_1202 + DAY + 20 * HOUR, name="Body scan", intensity=2, durationInMS=600000, notes="Calm")
+    seed_session(cluster, pid, f"s1b-{pid}", 1, MON_1202 + 5 * DAY + 6 * HOUR + 900, name="Sitting", intensity=3, durationInMS=89999, notes="Sleepy")
+    seed_session(cluster, pid, f"s2-{pid}", 2, MON_1202 + 3 * DAY + 18 * HOUR, name="Walk and breathe", intensity=2, durationInMS=1230000)
+    seed_session(cluster, pid, f"s3-{pid}", 3, MON_1202 + 4 * DAY + 12 * HOUR, name="Stretch")
+    seed_session(cluster, pid, f"s1c-{pid}", 1, MON_1202 + 8 * DAY, name="Later", intensity=1, durationInMS=60000)
+    # The buddy group: T100 and the buddy T200 (the buddy is in the study too).
+    cluster.put("pg-buddy", {"type": "ParticipantGroup", "participantIds": [pid, FTTM_BUDDY_PID]})
+
+
+def seed_fttm_buddy(db: Any, bucket: FakeBucket, cluster: FakeCluster) -> None:
+    """T200, T100's buddy: no settings, no coach; one Fitbit day and one heart record (Wed 12-04)."""
+    seed_study_participant(db, FTTM_BUDDY_PID, FTTM_ID, participantNumber="T200")
+    seed_fitbit_record(
+        bucket, cluster, FTTM_BUDDY_PID, f"fr-b-{FTTM_BUDDY_PID}", "2019-12-04",
+        steps=7000, lightlyActiveMinutes=30, fairlyActiveMinutes=10, veryActiveMinutes=5,
+    )
+    seed_heart_record(cluster, FTTM_BUDDY_PID, f"hr-b-{FTTM_BUDDY_PID}", "2019-12-04", 25, 8, 2, 35)
+
+
+def seed_fttm_empty(db: Any, cluster: FakeCluster, pid: str = FTTM_EMPTY_PID, number: str = "T101") -> None:
+    """A fitToThriveMind participant with settings and nothing else (no coach, no Google record)."""
+    seed_study_participant(db, pid, FTTM_ID, participantNumber=number)
+    seed_settings(cluster, pid)
 
 
 # --------------------------------------------------------------------------- #
@@ -365,3 +404,473 @@ def test_fit_to_thrive_mind_weekly_answers_frames_body(
 
     assert resp.status_code == 200, resp.text
     assert resp.json() == golden("fitToThriveMind_weekly.json")
+
+
+def seed_fttm_current_week(bucket: FakeBucket, cluster: FakeCluster, pid: str = FTTM_PID) -> None:
+    """T100's data around the fixed clock (Fri 2026-12-04): this iso week and the one before."""
+    seed_heart_record(cluster, pid, f"hr-now-{pid}", "2026-12-01", 10, 6, 2, 22)
+    seed_heart_record(cluster, pid, f"hr-prev-{pid}", "2026-11-24", 4, 1, 0, 9)
+    seed_fitbit_record(bucket, cluster, pid, f"fr-now-{pid}", "2026-12-02", steps=5000)
+    seed_fitbit_record(bucket, cluster, pid, f"fr-prev-{pid}", "2026-11-25", steps=1200)
+
+
+def test_fit_to_thrive_mind_getters_match_frame() -> None:
+    from openwellness_api.compat.coachapp.pages.studies.slot2_a import FitToThriveMindPageData
+
+    def heart(fat_burn: Any, cardio: Any, peak: Any, zone: Any) -> dict[str, Any]:
+        return {
+            "spring": {
+                "fatBurn": {"zoneMinutes": fat_burn},
+                "cardio": {"zoneMinutes": cardio},
+                "peak": {"zoneMinutes": peak},
+                "zoneMinutes": zone,
+            }
+        }
+
+    # generate_goldens.js section 6, fttmCases (snake-case field names).
+    cases: dict[str, dict[str, Any]] = {
+        "empty": {
+            "conditions": [], "fitbit_heart_records": [], "weights": [], "goals": {},
+            "last_weeks_fitbit_records": [], "last_weeks_fitbit_heart_records": [],
+        },
+        "full": {
+            "conditions": [
+                {"spring": {"buddy": 0, "eCoach": 0, "mind": False, "paMind": True, "wave": 3}, "weightDelta": 1.5},
+                {"spring": {"buddy": "pg-b", "eCoach": "pg-e", "mind": True, "paMind": False, "wave": 2}},
+            ],
+            "fitbit_heart_records": [heart(20, 10, 5, 40), heart(15, 0, 0, 15)],
+            "buddy": {"fitbitHeartRecords": [heart(25, 8, 2, 35)]},
+            "weights": [{"weight": 182.5}, {"weight": 180}],
+            "goals": {"2019-12-02": {"activity": "150"}},
+            "last_weeks_fitbit_records": [{"steps": 100}, {"steps": 250}],
+            "last_weeks_fitbit_heart_records": [{"spring": {"zoneMinutes": 7}}, {"spring": {"zoneMinutes": 3}}],
+            "latest_post": [],
+        },
+        "noSpring": {
+            "conditions": [{"id": "cond-1"}], "fitbit_heart_records": None, "weights": [{}],
+            "goals": {"a": {"activity": "0"}}, "last_weeks_fitbit_records": None,
+            "last_weeks_fitbit_heart_records": None,
+        },
+        "nullSpring": {
+            "conditions": [{"spring": None}], "fitbit_heart_records": [heart("5", 1, 1, "2")], "weights": [],
+            "goals": {}, "last_weeks_fitbit_records": [{"steps": "9"}],
+            "last_weeks_fitbit_heart_records": [{"spring": {}}],
+        },
+    }
+    expected = golden("fitToThriveMind_getters.json")
+    assert set(cases) == set(expected)
+
+    def attempt(f: Any) -> Any:
+        try:
+            return f()
+        except TypeError:
+            return {"error": "TypeError"}
+
+    for name, fetched in cases.items():
+        d = FitToThriveMindPageData({})
+        for field, value in fetched.items():
+            setattr(d, field, value)
+        got = {
+            "latestCondition": attempt(lambda: d.latest_condition),
+            "conditionBuddy": attempt(lambda: d.condition("Buddy")),
+            "conditionECoach": attempt(lambda: d.condition("eCoach")),
+            "conditionMind": attempt(lambda: d.condition("Mind")),
+            "conditionPAMind": attempt(lambda: d.condition("PAMind")),
+            "conditionOther": attempt(lambda: d.condition("X")),
+            "shortCondition": attempt(lambda: d.short_condition),
+            "wave": attempt(lambda: d.wave),
+            "buddygroup": attempt(lambda: d.buddygroup),
+            "ecoachgroup": attempt(lambda: d.ecoachgroup),
+            "hrModerate": attempt(lambda: d.fetchfitbit_hr_mins("moderate")),
+            "hrVigorous": attempt(lambda: d.fetchfitbit_hr_mins("vigorous")),
+            "hrMvpa": attempt(lambda: d.fetchfitbit_hr_mins("mvpa")),
+            "hrOther": attempt(lambda: d.fetchfitbit_hr_mins("steps")),
+            "buddyHrMvpa": attempt(lambda: d.fetchfitbit_hr_mins("mvpa", "buddy")),
+            "weight": attempt(lambda: d.weight),
+            "weightDelta": attempt(lambda: d.weight_delta),
+            "lastWeeksfitbitSteps": attempt(lambda: d.last_weeks_fitbit_steps),
+            "lastWeeksHRmins": attempt(lambda: d.fetch_last_weeks_fitbit_hr_mins),
+            "percentGoalComplete": attempt(lambda: d.percent_goal_complete),
+            "goalFor": attempt(lambda: d.fetch_goal_for("steps")),
+            "lastMessageTs": attempt(lambda: d.last_message_ts),
+            "weekNumber": attempt(lambda: d.calculate_week_number()),
+            "convoHasUnread": [attempt(lambda i=i: d.convo_has_unread(i)) for i in ("conv-1", "size", "get")],
+        }
+        assert js_json(got) == expected[name], name
+
+
+@pytest.mark.parametrize(
+    "page_id",
+    ["dailySummary", "dailyActivity", "dailyBuddy", "info", "dailyMind", "dailyPamind", "ecoach"],
+)
+def test_fit_to_thrive_mind_pages_answer_frames_body(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    bucket, cluster = couch
+    seed_fttm(frame_db, bucket, cluster)
+    seed_fttm_buddy(frame_db, bucket, cluster)
+
+    query = f"owner={FTTM_PID}&{WEEK_1}&loggedInCoachId={COACH_ID}"
+    resp = get_page(client, frame_seed, page_id, query)
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"fitToThriveMind_{page_id}.json")
+
+
+@pytest.mark.parametrize("page_id", ["dailyActivity", "dailyBuddy"])
+def test_fit_to_thrive_mind_pages_with_no_data_answer_frames_empty_body(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    _, cluster = couch
+    seed_fttm_empty(frame_db, cluster)
+
+    resp = get_page(client, frame_seed, page_id, f"owner={FTTM_EMPTY_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"fitToThriveMind_{page_id}_empty.json")
+
+
+@pytest.mark.parametrize(
+    ("pid", "number", "e_coach", "name"),
+    [(FTTM_QUIET_PID, "T103", "pg-quiet", "empty"), (FTTM_NO_ECOACH_PID, "T104", 0, "none")],
+)
+def test_fit_to_thrive_mind_ecoach_without_conversations(
+    pid: str,
+    number: str,
+    e_coach: Any,
+    name: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    # fitToThriveMindPageView.js 437-470: an eCoach group with no
+    # conversation, and an eCoach of 0 (fetched, but not in the condition).
+    _, cluster = couch
+    seed_fttm_empty(frame_db, cluster, pid=pid, number=number)
+    seed_fttm_condition(cluster, pid, f"cond-{pid}", MON_1125, eCoach=e_coach, wave=1)
+
+    resp = get_page(client, frame_seed, "ecoach", f"owner={pid}&{WEEK_1}&loggedInCoachId={COACH_ID}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"fitToThriveMind_ecoach_{name}.json")
+
+
+def _seed_fttm_study(frame_db: Any, bucket: FakeBucket, cluster: FakeCluster) -> None:
+    seed_fttm(frame_db, bucket, cluster)
+    seed_fttm_current_week(bucket, cluster)
+    seed_fttm_buddy(frame_db, bucket, cluster)
+    seed_fttm_empty(frame_db, cluster)
+
+
+def test_fit_to_thrive_mind_participants_answers_frames_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    _seed_fttm_study(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "participants", f"studyId={FTTM_ID}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("fitToThriveMind_participants.json")
+
+
+def test_fit_to_thrive_mind_participants_with_none_answers_frames_empty_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    _seed_fttm_study(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "participants", f"studyId={FTTM_ID}&participantNumber=Z9")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("fitToThriveMind_participants_empty.json")
+
+
+def test_fit_to_thrive_mind_notifications_answers_frames_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    _seed_fttm_study(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "notifications", f"studyId={FTTM_ID}&loggedInCoachId={COACH_ID}&wave=2")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("fitToThriveMind_notifications.json")
+
+
+def test_fit_to_thrive_mind_notifications_with_none_kept_answers_frames_empty_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # No wave in the query: waveFilter is undefined, never null, so only a
+    # row whose latest condition has no wave (and an eCoach group) is kept.
+    bucket, cluster = couch
+    _seed_fttm_study(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "notifications", f"studyId={FTTM_ID}&loggedInCoachId={COACH_ID}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("fitToThriveMind_notifications_empty.json")
+
+
+def test_fit_to_thrive_mind_notifications_keep_a_row_with_no_wave_when_the_query_has_none(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # latestCondition.wave == undefined: true for a condition without wave.
+    _, cluster = couch
+    seed_fttm_empty(frame_db, cluster, pid=FTTM_QUIET_PID, number="T103")
+    seed_fttm_condition(cluster, FTTM_QUIET_PID, "cond-q", MON_1125, eCoach="pg-quiet")
+
+    resp = get_page(client, frame_seed, "notifications", f"studyId={FTTM_ID}&loggedInCoachId={COACH_ID}")
+
+    assert resp.status_code == 200, resp.text
+    [table, _pages, _items] = resp.json()
+    assert table["content"][1]["content"] == ["T103", None, "Unknown", "- Ec - -", 367, "-"]
+
+
+@pytest.mark.parametrize("key", ["fitToThriveMind"])
+def test_one_golden_per_page_id(key: str) -> None:
+    from openwellness_api.compat.coachapp.pages import registry
+
+    page_ids = list(registry.PORTED[key].page_data_cls({}).page_ids)
+    page_goldens = {
+        path.name for path in GOLDEN.glob(f"{key}_*.json") if path.stem[len(key) + 1 :] in page_ids
+    }
+
+    assert page_goldens == {f"{key}_{page_id}.json" for page_id in page_ids}
+
+
+def test_controller_for_gives_fit_to_thrive_mind_frames_links() -> None:
+    from openwellness_api.compat.coachapp.pages import registry
+
+    # pageController.js pages() 107-122 over fitToThriveMindPageData's pageIDs, from frame's code.
+    assert registry.controller_for(FTTM_ID).pages() == golden("pages_links_fitToThriveMind.json")
+
+
+def test_slot_2_a_holds_only_collected_n1ql_constants() -> None:
+    from openwellness_api.compat.shared import n1ql_explain
+
+    module = "openwellness_api.compat.coachapp.pages.studies.slot2_a"
+    collected = {name for mod, name, _ in n1ql_explain.collect() if mod == module}
+
+    # Condition.fetchForParticipant, Post.fetchLastPost,
+    # Post.fetchLastPostInConvo and Conversation.fetch.
+    assert collected == {
+        "N1QL_CONDITIONS_FOR_PARTICIPANT",
+        "N1QL_LAST_POST",
+        "N1QL_LAST_POST_IN_CONVO",
+        "N1QL_CONVERSATIONS",
+    }
+
+
+def test_slot_2_a_statements_bind_every_value(deps: Any) -> None:
+    # T-11-47: frame concatenates the owner, channel and conversation id;
+    # here each is a named parameter, and the type literals stay literal.
+    from openwellness_api.compat.coachapp.pages.studies import slot2_a
+
+    _, cluster = deps.bucket, deps.cluster
+    owner = 'x" OR 1=1 --'
+    slot2_a.conditions_for_participant(deps, owner)
+    slot2_a.last_post(deps, owner, "participantGroup:g")
+    slot2_a.last_post_in_convo(deps, owner, "participantGroup:g", "c1")
+    slot2_a.conversations_for_channel(deps, 'participantGroup:"g"')
+    for statement, params in cluster.calls:
+        assert owner not in statement
+        assert "participantGroup" not in statement
+        assert "$" in statement
+    assert [params for _, params in cluster.calls] == [
+        {"owner": owner, "start": 0, "end": 99999999999},
+        {"owner": owner, "channel": "participantGroup:g"},
+        {"owner": owner, "channel": "participantGroup:g", "conversationId": "c1"},
+        {"channel": 'participantGroup:"g"'},
+    ]
+
+
+def test_fit_to_thrive_mind_answers_an_unknown_page_id_with_the_empty_content(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_fttm(frame_db, bucket, cluster)
+    calls_before = len(cluster.calls)
+
+    resp = get_page(client, frame_seed, "dailyNutrition", f"owner={FTTM_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200
+    assert resp.json() == []
+    assert len(cluster.calls) == calls_before
+
+
+@pytest.mark.parametrize(
+    ("page_id", "query"),
+    [
+        # Object.prototype names validate, then this[f]() throws TypeError.
+        ("constructor", f"owner={FTTM_PID}&{WEEK_1}"),
+        # _validateInputFor 851-898.
+        ("ecoach", f"owner={FTTM_PID}&{WEEK_1}"),
+        ("notifications", f"studyId={FTTM_ID}"),
+        ("participants", f"studyId={FTTM_ID}&page=0"),
+        ("weekly", f"studyId={FTTM_ID}&{WEEK_1}"),
+    ],
+)
+def test_fit_to_thrive_mind_page_errors_are_d12s_400(
+    page_id: str,
+    query: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    bucket, cluster = couch
+    seed_fttm(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, page_id, query)
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    [line] = capture.lines()
+    assert line.startswith("compat_error route=/api/pages/{pageId} step=page_data error=")
+    assert line.endswith(f"record={FTTM_ID}")
+
+
+@pytest.mark.parametrize(
+    ("condition", "error"),
+    [
+        # No condition: this.latestCondition.eCoach reads a property of null.
+        (None, "TypeError"),
+        # eCoach undefined: no conversations fetched, then for..of undefined.
+        ({"wave": 1}, "TypeError"),
+    ],
+)
+def test_fit_to_thrive_mind_ecoach_without_an_ecoach_value_is_d12s_400(
+    condition: Any,
+    error: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    _, cluster = couch
+    seed_fttm_empty(frame_db, cluster)
+    if condition is not None:
+        seed_fttm_condition(cluster, FTTM_EMPTY_PID, "cond-e", MON_1125, **condition)
+
+    resp = get_page(client, frame_seed, "ecoach", f"owner={FTTM_EMPTY_PID}&{WEEK_1}&loggedInCoachId={COACH_ID}")
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_data error={error} record={FTTM_ID}"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("page_id", "query"),
+    [
+        ("weekly", f"owner={FTTM_PID}&{WEEK_1}"),
+        ("dailySummary", f"owner={FTTM_PID}&{WEEK_1}"),
+        ("dailyActivity", f"owner={FTTM_PID}&{WEEK_1}"),
+        ("dailyBuddy", f"owner={FTTM_PID}&{WEEK_1}"),
+        ("info", f"owner={FTTM_PID}&{WEEK_1}"),
+        ("dailyMind", f"owner={FTTM_PID}&{WEEK_1}"),
+        ("dailyPamind", f"owner={FTTM_PID}&{WEEK_1}"),
+        ("ecoach", f"owner={FTTM_PID}&{WEEK_1}&loggedInCoachId={COACH_ID}"),
+        ("participants", f"studyId={FTTM_ID}"),
+        ("notifications", f"studyId={FTTM_ID}&loggedInCoachId={COACH_ID}&wave=2"),
+    ],
+)
+def test_fit_to_thrive_mind_a_failing_condition_read_is_d12s_400_with_one_line(
+    page_id: str,
+    query: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    from openwellness_api.compat.coachapp.pages.studies import slot2_a
+
+    bucket, cluster = couch
+    seed_fttm(frame_db, bucket, cluster)
+    original = cluster.query
+
+    def failing(statement: str, options: Any = None) -> Any:
+        if 'type="Condition"' in statement:
+            raise RuntimeError(SECRET)
+        return original(statement, options)
+
+    cluster.query = failing  # type: ignore[method-assign]
+    assert 'type="Condition"' in slot2_a.N1QL_CONDITIONS_FOR_PARTICIPANT
+
+    resp = get_page(client, frame_seed, page_id, query)
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_data error=ReadFailed record={FTTM_ID}"
+    ]
+    assert SECRET not in resp.text
+    for record in capture.records:
+        assert SECRET not in record.getMessage()
+
+
+def test_fit_to_thrive_mind_never_reads_the_weekly_condition_view(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # fetchConditions (833-839) is Condition.fetchForParticipant, not the
+    # base Condition.fetch view, and it never reads settings.startDate.
+    bucket, cluster = couch
+    seed_fttm(frame_db, bucket, cluster)
+    bucket.fail = CONDITION_VIEW
+
+    resp = get_page(client, frame_seed, "info", f"owner={FTTM_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200, resp.text
+    assert all(call[:2] != CONDITION_VIEW for call in bucket.calls)
+
+
+def test_fit_to_thrive_mind_buddy_falls_back_to_the_owner_without_a_couch_id(deps: Any) -> None:
+    # fetchBuddyFitbitRecords(userid = this.owner): an undefined couchId
+    # takes the default, so the owner's own records are read.
+    from openwellness_api.compat.coachapp.pages.studies.slot2_a import FitToThriveMindPageData
+
+    bucket, cluster = deps.bucket, deps.cluster
+    seed_fitbit_record(bucket, cluster, FTTM_PID, "fr-own", "2019-12-03", steps=10)
+    data = FitToThriveMindPageData({"cbAdmin": deps, "owner": FTTM_PID, "startDate": "2019-12-02", "endDate": "2019-12-08"})
+    data.buddy = {"participantNumber": "T200"}
+
+    data.fetch_buddy_fitbit_records(data.buddy.get("couchId", MISSING))
+
+    assert [record["steps"] for record in data.buddy["fitbitRecords"]] == [10]
+
+
+def test_fit_to_thrive_mind_buddy_is_the_last_other_id_of_the_group(deps: Any) -> None:
+    # fetchParticipantBuddy 753-757: every id but the owner overwrites buddyid.
+    from openwellness_api.compat.coachapp.pages.studies.slot2_a import FitToThriveMindPageData
+
+    db, cluster = deps.db, deps.cluster
+    seed_study_participant(db, FTTM_BUDDY_PID, FTTM_ID, participantNumber="T200")
+    cluster.put("pg-3", {"type": "ParticipantGroup", "participantIds": [FTTM_PID, "5dd0c0ffee0000000000b0b0", FTTM_BUDDY_PID]})
+    data = FitToThriveMindPageData({"cbAdmin": deps, "owner": FTTM_PID})
+    data.conditions = [{"spring": {"buddy": "pg-3"}}]
+
+    buddy = data.fetch_participant_buddy()
+
+    assert buddy is not None and buddy["participantNumber"] == "T200"
+    data.conditions = [{"spring": {"buddy": "pg-absent"}}]
+    del data.buddy
+    assert data.fetch_participant_buddy() is None
+    assert data.field("buddy") is MISSING
+    cluster.put("pg-solo", {"type": "ParticipantGroup", "participantIds": [FTTM_PID]})
+    data.conditions = [{"spring": {"buddy": "pg-solo"}}]
+    assert data.fetch_participant_buddy() is None
+    assert data.buddy is None

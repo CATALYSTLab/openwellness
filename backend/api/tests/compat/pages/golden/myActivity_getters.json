@@ -1,0 +1,37 @@
+{
+  "empty": {
+    "isInactive": "Unknown",
+    "location": "Unknown",
+    "percentGoalComplete": "0",
+    "randomization": "Unknown",
+    "randomizationWeek": "-",
+    "wave": "-",
+    "week": "no condition"
+  },
+  "full": {
+    "isInactive": "Yes",
+    "location": "Evanston",
+    "percentGoalComplete": "50",
+    "randomization": "Online Gym",
+    "randomizationWeek": 5,
+    "wave": 1,
+    "week": 2
+  },
+  "responder": {
+    "isInactive": "No",
+    "percentGoalComplete": "NaN",
+    "randomization": "Responder",
+    "randomizationWeek": "-",
+    "wave": "-",
+    "week": "no condition"
+  },
+  "strings": {
+    "isInactive": "Unknown",
+    "location": "Unknown",
+    "percentGoalComplete": "400",
+    "randomization": "Responder",
+    "randomizationWeek": "3",
+    "wave": "2",
+    "week": "no condition"
+  }
+}
