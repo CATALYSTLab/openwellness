@@ -43,9 +43,10 @@ from __future__ import annotations
 import functools
 import math
 import re
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 
 from ....event_handlers.hapi import js_length, js_string
 from ...shared.joi import MISSING
@@ -60,11 +61,22 @@ from .moment import (
     parse_utc_ymdhms,
 )
 
-__all__ = ["PageData", "js_keys", "js_parse_int", "js_prop", "to_fixed"]
+__all__ = ["JsObject", "PageData", "js_keys", "js_parse_int", "js_prop", "to_fixed"]
 
 _NOT_FOUND: Final = object()
 _ARRAY_INDEX: Final = re.compile(r"0|[1-9]\d*")
 _JS_WS: Final = " \t\n\v\f\r                 　﻿"
+
+
+class JsObject(dict[str, Any]):
+    """A frame model instance whose class defines getters.
+
+    The dict holds the own properties (what ``JSON.stringify`` and ``{...o}``
+    see); :attr:`js_getters` are the class's getters, which :func:`js_prop`
+    reads as JavaScript reads ``o.name`` through the prototype.
+    """
+
+    js_getters: ClassVar[Mapping[str, Callable[[JsObject], Any]]] = {}
 
 
 def js_prop(value: Any, key: str) -> Any:
@@ -72,6 +84,8 @@ def js_prop(value: Any, key: str) -> Any:
     if value is None or value is MISSING:
         raise TypeError(f"Cannot read properties of {js_string(value)} (reading '{key}')")
     if isinstance(value, dict):
+        if isinstance(value, JsObject) and key not in value and key in value.js_getters:
+            return value.js_getters[key](value)
         return value.get(key, MISSING)
     if key == "length" and isinstance(value, (str, list, tuple)):
         return len(value)
@@ -181,6 +195,9 @@ class PageData:
     daily_states: Any
     a_records: Any
     participants_page: Any
+    # Set only by the CPAP readers (cpap/cpPageData.js is their one caller).
+    s_sessions: Any
+    processed_sleep_docs: Any
 
     def __init__(self, page_input: dict[str, Any] | None = None) -> None:
         page_input = page_input if page_input is not None else {}
@@ -577,6 +594,80 @@ class PageData:
         end = self._unix("end_date")
         self.a_records = model_views.actigraph_between(self.cb_admin, self.field("owner"), start, end)
         return self.a_records
+
+    def fetch_sleep_sessions(self) -> Any:
+        """``fetchSleepSessions`` (519-526): ``CpapSession.doViewQuery`` over unix bounds.
+
+        Only ``cpap/cpPageData.js`` calls it (cpap is accept-base, D-26).
+        """
+        from . import model_views
+
+        start = self._unix("start_date")
+        end = self._unix("end_date")
+        self.s_sessions = model_views.cpap_sessions_between(self.cb_admin, self.field("owner"), start, end)
+        return self.s_sessions
+
+    def fetch_fitbit_sleep_sessions(self) -> Any:
+        """``fetchFitbitSleepSessions`` (587-592): ``FitbitSleep.fetchFitbitSleepSessions`` over local dates."""
+        from . import model_views
+
+        start = self._ymd("start_date")
+        end = self._ymd("end_date")
+        self.fitbit_sleep_sessions = model_views.fitbit_sleep_sessions_between(
+            self.cb_admin, self.field("owner"), start, end
+        )
+        return self.fitbit_sleep_sessions
+
+    def fetch_processed_sleep(self) -> Any:
+        """``fetchProcessedSleep`` (599-606): ``processedSleep.doViewQuery`` over unix bounds.
+
+        Only ``cpap/cpPageData.js`` calls it (cpap is accept-base, D-26).
+        """
+        from . import model_views
+
+        start = self._unix("start_date")
+        end = self._unix("end_date")
+        self.processed_sleep_docs = model_views.processed_sleep_between(
+            self.cb_admin, self.field("owner"), start, end
+        )
+        return self.processed_sleep_docs
+
+    def fetch_activities(self, start: Any = None, end: Any = None) -> Any:
+        """``fetchActivities`` (614-618): ``PhysicalActivity.fetchAll``; bounds default to the unix window.
+
+        ``None`` stands for an omitted (``undefined``) argument.
+        """
+        from . import model_views
+
+        if start is None:
+            start = self._unix("start_date")
+        if end is None:
+            end = self._unix("end_date")
+        self.activities = model_views.physical_activities_all(self.cb_admin, self.field("owner"), start, end)
+        return self.activities
+
+    def fetch_daily_states(self) -> Any:
+        """``fetchDailyStates`` (654-661): ``DailyState.fetchBetween`` over local dates."""
+        from . import model_views
+
+        start = self._ymd("start_date")
+        end = self._ymd("end_date")
+        self.daily_states = model_views.daily_states_between(self.cb_admin, self.field("owner"), start, end)
+        return self.daily_states
+
+    def fetch_fitbit_records(self, start: Any = None, end: Any = None) -> Any:
+        """``fetchFitbitRecords`` (668-671): ``FitbitRecord.fetchBetween``; dates default to the window's.
+
+        ``None`` stands for an omitted (``undefined``) argument.
+        """
+        from . import model_views
+
+        if start is None:
+            start = self._ymd("start_date")
+        if end is None:
+            end = self._ymd("end_date")
+        self.fitbit_records = model_views.fitbit_records_between(self.cb_admin, self.field("owner"), start, end)
+        return self.fitbit_records
 
     def fetch_user_sleep(self) -> Any:
         """``fetchUserSleep`` (532-538): ``UserSleep.fetchSleep`` over local dates."""
