@@ -249,6 +249,32 @@ def test_controller_for_gives_evo_its_controller_and_frames_links() -> None:
     assert controller.pages() == golden("pages_links_evo.json")
 
 
+def _page_data_cls(key: str) -> Any:
+    from openwellness_api.compat.coachapp.pages import registry
+
+    return registry.PORTED[key].page_data_cls
+
+
+@pytest.mark.parametrize("key", ["evo"])
+def test_one_golden_per_page_id(key: str) -> None:
+    page_ids = list(_page_data_cls(key)({}).page_ids)
+    page_goldens = {
+        path.name for path in GOLDEN.glob(f"{key}_*.json") if path.stem[len(key) + 1 :] in page_ids
+    }
+
+    assert page_goldens == {f"{key}_{page_id}.json" for page_id in page_ids}
+
+
+def test_slot_1_modules_hold_only_collected_n1ql_constants() -> None:
+    from openwellness_api.compat.shared import n1ql_explain
+
+    studies = "openwellness_api.compat.coachapp.pages.studies"
+    collected = {(module, name) for module, name, _ in n1ql_explain.collect() if module.startswith(studies)}
+
+    # evo runs no statement of its own (its reads are the base readers).
+    assert {name for module, name in collected if module == f"{studies}.slot1_a"} == set()
+
+
 # --------------------------------------------------------------------------- #
 # evo
 # --------------------------------------------------------------------------- #
