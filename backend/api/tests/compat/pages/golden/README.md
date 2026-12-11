@@ -33,6 +33,9 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `ftmb_goal_types.json` (11-13) | `FTMBDaily#goalTypeOn` (`ftmbDaily.js:54-169`) for every combination of `goalWasMet` (true, false, 1, 0, '', absent), `symptomRating` (1-6, 0, '3', null, absent) and `goalType` (1-5, '1', null, absent), plus no survey. `<undefined>` stands for `undefined`. |
 | `ftmb_getters.json` (11-13) | The Moment-free `FTMBDatum` getters and per-date accessors (`ftmbDatum.js:89-178, 292-351`) over four fixed sets of fetched objects (`datasets` in the script). |
 | `ftmb_participant_list.json` (11-13) | `FTMBParticipantList#generateDisplayed` (`ftmbParticipantList.js:35-50`) for four participant groups, and the three classes' `generateHeader`. |
+| `pages_links_evo.json`, `pages_links_stellar.json` (11-14) | `new <Study>PageController(id).pages()` (`pageController.js:107-122`) over each study's `pageIDs`. |
+| `evo_getters.json` (11-14) | The Moment-free `EVPageData` getters (`evPageData.js:29-159`) over five fixed sets of fetched objects (`evCases` in the script). |
+| `stellar_getters.json` (11-14) | The Moment-free `stellarPageData` getters and helpers (`stellarPageData.js:58-276`: the totals, `weight`, `weightDelta`, `condition`, `percentGoalComplete`, `fitbitStatus`, `fetchGoalFor`, `smokingIntention`) over four fixed sets (`stellarCases`). |
 
 ## Derived by hand
 
@@ -164,3 +167,131 @@ week 6, with no data: every day meets the 0 goal (7), MVPA 0,
 Wed 2019-12-04 12:00: start week 1, end week 2 (Sun 12/8 23:59:59 is 6
 days: `Math.round(0.857) = 1`, `6 % 7 = 6`, so 2), so two weeks (Mon 12/2
 and Mon 12/9), each `{goal: null, condition: null, date}`.
+
+## D-26 slot 1: evo and stellar (11-14)
+
+`GET /api/pages/{pageId}` for a participant of each study. Every page row
+goes through Moment, which `generate_goldens.js` stubs, so the page goldens
+are derived by hand from the fixtures in `test_pages_slot1.py`
+(`seed_evo`, `seed_stellar`, `seed_stellar_empty`), process zone
+America/Chicago (CST, UTC-6, in December 2019). UserSettings `startDate` is
+Mon 2019-11-25 00:00 CST, so (`user-settings.js` 64-78) the window Mon
+2019-12-02 to Sun 2019-12-08 covers condition weeks 2 to 3 and Mon 12-02 to
+Sun 12-15 weeks 2 to 4. `week` (`pageData.js` 386-394) is the first fetched
+condition's week; the latest condition (319-324) is the last. Daily pages
+use `startDate=2019-12-02&endDate=2019-12-08`, the weekly pages
+`2019-12-02` to `2019-12-15`.
+
+### evo (`api/server/models/pages/evo/`)
+
+- `evo_weekly.json`: one row per iso week (`_fetchWeekly`,
+  `evPageData.js` 328-363). Week 2 row: conditions w2 and w3; calories
+  `parseInt(500.4 + 250)` = 750, fat `parseInt(20 + 10.6)` = 30 (33-39,
+  78-84); `weightDelta` the first condition's (-1.5, 153-159); PA minutes
+  the MET >= 3 activities (Walking 30; Yoga MET 2 is not counted,
+  `pageData.js` 212-216); coaching, MR and messages the latest condition's
+  (w3: 1, 1, 2). Week 3 row: w3 and w4, Pasta 1000/40, -2.25, Running 45,
+  w4's 0, 1, 0. The participant table (`evPageView.js` 298-311) has the
+  Start Intervention button because the parent's latest condition (w4) has
+  `appGroup` 0 (`Run In 0`).
+- `evo_dailySummary.json`: latest condition w3 (`App 1`, group 1), so the
+  goals table shows (56-81): start weight 200, the goal's weight 190,
+  calories 1500, fat 50, `parseInt('150')`, then w3's 1, 1, 2. Per day
+  (246-291): the day's last weight (else 0), calories, fat + ` g`, manual
+  MVPA. The run-in test (12-09 to 12-15, latest condition w4) has no goals
+  table.
+- `evo_dailyNutrition.json`: the details row (106-127) subtracts from
+  `latestWeight`, the weight **object**, so both differences are
+  `NaN lbs`. Meals (132-169) `dddd L` and `hh:mm A`. The three charts
+  (184-206) have a point per day labelled `ddd` of the row's start, the
+  goal line from `fetchGoalFor`, and the average `parseInt(sum / 7)`:
+  (500 + 250) / 7 = 107 cals, (20 + 10) / 7 = 4 grams; the weight chart has
+  no average, its subtitle is `Current Weight - 197` (the last weight).
+- `evo_dailyNutrition_tz.json` (participant `tz` America/New_York,
+  `evPageData.js` 247-288): the foods run from the zone's start of the
+  first day to its end of the last (Mon 12-09 23:59:59.999 EST), so the
+  Bagel at Mon 12-09 07:00 EST is listed; meal times print in the zone
+  (one hour later); the chart rows start at EST midnight, which is 23:00
+  CST the day before, so the `ddd` labels read Sun to Sat.
+- `evo_dailyActivity.json`: every manual activity (346-381), `llll`, any
+  MET.
+- `evo_dailyNutrition_empty.json`, `evo_dailyActivity_empty.json`: settings
+  only. `week` is `no condition`; start weight -1 (`pageData.js` 375-380);
+  goal values 0; `No Food`, `No Activity Data`; the charts are seven 0
+  points.
+
+### stellar (`api/server/models/pages/stellar/`)
+
+Fixture (`seed_stellar`): participant S100, start weight 210, coach Grace
+Hopper, an active Google Health record synced at 2026-12-04 05:00 CST (an
+hour before the fixed clock, every scope granted), so
+`fitbitStatus` (`stellarPageData.js` 198-221) is the base Google status
+`Data received Dec 4th 5:00 AM (Google Health)` (`pageData.js` 57-103).
+
+- Participant table (`stellarPageView.js` 191-208): coach `last, first`,
+  then `condition('PA'|'OB'|'SM')` (`stellarPageData.js` 157-172) of the
+  latest condition: w3 (`High`, 0, `Reducing`) for the daily pages, w4
+  (`Moderate`, 1, and `-` because w4 has no `smoking` key) for the weekly
+  page; `Timezone` is `participant.tz` or `None`.
+- `stellar_weekly.json` (315-341, 215-282): rows while `cur < end`:
+  - week 2 (`calculateWeekNumber`, 181-188: whole weeks since the
+    intervention start, + 1): weights 205.5 and 204, so `weightDelta`
+    (149-151) `(204 - 210).toFixed(4)` = `-6.0000`; MVPA Fitbit 15 + 20 and
+    manual 30 = 65; the kind 0 goal of Mon 12-02 (`fetchWeeklyGoals`,
+    545-551, UTC day bounds) gives 150; `(65 / 150 * 100).toFixed(0)` =
+    `43 %`; steps 4000 + 6500;
+  - week 3: no weight, so `latestWeight` is -1 and `weightDelta` is
+    `NaN`; Running 45; the Tue 12-10 goal 120; `37.5` rounds to `38 %`;
+    no Fitbit steps;
+  - averages (114-131): four cigarettes (kind 0, 12-02 to 12-15; the kind 1
+    survey is not read) over `Math.round((1576475999 - 1574661600) /
+    86400000 * 1000) - 1` = 20 days: `0.20`; 110 MVPA minutes over
+    `calculateWeekNumber(start, end) - 1` = 3 weeks: `36.67`.
+- `stellar_dailySummary.json` (381-421, 286-316): a row per day; a day
+  with no weight shows `latestWeight.weight` of -1, `undefined` (`null`);
+  calories, sat fat, fat and protein are `parseInt` of sums that skip a
+  falsy sat fat or protein (82-108): Tue 300 / 2 / 10 / 12, Thu 250 / 0 /
+  10 / 8; MVPA Tue 15 (Fitbit), Wed 30 (Walking), Thu 20 (Fitbit), Sat 0
+  (Yoga, MET 2).
+- `stellar_dailyActivity.json` (428-451, 320-384): Fitbit 35, manual 30,
+  65, goal 150, `43 %`. The sessions are `combinedActivity`
+  (`pageData.js` 109-131) ordered by `sortDate` (a Fitbit date at UTC
+  midnight, an activity's `date * 1000`); its spread copies drop the
+  FitbitRecord class getter `mvpaMinutes`, so a Fitbit row's MVPA is
+  `null`; a manual row prints `Moment.unix(date)` as `YYYY-MM-DD` and Yoga
+  has no steps (`null`).
+- `stellar_dailyNutrition.json` (465-486, 391-528): `_fetchDailyNutrition`
+  never calls `fetchFitbit`, so the status cell is `No Fitbit credentials`.
+  Goal 1800 cals, 60 g, 90 g; meals `dddd L` and `hh:mm a` with `parseInt`
+  values (Oatmeal 300.7 is `300 cal`, 12.5 is `12 g`); weights: latest 204,
+  `204 - 210` and `204 - 195` with ` lbs`; the two weight logs `dddd L
+  hh:mm a`.
+- `stellar_dailySmoking.json` (497-507, 532-639): the kind 1 goals in
+  `createdAt` order: intention 0 `Preparing - -`, 1 `Reducing` with `max`
+  10, 2 `Quitting "0"` with the quit date; `streakMax` as stored (1, 2, 0).
+  Cigarettes: the three kind 0 surveys dated 12-03 to 12-07 (`surveyDate`
+  local dates, `fetchCigarettes` 520-526). An unknown intention returns
+  `'-'` for the whole table (630-631; tested, no golden).
+- `stellar_dailyNutrition_tz.json`, `stellar_dailySmoking_tz.json`
+  (participant `tz` Asia/Tokyo, CST + 15 h): the reads keep the CST window;
+  only the printed times move: Tue 12:30 CST is Wed 03:30, Tue 09:00 is
+  Wed 00:00, Sat 11:45 is Sun 02:45.
+- `stellar_info.json` (343-352, 90-135): the base `generateParticipantInfo`
+  (`pageView.js` 128-170: the user's location and `timeCreated`, the coach
+  `first last`, the settings start `Moment.unix(s).utc()` as `L`
+  = 11/25/2019, `googleId` and `deviceId` the schema's `null`), stellar's
+  conditions table (w3), and the base `generateFitbitInfo` for a valid
+  Google record (`googleHealthLinked` true).
+- `stellar_participants.json` (282-308, 144-184): the fixed clock is Fri
+  2026-12-04 06:00 CST, so every row is Mon 2026-11-30 to Sun 2026-12-06.
+  S100: 2562 days since 2019-11-25 is 366 whole weeks, week 367; Fitbit 20
+  plus a MET 5 activity of 25 = 45; 5000 steps. S101: no coach (`Unknown`),
+  settings start Mon 2026-11-16, week 3; no Google record (`No Fitbit
+  credentials`). The two Paging components read `this._data.pages` and
+  `items`, which stellar never sets (its paging is `participantsPage`), so
+  each has no content.
+- `stellar_dailyActivity_empty.json`, `stellar_dailyNutrition_empty.json`,
+  `stellar_dailySmoking_empty.json` (`seed_stellar_empty`: settings only):
+  `No Condition` (latest condition `null`), `No Fitbit credentials`, goal
+  minutes -1 so `% Goal Met` is `-`; start weight -1, `No weights this
+  week`; `No Goals Created`, `No Cigarettes Logged`.

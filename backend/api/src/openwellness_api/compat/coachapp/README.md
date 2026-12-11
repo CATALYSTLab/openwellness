@@ -31,6 +31,20 @@ Coachapp-half routes so far (later plans append):
 A route that coachapp and the participant apps both call goes in
 `compat/shared`, never here and in `compat/mobile` at once.
 
+## Study controllers (D-26)
+
+The study page controllers ported for `GET /api/pages/{pageId}`, each in
+`pages/registry.py` `PORTED` (later slot plans append):
+
+- `evo` (11-14; `pages/studies/slot1_a.py`): `weekly`, `dailySummary`,
+  `dailyNutrition`, `dailyActivity`.
+- `stellar` (11-14; `pages/studies/slot1_b.py`): `weekly`, `dailySummary`,
+  `dailyActivity`, `dailyNutrition`, `dailySmoking`, `info`,
+  `participants`.
+
+Every other study key gets frame's base `PageController`, whose pages are
+empty.
+
 ## Demolition trigger
 
 - **Armed by:** coaches moving to the OpenWellness dashboard (FUT-02).
