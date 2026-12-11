@@ -783,3 +783,66 @@ class PageData:
         end = self._unix("end_date")
         self.sessions = model_queries.sessions_between(self.cb_admin, self.field("owner"), start, end)
         return self.sessions
+
+    def fetch_session_by_type(self, session_type: Any) -> Any:
+        """``fetchSessionByType`` (864-874): the raw rows of one session type, kept in one map.
+
+        frame's ``Map`` is a dict here, created on the first call and keyed
+        by the type as given (the callers pass the numbers 0 to 3); each call
+        sets its type's rows and returns the map.
+        """
+        from . import model_queries
+
+        start = self._unix("start_date")
+        end = self._unix("end_date")
+        if not js_truthy(self.field("sessions_by_type")):
+            self.sessions_by_type = {}
+        sessions = model_queries.sessions_by_type(self.cb_admin, self.field("owner"), start, end, session_type)
+        self.sessions_by_type[session_type] = sessions
+        return self.sessions_by_type
+
+    def fetch_fitbit_heart_records(self) -> Any:
+        """``fetchFitbitHeartRecords`` (678-683): ``FitbitHeartRecord.fetchBetween`` over local dates, raw rows."""
+        from . import model_queries
+
+        start = self._ymd("start_date")
+        end = self._ymd("end_date")
+        self.fitbit_heart_records = model_queries.fitbit_heart_records_between(
+            self.cb_admin, self.field("owner"), start, end
+        )
+        return self.fitbit_heart_records
+
+    def fetch_fitbit_sleep(self) -> Any:
+        """``fetchFitbitSleep`` (576-581): ``FitbitSleep.fetchFitbitSleep`` over local dates."""
+        from . import model_queries
+
+        start = self._ymd("start_date")
+        end = self._ymd("end_date")
+        self.fitbit_sleep = model_queries.fitbit_sleep_between(self.cb_admin, self.field("owner"), start, end)
+        return self.fitbit_sleep
+
+    def fetch_survey_results(self) -> Any:
+        """``fetchSurveyResults`` (791-801): the window's SurveyResults keyed by local date.
+
+        A later row on the same date replaces the earlier one (rows come in
+        ``surveyDate, createdAt`` order). frame reads through its own ``new
+        CouchbaseAdmin()``, the same bucket as ``cbAdmin``.
+        """
+        from . import model_queries
+
+        start = self._ymd("start_date")
+        end = self._ymd("end_date")
+        rows = model_queries.survey_results_between(self.cb_admin, self.field("owner"), start, end)
+        self.survey_results = model_queries.survey_results_by_date(rows)
+        return self.survey_results
+
+    def fetch_weights(self) -> Any:
+        """``fetchWeights`` (879-887): ``Participant.fetchWeightByDay`` over unix bounds, ``[]`` when falsy."""
+        from . import model_queries
+
+        start = self._unix("start_date")
+        end = self._unix("end_date")
+        self.weights = model_queries.weights_by_day(self.cb_admin, self.field("owner"), start, end)
+        if not js_truthy(self.weights):
+            self.weights = []
+        return self.weights
