@@ -443,6 +443,38 @@ class StellarPageData(PageData):
 
     # ---------------------------------------------------------- page fetches
 
+    def _fetch_participants(self) -> None:
+        """``_fetchParticipants`` (282-297): a row per participant of the page, over this iso week.
+
+        Each row is ``Moment().startOf('isoWeek')`` to ``Moment().endOf('isoWeek')``
+        (now from the route's clock) with the participant as fetched by
+        ``fetchParticipantsPaged``.
+        """
+        self.fetch_participants_paged()
+        self.participant_data = []
+        now = moment_input(MISSING, self.cb_admin)
+        assert now is not None
+        row_input: dict[str, Any] = {
+            "cbAdmin": self.cb_admin,
+            "startDate": start_of_isoweek(now),
+            "endDate": end_of_isoweek(now),
+        }
+        for participant in js_list(js_prop(self.participants_page, "data")):
+            row = StellarPageData({**row_input, "owner": js_prop(participant, "couchId")})
+            row.participant = participant
+            self.participant_data.append(row)
+        for row in self.participant_data:
+            row._fetch_participant_row()
+
+    def _fetch_participant_row(self) -> None:
+        """``_fetchParticipantRow`` (299-308)."""
+        self.fetch_user_settings()
+        self.fetch_conditions()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        self.fetch_coach()
+        self.fetch_fitbit()
+
     def _fetch_weekly(self) -> None:
         """``_fetchWeekly`` (315-341): one row per iso week of the window."""
         start_date = self._moment("start_date")
@@ -673,6 +705,15 @@ class StellarPageView(PageView):
         ]
         return self.content
 
+    def _generate_participant_list(self) -> list[Any]:
+        """``_generateParticipantList`` (101-109)."""
+        self.content = [
+            self.generate_participants(),
+            self.generate_paging_pages(),
+            self.generate_paging_items(),
+        ]
+        return self.content
+
     # ---------------------------------------------------------------- helpers
 
     def generate_condition_info(self) -> dict[str, Any]:
@@ -683,6 +724,41 @@ class StellarPageView(PageView):
             TableRow([data.condition("PA"), data.condition("OB"), data.condition("SM")]),
         ]
         return Table("Participant Conditions", rows).generate_displayed()
+
+    def generate_participants(self) -> dict[str, Any]:
+        """``generateParticipants`` (144-174): one row per participant, linking its goals."""
+        rows: list[Any] = [TableHeader(["ID#", "Coach", "Week", "MVPA Mins", "Steps", "Fitbit Status"])]
+        for row in self.data.field("participant_data"):
+            couch_id = js_prop(row.field("participant"), "couchId")
+            href = js_add(js_add("/dashboard/participant/", couch_id), "/goals/list")
+            link = Link("participant", "GET", href)
+            rows.append(
+                TableRow(
+                    [
+                        row.participant_num,
+                        row.coach_last_first_name,
+                        row.calculate_week_number(),
+                        row.total_mvpa_minutes,
+                        row.fitbit_steps,
+                        row.fitbit_status,
+                    ],
+                    [link],
+                )
+            )
+        return Table("Select Participant", rows).generate_displayed()
+
+    def _paging(self, name: str, paging_type: str) -> dict[str, Any]:
+        """``new Paging(this._data.<name>, type)``: stellar never sets ``pages``/``items``, so ``null``."""
+        content = self.data.field(name)
+        return Paging(None if content is MISSING else content, paging_type).generate_displayed()
+
+    def generate_paging_pages(self) -> dict[str, Any]:
+        """``generatePagingPages`` (176-179)."""
+        return self._paging("pages", Paging.types["pages"])
+
+    def generate_paging_items(self) -> dict[str, Any]:
+        """``generatePagingItems`` (181-184)."""
+        return self._paging("items", Paging.types["items"])
 
     def generate_participant_information_table(
         self, has_add_butt: bool = True, has_start_butt: bool = True
