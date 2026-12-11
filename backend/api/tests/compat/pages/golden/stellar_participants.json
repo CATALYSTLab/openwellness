@@ -1,0 +1,65 @@
+[
+  {
+    "type": "Table",
+    "title": "Select Participant",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "ID#",
+          "Coach",
+          "Week",
+          "MVPA Mins",
+          "Steps",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "S100",
+          "Hopper, Grace",
+          367,
+          45,
+          5000,
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee0000000000f001/goals/list",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "S101",
+          "Unknown",
+          3,
+          0,
+          0,
+          "No Fitbit credentials"
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee0000000000f003/goals/list",
+            "types": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Paging",
+    "pagingType": "Pages"
+  },
+  {
+    "type": "Paging",
+    "pagingType": "Items"
+  }
+]

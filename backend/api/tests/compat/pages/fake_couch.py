@@ -15,11 +15,12 @@ UserSettings, newest ``createdAt`` first, as ``SELECT *`` rows keyed by the
 bucket name).
 
 The base PageData readers' statements (11-20, ``pages/model_queries.py``)
-are answered only when the statement equals the constant with
-``{keyspace}`` filled (exact text, never a substring): the stored documents
-of the statement's ``type`` and bound ``owner`` inside the bound range
-(inclusive at both ends), in the statement's ``ORDER BY``, shaped as the
-statement's ``SELECT`` list shapes them. Any other statement raises
+and stellar's two (11-14, ``pages/studies/slot1_b.py``) are answered
+only when the statement equals the constant with ``{keyspace}`` filled
+(exact text, never a substring): the stored documents of the statement's
+``type`` and bound ``owner`` inside the bound range (inclusive at both
+ends), in the statement's ``ORDER BY``, shaped as the statement's
+``SELECT`` list shapes them. Any other statement raises
 ``AssertionError``.
 """
 
@@ -106,6 +107,8 @@ _EXACT: list[tuple[str, tuple[str, ...]]] = [
         ),
     ),
     ("openwellness_api.compat.coachapp.summary", ("N1QL_WEIGHTS", "N1QL_FITBIT_WEIGHTS")),
+    # stellar's own statements (11-14, D-26 slot 1).
+    ("openwellness_api.compat.coachapp.pages.studies.slot1_b", ("N1QL_GOALS_BY_TYPE", "N1QL_CIGARETTES")),
 ]
 
 
@@ -234,6 +237,30 @@ class FakeCluster:
             for item in self._typed("SurveyResult", params["owner"])
             if _in_range(item[1].get("surveyDate"), params["start"], params["end"])
             and item[1].get("kind") is None
+        ]
+        return [
+            {**body, "id": doc_id, "_rev": rev}
+            for doc_id, body, rev in _ordered(found, "surveyDate", created_desc=False)
+        ]
+
+    def _answer_N1QL_GOALS_BY_TYPE(self, params: dict[str, Any]) -> list[Any]:
+        """``kind=$kind AND startDate`` in ``[$start, $end] ORDER BY createdAt ASC``; body, ``id`` and ``_rev``."""
+        found = [
+            item
+            for item in self._typed("Goal", params["owner"])
+            if item[1].get("kind") == params["kind"]
+            and _in_range(item[1].get("startDate"), params["start"], params["end"])
+        ]
+        return [{**body, "id": doc_id, "_rev": rev} for doc_id, body, rev in _ordered(found, None, created_desc=False)]
+
+    def _answer_N1QL_CIGARETTES(self, params: dict[str, Any]) -> list[Any]:
+        """Kind 0, ``surveyDate`` between the dates, ``surveyDate, createdAt``; body, ``id`` and ``_rev``."""
+        found = [
+            item
+            for item in self._typed("SurveyResult", params["owner"], not_sync_rev=False)
+            if _in_range(item[1].get("surveyDate"), params["start"], params["end"])
+            and item[1].get("kind") == 0
+            and not isinstance(item[1].get("kind"), bool)
         ]
         return [
             {**body, "id": doc_id, "_rev": rev}
