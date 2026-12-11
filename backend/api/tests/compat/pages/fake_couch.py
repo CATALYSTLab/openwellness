@@ -95,7 +95,17 @@ def _exact_statements() -> dict[str, str]:
 
 
 _EXACT: list[tuple[str, tuple[str, ...]]] = [
-    ("openwellness_api.compat.coachapp.pages.model_queries", ("N1QL_SESSIONS",)),
+    (
+        "openwellness_api.compat.coachapp.pages.model_queries",
+        (
+            "N1QL_SESSIONS",
+            "N1QL_SESSIONS_BY_TYPE",
+            "N1QL_FITBIT_HEART_RECORDS",
+            "N1QL_FITBIT_SLEEP",
+            "N1QL_SURVEY_RESULTS",
+        ),
+    ),
+    ("openwellness_api.compat.coachapp.summary", ("N1QL_WEIGHTS", "N1QL_FITBIT_WEIGHTS")),
 ]
 
 
@@ -108,6 +118,20 @@ def _in_range(value: Any, lo: Any, hi: Any) -> bool:
 
 def _num(value: Any) -> Any:
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else float("-inf")
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _ordered(
+    found: list[tuple[str, dict[str, Any], str]], first: str | None, created_desc: bool
+) -> list[tuple[str, dict[str, Any], str]]:
+    """``ORDER BY [<first>,] createdAt [DESC]`` (a stable sort, last key first)."""
+    out = sorted(found, key=lambda item: _num(item[1].get("createdAt")), reverse=created_desc)
+    if first is not None:
+        out.sort(key=lambda item: _text(item[1].get(first)))
+    return out
 
 
 class FakeCluster:
@@ -171,3 +195,68 @@ class FakeCluster:
         ]
         found.sort(key=lambda item: _num(item[1].get("createdAt")))
         return [dict(body) for _, body, _ in found]
+
+    def _answer_N1QL_SESSIONS_BY_TYPE(self, params: dict[str, Any]) -> list[Any]:
+        """``sessionType=$sessionType AND createdAt`` in ``[$start, $end]``, ``createdAt DESC``."""
+        found = [
+            item
+            for item in self._typed("Session", params["owner"])
+            if item[1].get("sessionType") == params["sessionType"]
+            and _in_range(item[1].get("createdAt"), params["start"], params["end"])
+        ]
+        return [dict(body) for _, body, _ in _ordered(found, None, created_desc=True)]
+
+    def _answer_N1QL_FITBIT_HEART_RECORDS(self, params: dict[str, Any]) -> list[Any]:
+        """``SELECT meta().id, *``: ``{id, <bucket>: body}``, ``fitbitDate, createdAt DESC``."""
+        found = [
+            item
+            for item in self._typed("FitbitHeartRecord", params["owner"])
+            if _in_range(item[1].get("fitbitDate"), params["start"], params["end"])
+        ]
+        return [
+            {"id": doc_id, BUCKET: dict(body)}
+            for doc_id, body, _ in _ordered(found, "fitbitDate", created_desc=True)
+        ]
+
+    def _answer_N1QL_FITBIT_SLEEP(self, params: dict[str, Any]) -> list[Any]:
+        """``{bucket}.*`` rows, ``fitbitDate, createdAt DESC``."""
+        found = [
+            item
+            for item in self._typed("FitbitSleep", params["owner"])
+            if _in_range(item[1].get("fitbitDate"), params["start"], params["end"])
+        ]
+        return [dict(body) for _, body, _ in _ordered(found, "fitbitDate", created_desc=True)]
+
+    def _answer_N1QL_SURVEY_RESULTS(self, params: dict[str, Any]) -> list[Any]:
+        """Kind missing or null, ``surveyDate`` between the dates; body, ``id`` and ``_rev``."""
+        found = [
+            item
+            for item in self._typed("SurveyResult", params["owner"])
+            if _in_range(item[1].get("surveyDate"), params["start"], params["end"])
+            and item[1].get("kind") is None
+        ]
+        return [
+            {**body, "id": doc_id, "_rev": rev}
+            for doc_id, body, rev in _ordered(found, "surveyDate", created_desc=False)
+        ]
+
+    def _answer_N1QL_WEIGHTS(self, params: dict[str, Any]) -> list[Any]:
+        """``createdAt`` in ``[$start, $end]``, ``ORDER BY createdAt``; ``{id, <bucket>: body}``."""
+        found = [
+            item
+            for item in self._typed("Weight", params["owner"])
+            if _in_range(item[1].get("createdAt"), params["start"], params["end"])
+        ]
+        return [{"id": doc_id, BUCKET: dict(body)} for doc_id, body, _ in _ordered(found, None, False)]
+
+    def _answer_N1QL_FITBIT_WEIGHTS(self, params: dict[str, Any]) -> list[Any]:
+        """``fitbitDate`` in ``[$startDate, $endDate]``, ``fitbitDate, createdAt``."""
+        found = [
+            item
+            for item in self._typed("FitbitWeight", params["owner"])
+            if _in_range(item[1].get("fitbitDate"), params["startDate"], params["endDate"])
+        ]
+        return [
+            {"id": doc_id, BUCKET: dict(body)}
+            for doc_id, body, _ in _ordered(found, "fitbitDate", created_desc=False)
+        ]

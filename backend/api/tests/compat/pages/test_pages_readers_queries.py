@@ -434,3 +434,480 @@ def test_fetch_participant_with_no_owner_matches_nothing(deps: Any, frame_db: An
 def test_fetch_participant_with_an_owner_that_cannot_cast_raises(deps: Any) -> None:
     with pytest.raises(InvalidId):
         _data(deps, owner="not-an-object-id").fetch_participant()
+
+
+# --------------------------------------------------------------------------- #
+# Task 2: the other N1QL readers
+# --------------------------------------------------------------------------- #
+
+MODEL_QUERIES = "openwellness_api.compat.coachapp.pages.model_queries"
+SUMMARY = "openwellness_api.compat.coachapp.summary"
+
+
+def test_the_five_statements_are_collected_for_the_explain_gate() -> None:
+    from openwellness_api.compat.shared import n1ql_explain
+
+    collected = n1ql_explain.collect()
+    ours = sorted(name for module, name, _ in collected if module == MODEL_QUERIES)
+    assert ours == [
+        "N1QL_FITBIT_HEART_RECORDS",
+        "N1QL_FITBIT_SLEEP",
+        "N1QL_SESSIONS",
+        "N1QL_SESSIONS_BY_TYPE",
+        "N1QL_SURVEY_RESULTS",
+    ]
+    # fetch_weights reuses the summary's two statements without redefining them.
+    weights = [(module, name) for module, name, _ in collected if name in ("N1QL_WEIGHTS", "N1QL_FITBIT_WEIGHTS")]
+    assert sorted(weights) == [(SUMMARY, "N1QL_FITBIT_WEIGHTS"), (SUMMARY, "N1QL_WEIGHTS")]
+
+
+def test_every_new_statement_is_a_select_that_binds_the_owner() -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    for name in ("N1QL_SESSIONS", "N1QL_SESSIONS_BY_TYPE", "N1QL_FITBIT_HEART_RECORDS", "N1QL_FITBIT_SLEEP", "N1QL_SURVEY_RESULTS"):
+        statement = getattr(model_queries, name)
+        assert statement.startswith("SELECT "), name
+        assert "$owner" in statement, name
+        assert "{keyspace}" in statement, name
+
+
+# fetchSessionByType ------------------------------------------------------- #
+
+
+def test_n1ql_sessions_by_type_is_frames_fetch_by_session_type_parameterized() -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    assert model_queries.N1QL_SESSIONS_BY_TYPE == (
+        'SELECT {keyspace}.* FROM {keyspace} WHERE type="Session" AND owner=$owner'
+        ' AND meta().id NOT LIKE "_sync:rev%" AND sessionType=$sessionType'
+        " AND createdAt >= $start AND createdAt <= $end ORDER BY createdAt DESC"
+    )
+
+
+def test_fetch_session_by_type_binds_owner_type_and_second_bounds(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    _, cluster = couch
+    _data(deps).fetch_session_by_type(2)
+
+    [(statement, params)] = cluster.calls
+    assert statement == _filled(model_queries.N1QL_SESSIONS_BY_TYPE)
+    assert params == {"owner": OWNER, "sessionType": 2, "start": MON_1202, "end": SUN_1208_END}
+    assert OWNER not in statement
+
+
+def _typed_session(cluster: FakeCluster, doc_id: str, owner: str, session_type: int, created: int) -> None:
+    cluster.put(doc_id, {"type": "Session", "owner": owner, "sessionType": session_type, "createdAt": created, "name": doc_id})
+
+
+def test_fetch_session_by_type_keeps_one_map_of_raw_rows_newest_first(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    _typed_session(cluster, "v-old", OWNER, 0, MON_1202 + 10)
+    _typed_session(cluster, "v-new", OWNER, 0, MON_1202 + 20)
+    _typed_session(cluster, "a-1", OWNER, 1, MON_1202 + 30)
+    _typed_session(cluster, "v-other", OTHER, 0, MON_1202 + 40)
+
+    data = _data(deps)
+    first = data.fetch_session_by_type(0)
+    second = data.fetch_session_by_type(1)
+
+    assert first is second is data.sessions_by_type
+    assert list(second) == [0, 1]
+    assert [s["name"] for s in second[0]] == ["v-new", "v-old"]
+    # Raw rows: no Base defaults, no model object.
+    assert second[1] == [{"type": "Session", "owner": OWNER, "sessionType": 1, "createdAt": MON_1202 + 30, "name": "a-1"}]
+
+
+def test_fetch_session_by_type_bounds_are_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    _, cluster = couch
+    _typed_session(cluster, "at-start", OWNER, 0, MON_1202)
+    _typed_session(cluster, "before", OWNER, 0, MON_1202 - 1)
+    _typed_session(cluster, "at-end", OWNER, 0, SUN_1208_END)
+    _typed_session(cluster, "past-end", OWNER, 0, SUN_1208_END + 1)
+
+    got = _data(deps).fetch_session_by_type(0)
+
+    assert [s["name"] for s in got[0]] == ["at-end", "at-start"]
+
+
+def test_fetch_session_by_type_with_no_rows_holds_the_type_with_empty(deps: Any) -> None:
+    data = _data(deps)
+    assert data.fetch_session_by_type(3) == {3: []}
+
+
+# fetchFitbitHeartRecords --------------------------------------------------- #
+
+
+def test_n1ql_fitbit_heart_records_is_frames_fetch_between_parameterized() -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    assert model_queries.N1QL_FITBIT_HEART_RECORDS == (
+        'SELECT meta().id, * FROM {keyspace} WHERE type="FitbitHeartRecord" AND owner=$owner'
+        " AND fitbitDate >= $start AND fitbitDate <= $end"
+        ' AND meta().id NOT LIKE "_sync:rev%" ORDER BY fitbitDate, createdAt DESC'
+    )
+
+
+def _heart(cluster: FakeCluster, doc_id: str, owner: str, day: str, created: int) -> None:
+    cluster.put(doc_id, {"type": "FitbitHeartRecord", "owner": owner, "fitbitDate": day, "createdAt": created, "fatBurn": 10})
+
+
+def test_fetch_fitbit_heart_records_binds_owner_and_local_dates(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    _, cluster = couch
+    _data(deps).fetch_fitbit_heart_records()
+
+    [(statement, params)] = cluster.calls
+    assert statement == _filled(model_queries.N1QL_FITBIT_HEART_RECORDS)
+    assert params == {"owner": OWNER, "start": "2019-12-02", "end": "2019-12-08"}
+    assert OWNER not in statement
+
+
+def test_fetch_fitbit_heart_records_are_raw_rows_in_date_then_newest_order(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    _heart(cluster, "h-b", OWNER, "2019-12-04", 1)
+    _heart(cluster, "h-a-old", OWNER, "2019-12-03", 1)
+    _heart(cluster, "h-a-new", OWNER, "2019-12-03", 2)
+    _heart(cluster, "h-other", OTHER, "2019-12-03", 3)
+
+    data = _data(deps)
+    got = data.fetch_fitbit_heart_records()
+
+    assert data.fitbit_heart_records is got
+    assert [row["id"] for row in got] == ["h-a-new", "h-a-old", "h-b"]
+    assert got[0] == {
+        "id": "h-a-new",
+        BUCKET: {"type": "FitbitHeartRecord", "owner": OWNER, "fitbitDate": "2019-12-03", "createdAt": 2, "fatBurn": 10},
+    }
+
+
+def test_fetch_fitbit_heart_records_end_date_is_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    _, cluster = couch
+    _heart(cluster, "h-first", OWNER, "2019-12-02", 1)
+    _heart(cluster, "h-before", OWNER, "2019-12-01", 1)
+    _heart(cluster, "h-last", OWNER, "2019-12-08", 1)
+    _heart(cluster, "h-after", OWNER, "2019-12-09", 1)
+
+    got = _data(deps).fetch_fitbit_heart_records()
+
+    assert [row["id"] for row in got] == ["h-first", "h-last"]
+
+
+def test_fetch_fitbit_heart_records_with_no_rows_is_empty(deps: Any) -> None:
+    assert _data(deps).fetch_fitbit_heart_records() == []
+
+
+# fetchFitbitSleep ---------------------------------------------------------- #
+
+
+def test_n1ql_fitbit_sleep_is_frames_fitbit_sleep_fetch_parameterized() -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    assert model_queries.N1QL_FITBIT_SLEEP == (
+        'SELECT {keyspace}.* FROM {keyspace} WHERE type="FitbitSleep" AND owner=$owner'
+        ' AND meta().id NOT LIKE "_sync:rev%" AND fitbitDate >= $start AND fitbitDate <= $end'
+        " ORDER BY fitbitDate, createdAt DESC"
+    )
+
+
+def _sleep(cluster: FakeCluster, doc_id: str, owner: str, day: str, created: int, **extra: Any) -> None:
+    body = {"type": "FitbitSleep", "owner": owner, "fitbitDate": day, "createdAt": created, "id": doc_id, "minutes": 400}
+    body.update(extra)
+    cluster.put(doc_id, body, rev=f"2-{doc_id}")
+
+
+def test_fetch_fitbit_sleep_binds_owner_and_dates_then_reads_each_document(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages import couch as couch_reads
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    _, cluster = couch
+    _sleep(cluster, "fs-1", OWNER, "2019-12-03", 5)
+    _data(deps).fetch_fitbit_sleep()
+
+    (statement, params), (by_id, id_params) = cluster.calls
+    assert statement == _filled(model_queries.N1QL_FITBIT_SLEEP)
+    assert params == {"owner": OWNER, "start": "2019-12-02", "end": "2019-12-08"}
+    assert OWNER not in statement
+    assert by_id == _filled(couch_reads.N1QL_DOCS_BY_ID)
+    assert id_params == {"ids": ["fs-1"]}
+
+
+def test_fetch_fitbit_sleep_builds_fitbit_sleep_objects_in_statement_order(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    _sleep(cluster, "fs-b", OWNER, "2019-12-04", 1)
+    _sleep(cluster, "fs-a-old", OWNER, "2019-12-03", 1)
+    _sleep(cluster, "fs-a-new", OWNER, "2019-12-03", 2, studyId=WELLS_ID)
+    _sleep(cluster, "fs-other", OTHER, "2019-12-03", 3)
+
+    data = _data(deps)
+    got = data.fetch_fitbit_sleep()
+
+    assert data.fitbit_sleep is got
+    assert [s["id"] for s in got] == ["fs-a-new", "fs-a-old", "fs-b"]
+    assert got[0] == {
+        "owner": OWNER,
+        "studyId": WELLS_ID,
+        "updatedBy": OWNER,
+        "createdAt": 2,
+        "updatedAt": NOW,
+        "type": "FitbitSleep",
+        "fitbitDate": "2019-12-03",
+        "id": "fs-a-new",
+        "minutes": 400,
+        "_sync": {"rev": "2-fs-a-new"},
+    }
+    assert list(got[0]) == ["owner", "studyId", "updatedBy", "createdAt", "updatedAt", "type", "fitbitDate", "id", "minutes", "_sync"]
+    assert got[1]["studyId"] == ""
+
+
+def test_fetch_fitbit_sleep_end_date_is_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    _, cluster = couch
+    _sleep(cluster, "fs-last", OWNER, "2019-12-08", 1)
+    _sleep(cluster, "fs-after", OWNER, "2019-12-09", 1)
+    _sleep(cluster, "fs-first", OWNER, "2019-12-02", 1)
+    _sleep(cluster, "fs-before", OWNER, "2019-12-01", 1)
+
+    assert [s["id"] for s in _data(deps).fetch_fitbit_sleep()] == ["fs-first", "fs-last"]
+
+
+def test_fetch_fitbit_sleep_skips_a_row_whose_document_is_gone(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster], caplog: pytest.LogCaptureFixture
+) -> None:
+    _, cluster = couch
+    _sleep(cluster, "fs-1", OWNER, "2019-12-03", 1)
+    # A row whose own id names no document (frame's getDoc 404, caught).
+    _sleep(cluster, "fs-2", OWNER, "2019-12-04", 1, id="fs-missing")
+
+    with caplog.at_level(logging.WARNING):
+        got = _data(deps).fetch_fitbit_sleep()
+
+    assert [s["id"] for s in got] == ["fs-1"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == ["pages_reader_skip step=N1QL_FITBIT_SLEEP error=LookupError record=fs-missing"]
+
+
+class _DocsDownCluster(FakeCluster):
+    """A query service whose keyed document read fails."""
+
+    def query(self, statement: str, options: Any = None) -> Any:
+        if "USE KEYS $ids" in statement:
+            raise RuntimeError(SECRET)
+        return super().query(statement, options)
+
+
+def test_fetch_fitbit_sleep_skips_every_row_when_the_document_read_fails(
+    frame_db: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    from openwellness_api.compat.shared.deps import CompatDeps
+
+    cluster = _DocsDownCluster()
+    _sleep(cluster, "fs-1", OWNER, "2019-12-03", 1)
+    _sleep(cluster, "fs-2", OWNER, "2019-12-04", 1)
+    deps = CompatDeps(db=frame_db, bucket=FakeBucket(), clock=fixed_clock, cluster=cluster)
+
+    with caplog.at_level(logging.WARNING):
+        got = _data(deps).fetch_fitbit_sleep()
+
+    assert got == []
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == ["pages_reader_skip step=N1QL_FITBIT_SLEEP error=RuntimeError record=-"]
+    assert SECRET not in caplog.text
+
+
+def test_fetch_fitbit_sleep_with_no_rows_reads_no_document(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    _, cluster = couch
+    assert _data(deps).fetch_fitbit_sleep() == []
+    assert len(cluster.calls) == 1
+
+
+# fetchSurveyResults -------------------------------------------------------- #
+
+
+def test_n1ql_survey_results_is_frames_survey_result_query_with_kind_null() -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    assert model_queries.N1QL_SURVEY_RESULTS == (
+        "SELECT {keyspace}.*, META().id, META().xattrs._sync.rev AS _rev FROM {keyspace}"
+        " USE KEYS (SELECT RAW META().id FROM {keyspace}"
+        " WHERE type='SurveyResult' AND owner=$owner AND surveyDate BETWEEN $start AND $end"
+        " AND (kind IS MISSING OR kind IS NULL) ORDER BY surveyDate, createdAt)"
+    )
+
+
+def _survey(cluster: FakeCluster, doc_id: str, owner: str, day: str, created: int, **extra: Any) -> None:
+    cluster.put(
+        doc_id,
+        {"type": "SurveyResult", "owner": owner, "surveyDate": day, "createdAt": created, "label": doc_id, **extra},
+        rev=f"4-{doc_id}",
+    )
+
+
+def test_fetch_survey_results_binds_owner_and_dates(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    _, cluster = couch
+    _data(deps).fetch_survey_results()
+
+    [(statement, params)] = cluster.calls
+    assert statement == _filled(model_queries.N1QL_SURVEY_RESULTS)
+    assert params == {"owner": OWNER, "start": "2019-12-02", "end": "2019-12-08"}
+    assert OWNER not in statement
+
+
+def test_fetch_survey_results_keys_rows_by_date_and_a_later_row_wins(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    _survey(cluster, "sr-late", OWNER, "2019-12-03", 20)
+    _survey(cluster, "sr-early", OWNER, "2019-12-03", 10)
+    _survey(cluster, "sr-next", OWNER, "2019-12-05", 5)
+    _survey(cluster, "sr-kind", OWNER, "2019-12-04", 5, kind=2)
+    _survey(cluster, "sr-other", OTHER, "2019-12-04", 5)
+
+    data = _data(deps)
+    got = data.fetch_survey_results()
+
+    assert data.survey_results is got
+    assert list(got) == ["2019-12-03", "2019-12-05"]
+    assert got["2019-12-03"] == {
+        "type": "SurveyResult",
+        "owner": OWNER,
+        "surveyDate": "2019-12-03",
+        "createdAt": 20,
+        "label": "sr-late",
+        "id": "sr-late",
+        "_rev": "4-sr-late",
+    }
+
+
+def test_fetch_survey_results_bounds_are_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    _, cluster = couch
+    _survey(cluster, "first", OWNER, "2019-12-02", 1)
+    _survey(cluster, "before", OWNER, "2019-12-01", 1)
+    _survey(cluster, "last", OWNER, "2019-12-08", 1)
+    _survey(cluster, "after", OWNER, "2019-12-09", 1)
+
+    assert list(_data(deps).fetch_survey_results()) == ["2019-12-02", "2019-12-08"]
+
+
+def test_fetch_survey_results_with_no_rows_is_an_empty_object(deps: Any) -> None:
+    data = _data(deps)
+    assert data.fetch_survey_results() == {}
+    assert data.survey_results == {}
+
+
+# fetchWeights -------------------------------------------------------------- #
+
+
+def _weight(cluster: FakeCluster, doc_id: str, owner: str, created: int, pounds: float) -> None:
+    cluster.put(
+        doc_id,
+        {"type": "Weight", "owner": owner, "weight": pounds, "createdAt": created, "createdAtTzOffset": -21600},
+    )
+
+
+def _fitbit_weight(cluster: FakeCluster, doc_id: str, owner: str, day: str, created: int, kg: float) -> None:
+    cluster.put(
+        doc_id,
+        {
+            "type": "FitbitWeight",
+            "owner": owner,
+            "fitbitDate": day,
+            "date": day,
+            "weight": kg,
+            "time": "08:15:00",
+            "createdAt": created,
+        },
+    )
+
+
+def test_fetch_weights_runs_the_summary_weight_statements(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp import summary
+
+    _, cluster = couch
+    _data(deps).fetch_weights()
+
+    assert cluster.calls == [
+        (_filled(summary.N1QL_WEIGHTS), {"owner": OWNER, "start": MON_1202, "end": SUN_1208_END}),
+        (
+            _filled(summary.N1QL_FITBIT_WEIGHTS),
+            {"owner": OWNER, "startDate": "2019-12-02", "endDate": "2019-12-08"},
+        ),
+    ]
+
+
+def test_fetch_weights_keeps_the_latest_weight_per_day_in_date_order(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages.page_data import js_prop
+
+    _, cluster = couch
+    # 2019-12-03 19:06:40 UTC, local (UTC-6) 13:06:40: date 2019-12-03.
+    _weight(cluster, "w-old", OWNER, 1575400000, 181.5)
+    _weight(cluster, "w-new", OWNER, 1575400100, 180.0)
+    _weight(cluster, "w-other", OTHER, 1575400200, 150.0)
+    _fitbit_weight(cluster, "fw-1", OWNER, "2019-12-02", 1575300000, 80)
+
+    data = _data(deps)
+    got = data.fetch_weights()
+
+    assert data.weights is got
+    assert [w["id"] for w in got] == ["fw-1", "w-new"]
+    assert got[1] == {
+        "type": "Weight",
+        "owner": OWNER,
+        "weight": 180.0,
+        "createdAt": 1575400100,
+        "createdAtTzOffset": -21600,
+        "id": "w-new",
+        "date": "2019-12-03",
+        "weightType": "Manual",
+    }
+    # Weight.ymd is a class getter: js_prop reads it, the dict does not hold it.
+    assert js_prop(got[1], "ymd") == "2019-12-03"
+    assert "ymd" not in got[1]
+    assert got[0] == {
+        "type": "FitbitWeight",
+        "owner": OWNER,
+        "fitbitDate": "2019-12-02",
+        "date": "2019-12-02",
+        "weight": 80 * 2.2046,
+        "time": 1575274500,  # 2019-12-02T08:15:00Z
+        "createdAt": 1575300000,
+        "id": "fw-1",
+        "weightType": "Aria",
+    }
+    assert list(got[0]) == ["type", "owner", "fitbitDate", "date", "weight", "time", "createdAt", "id", "weightType"]
+
+
+def test_fetch_weights_bounds_are_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    _, cluster = couch
+    _weight(cluster, "w-start", OWNER, MON_1202, 1.0)
+    _weight(cluster, "w-before", OWNER, MON_1202 - 1, 2.0)
+    _fitbit_weight(cluster, "fw-end", OWNER, "2019-12-08", 1, 3.0)
+    _fitbit_weight(cluster, "fw-after", OWNER, "2019-12-09", 1, 4.0)
+
+    got = _data(deps).fetch_weights()
+
+    assert sorted(w["id"] for w in got) == ["fw-end", "w-start"]
+
+
+def test_fetch_weights_with_no_rows_is_empty(deps: Any) -> None:
+    data = _data(deps)
+    assert data.fetch_weights() == []
+    assert data.weights == []
