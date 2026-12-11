@@ -569,6 +569,15 @@ class PageData:
         """``this.<name>.format('YYYY-MM-DD')``."""
         return format_moment(self._moment(name), "YYYY-MM-DD")
 
+    def fetch_actigraph_records(self) -> Any:
+        """``fetchActigraphRecords`` (505-512): ``ActigraphRecord.fetchBetween`` over unix bounds."""
+        from . import model_views
+
+        start = self._unix("start_date")
+        end = self._unix("end_date")
+        self.a_records = model_views.actigraph_between(self.cb_admin, self.field("owner"), start, end)
+        return self.a_records
+
     def fetch_user_sleep(self) -> Any:
         """``fetchUserSleep`` (532-538): ``UserSleep.fetchSleep`` over local dates."""
         from . import model_views
@@ -597,6 +606,39 @@ class PageData:
             self.cb_admin, self.field("owner"), start_week, end_week
         )
         return self.conditions
+
+    def fetch_goals(self) -> Any:
+        """``fetchGoals`` (691-698): ``Goal.fetchObjectForParticipant`` over unix bounds."""
+        from . import model_views
+
+        start = self._unix("start_date")
+        end = self._unix("end_date")
+        self.goals = model_views.goals_by_start_date(self.cb_admin, self.field("owner"), start, end)
+        return self.goals
+
+    def fetch_user_foods(self, start: Any = None, end: Any = None) -> Any:
+        """``fetchUserFoods`` (819-823): ``UserFood.fetchFood``; bounds default to the unix window.
+
+        ``None`` stands for an omitted (``undefined``) argument, which takes
+        frame's default.
+        """
+        from . import model_views
+
+        if start is None:
+            start = self._unix("start_date")
+        if end is None:
+            end = self._unix("end_date")
+        self.foods = model_views.user_foods_between(self.cb_admin, self.field("owner"), start, end)
+        return self.foods
+
+    def fetch_user_stress(self) -> Any:
+        """``fetchUserStress`` (829-835): ``UserStress.fetchStress`` over local dates."""
+        from . import model_views
+
+        start = self._ymd("start_date")
+        end = self._ymd("end_date")
+        self.user_stress = model_views.user_stress_between(self.cb_admin, self.field("owner"), start, end)
+        return self.user_stress
 
     def fetch_user_settings(self) -> Any:
         """``fetchUserSettings`` (841-847): ``UserSettings.fetchLatest(owner)[bucket]``.
