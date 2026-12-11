@@ -22,9 +22,26 @@ Ported here (datastore-free, used by the study controllers):
 * helpers 454-500: ``dateRange``, ``formatDate``, ``formatTime``,
   ``militaryToStandardTime``, ``roundIfDecimal``.
 
-Not ported here: the datastore readers (``fetchActigraphRecords`` through
-``fetchWeights``, 505-888), which only the study controllers call. They are
-recorded in 11-12-SUMMARY.md for the D-26 slot plans.
+The datastore readers (505-888), which only the study controllers call,
+are ported in two halves (WINDOWS #13). 11-19 ported the 13 that read
+Couchbase views or the UserSettings statement, with the model reads in
+:mod:`.model_views` and :mod:`.couch`: ``fetchActigraphRecords``,
+``fetchSleepSessions``, ``fetchUserSleep``, ``fetchFitbitSleepSessions``,
+``fetchProcessedSleep``, ``fetchActivities``, ``fetchConditions``,
+``fetchDailyStates``, ``fetchFitbitRecords``, ``fetchGoals``,
+``fetchUserFoods``, ``fetchUserStress`` and ``fetchUserSettings`` (as
+``fetch_actigraph_records`` and so on). ``fetchSleepSessions`` and
+``fetchProcessedSleep`` have one caller, ``cpap/cpPageData.js`` (cpap is
+accept-base under D-26); they are ported so a "port cpap" decision needs no
+reader work. 11-20 ports the other 11: ``fetchFitbit``, ``fetchFitbitSleep``,
+``fetchCoach``, ``fetchFitbitHeartRecords``, ``fetchParticipant``,
+``fetchParticipantsPaged``, ``fetchSurveyResults``, ``fetchUser``,
+``fetchSessions``, ``fetchSessionByType`` and ``fetchWeights``.
+
+frame starts a study's reads together (``Promise.all``); a study PageData
+here calls them in turn. Every reader only reads, so a failed page stores
+nothing, and the step a failure names is the first failing read in code
+order.
 
 Conventions. frame sets the fetched fields on the instance (``this.fitbit``,
 ``this.goals``...); here they are snake-case attributes a subclass sets
