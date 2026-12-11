@@ -58,6 +58,7 @@ from ..moment import (
     start_of_day,
     start_of_isoweek,
     start_of_week,
+    to_utc,
     tz_parse,
 )
 from ..page_data import PageData, js_parse_int, js_prop
@@ -333,6 +334,36 @@ class EvoPageData(PageData):
         self.fetch_weights()
         self.fetch_user_foods()
 
+    def _fetch_daily_activity(self) -> None:
+        """``_fetchDailyActivity`` (221-242): the window's activities and a UTC-day chart row per day.
+
+        The chart rows (``Moment(day).clone().utc().startOf('day')``) are
+        fetched but the evo view never renders them.
+        """
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_activities()
+        day_input = self.fetch_inputs()
+        chart: list[EvoPageData] = []
+        for day in self.dates_by_day:
+            moment = from_value(day)
+            utc_day = None if moment is None else to_utc(moment)
+            day_input = {
+                **day_input,
+                "startDate": None if utc_day is None else start_of_day(utc_day),
+                "endDate": None if utc_day is None else end_of_day(utc_day),
+            }
+            datum = EvoPageData(day_input)
+            chart.append(datum)
+            datum._fetch_daily_activity_charts_data()
+        self.data_by_id["dailyActivityChart"] = chart
+        self.fetch_goals()
+
+    def _fetch_daily_activity_charts_data(self) -> None:
+        """``_fetchDailyActivityChartsData`` (367-372)."""
+        self.fetch_activities()
+
     def _fetch_daily_nutrition(self) -> None:
         """``_fetchDailyNutrition`` (247-288): the window's foods and weights, and a chart row per day.
 
@@ -390,6 +421,7 @@ class EvoPageView(PageView):
         "weekly": "_generate_weekly",
         "dailySummary": "_generate_daily_summary",
         "dailyNutrition": "_generate_daily_nutrition",
+        "dailyActivity": "_generate_daily_activity",
     }
 
     def generate_content(self, page_id: str) -> Any:
@@ -417,6 +449,37 @@ class EvoPageView(PageView):
         content.append(self.generate_daily_summary_activity_table())
         self.content = content
         return self.content
+
+    def _generate_daily_activity(self) -> list[Any]:
+        """``_generateDailyActivity`` (44-54)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_ACTIVITY))
+        content.append(self.generate_manual_daily_activity_details_table())
+        self.content = content
+        return self.content
+
+    def generate_manual_daily_activity_details_table(self) -> dict[str, Any]:
+        """``generateManualDailyActivityDetailsTable`` (346-381): ``No Activity Data``, or one row per activity."""
+        data = self.data
+        rows: list[Any] = [TableHeader(["Date", "Type", "MVPA Mins", "MVPA Type"])]
+        activities = js_list(data.field("activities"))
+        if len(activities) == 0:
+            rows.append(TableRow(["No Activity Data", "", "", ""]))
+        else:
+            for activity in activities:
+                date = js_prop(activity, "date")
+                tz = participant_tz(data)
+                if js_truthy(tz):
+                    date_of = format_moment(in_zone(from_unix(date), tz), "llll")
+                else:
+                    date_of = data.format_date("llll", date)
+                rows.append(
+                    TableRow([date_of, js_prop(activity, "paName"), js_prop(activity, "mvpa"), "Manual"])
+                )
+        title = js_add(
+            js_add(js_add(js_add("Week ", data.week), " Manual Activity Details ("), data.date_range()), ")"
+        )
+        return Table(title, rows).generate_displayed()
 
     def _generate_daily_nutrition(self) -> list[Any]:
         """``_generateDailyNutrition`` (83-99)."""
