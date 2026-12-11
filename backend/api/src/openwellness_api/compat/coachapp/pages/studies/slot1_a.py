@@ -44,6 +44,7 @@ from ..moment import (
     format_moment,
     from_value,
     in_zone,
+    start_of_day,
     start_of_isoweek,
     start_of_week,
     tz_parse,
@@ -53,6 +54,7 @@ from ..page_view import PageView
 from . import (
     PageInputError,
     call_page_method,
+    daily_controls,
     js_list,
     js_strict_eq,
     moment_input,
@@ -63,6 +65,11 @@ from . import (
 __all__ = ["EVO_KEY", "EvoPageController", "EvoPageData", "EvoPageView"]
 
 EVO_KEY: Final = "evo"
+
+# evPageView.js 448-454: DailyControl.types, in orderedTypes order.
+_SUMMARY: Final = "Summary"
+_NUTRITION: Final = "Nutrition"
+_ACTIVITY: Final = "Activity"
 
 # evPageData.js 45-59: appGroup -> condition label.
 _CONDITIONS: Final[tuple[tuple[int, str], ...]] = (
@@ -274,6 +281,44 @@ class EvoPageData(PageData):
         self.data_by_id["weekly"] = weekly
         self.fetch_conditions()
 
+    def _day_bounds(self, day: str) -> tuple[Any, Any]:
+        """A day of ``datesByDay``: ``Moment.tz(day, tz)`` with a participant zone, else ``Moment(day)``."""
+        tz = self._tz()
+        moment = tz_parse(day, tz) if tz is not None else from_value(day)
+        if moment is None:
+            return None, None
+        return start_of_day(moment), end_of_day(moment)
+
+    def _fetch_daily_summary(self) -> None:
+        """``_fetchDailySummary`` (293-323): a nutrition and an activity row per day."""
+        day_input = self.fetch_inputs()
+        nutrition: list[EvoPageData] = []
+        self.fetch_user_settings()
+        self.fetch_participant()
+        activity: list[EvoPageData] = []
+        for day in self.dates_by_day:
+            start, end = self._day_bounds(day)
+            day_input = {**day_input, "startDate": start, "endDate": end}
+            nutrition_row = EvoPageData(day_input)
+            nutrition.append(nutrition_row)
+            nutrition_row._fetch_daily_summary_nutrition_row()
+            activity_row = EvoPageData(day_input)
+            activity.append(activity_row)
+            activity_row._fetch_daily_summary_activity_row()
+        self.data_by_id["dailyNutrition"] = nutrition
+        self.data_by_id["dailyActivity"] = activity
+        self.fetch_conditions()
+        self.fetch_goals()
+
+    def _fetch_daily_summary_activity_row(self) -> None:
+        """``_fetchDailySummaryActivityRow`` (385-390)."""
+        self.fetch_activities()
+
+    def _fetch_daily_summary_nutrition_row(self) -> None:
+        """``_fetchDailySummaryNutritionRow`` (392-397)."""
+        self.fetch_weights()
+        self.fetch_user_foods()
+
     def _fetch_week_row(self) -> None:
         """``_fetchWeekRow`` (403-413)."""
         self.fetch_user_settings()
@@ -290,6 +335,7 @@ class EvoPageView(PageView):
 
     page_ids: ClassVar[dict[str, str]] = {
         "weekly": "_generate_weekly",
+        "dailySummary": "_generate_daily_summary",
     }
 
     def generate_content(self, page_id: str) -> Any:
@@ -306,6 +352,79 @@ class EvoPageView(PageView):
             self.generate_weekly_information_table(),
         ]
         return self.content
+
+    def _generate_daily_summary(self) -> list[Any]:
+        """``_generateDailySummary`` (56-81): the goals table unless the group is 0 (Run In)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_SUMMARY))
+        if not js_strict_eq(self.data.group, 0):
+            content.append(self.generate_daily_summary_goals_table())
+        content.append(self.generate_daily_summary_nutrition_table())
+        content.append(self.generate_daily_summary_activity_table())
+        self.content = content
+        return self.content
+
+    def generate_daily_summary_goals_table(self) -> dict[str, Any]:
+        """``generateDailySummaryGoalsTable`` (212-240)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(
+                [
+                    "Starting Weight",
+                    "Weight Goal",
+                    "Cal Budget",
+                    "Fat Budget",
+                    "PA Goal",
+                    "Coaching",
+                    "MR",
+                    "Messages",
+                ]
+            ),
+            TableRow(
+                [
+                    data.start_weight,
+                    data.goal_weight,
+                    data.goal_calories,
+                    data.goal_fat,
+                    data.goal_minutes,
+                    data.coaching,
+                    data.meal_replacements,
+                    data.notification_group,
+                ]
+            ),
+        ]
+        title = js_add(js_add("Week ", data.week), " - Goals Summary")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_summary_nutrition_table(self) -> dict[str, Any]:
+        """``generateDailySummaryNutritionTable`` (246-268): one row per day."""
+        rows: list[Any] = [TableHeader(["Date", "Weight", "Calories", "Fat"])]
+        for datum in self.data.data_by_id["dailyNutrition"]:
+            rows.append(
+                TableRow(
+                    [datum.formatted_start_date, datum.weight, datum.calories, js_add(datum.fat, " g")]
+                )
+            )
+        title = js_add(js_add("Week ", self.data.week), " - Day by Day Nutrition Summary")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_summary_activity_table(self) -> dict[str, Any]:
+        """``generateDailySummaryActivityTable`` (274-291): one row per day."""
+        rows: list[Any] = [TableHeader(["Date", "Total MVPA Mins"])]
+        for datum in self.data.data_by_id["dailyActivity"]:
+            rows.append(TableRow([datum.formatted_start_date, datum.manual_mvpa_minutes]))
+        title = js_add(js_add("Week ", self.data.week), " - Day by Day Activity Summary")
+        return Table(title, rows).generate_displayed()
+
+    def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
+        """``generateTabbedControls`` (341-344) over evo's ``DailyControl`` (441-511)."""
+        data = self.data
+        tabs = (
+            (_SUMMARY, data.daily_summary_page_id),
+            (_NUTRITION, data.daily_nutrition_page_id),
+            (_ACTIVITY, data.daily_activity_page_id),
+        )
+        return daily_controls(data, current, tabs)
 
     def generate_participant_information_table(
         self, has_add_butt: bool = True, has_start_butt: bool = True
