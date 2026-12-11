@@ -1,0 +1,19 @@
+{
+  "type": "Table",
+  "content": [
+    {
+      "type": "TableHeader",
+      "content": [
+        "Participant #",
+        "Coach",
+        "Week",
+        "Randomization Week",
+        "Inactive?",
+        "Condition",
+        "Steps",
+        "MVPA",
+        "Wave"
+      ]
+    }
+  ]
+}

@@ -299,17 +299,19 @@ hour before the fixed clock, every scope granted), so
   minutes -1 so `% Goal Met` is `-`; start weight -1, `No weights this
   week`; `No Goals Created`, `No Cigarettes Logged`.
 
-## D-26 slot 2: fitToThriveMind (11-15)
+## D-26 slot 2: fitToThriveMind and myActivity (11-15)
 
-`GET /api/pages/{pageId}` for a fitToThriveMind participant. Every page
+`GET /api/pages/{pageId}` for a participant of each study. Every page
 goes through Moment, so the tracer golden (`fitToThriveMind_weekly.json`)
 was derived by hand before the port ran. The other page goldens were
 rendered through the port and then checked by hand, cell by cell, against
-`fitToThriveMindPageView.js` and `fitToThriveMindPageData.js` and the
-fixtures in `test_pages_slot2.py`. The lines are cited below. Zone and
+each study's PageView and PageData and the fixtures in
+`test_pages_slot2.py`. The lines are cited below. Zone and
 window are the same as slot 1: America/Chicago; settings start Mon
 2019-11-25; daily pages `2019-12-02` to `2019-12-08`, weekly `2019-12-02`
 to `2019-12-15`.
+
+### fitToThriveMind (`api/server/models/pages/fitToThriveMind/`)
 
 Fixture (`seed_fttm`): T100, coach Ada Lovelace, location Evanston, a
 Google record synced an hour before the fixed clock (so `Data received Dec
@@ -378,3 +380,47 @@ records (fatBurn, cardio, peak, zone) 12-03 (20, 10, 5, 40), 12-05 (15, 0,
   kept, T100. `_empty` (no `wave`): `waveFilter === null` is never true for
   `undefined`, and `2 == undefined` is false, so no row; the Paging items
   still count all three participants.
+
+### myActivity (`api/server/models/pages/myActivity/`)
+
+These were also rendered through the port and checked by hand. Every
+value below was worked out from the JS before the render, and each matched.
+`endDate` is
+`Moment(input.endDate)` with no `endOf('day')` (`maPageData.js` 15-18).
+
+Fixture (`seed_ma`): M100, coach Ada Lovelace, user location Chicago, not
+dropped; settings start Mon 2019-11-25; base weekly-view conditions week 2
+(wave 1, randomization 1, randomizationWeek 3) and week 3 (randomization
+2, randomizationWeek 4), and week 367 (the fixed clock's week, as week 2);
+goals (`Goal.fetchForParticipant`, a list) Mon 12-02 09:00 `"150"` and Tue
+12-10 09:00 `"120"`; Fitbit days 12-03 (4000 steps, fairly 20, very 10),
+12-05 (6500, 15, 0), 12-11 (3000, 30, 18), 2026-12-02 (5000, 20, 5).
+
+- `myActivity_weekly.json` (145-165; `maPageView.js` 63-71, 127-206): the
+  parent reads conditions weeks 2 to 4 (`endDate` 12-15 00:00 is week 4), so
+  `wave` (the FIRST condition's) is 1 and `randomization` and
+  `randomizationWeek` (the LAST one's) `Online Gym` and 4; site Chicago.
+  Rows Mon 12-02 and Mon 12-09 (to `endOf('isoWeek')` of 12-15). Week
+  column `calculatedweek(settings.startDate)` (89-100): 7 days is
+  `Math.round(1)` + 1 = 2, 14 days 3. Row 1: 10500 steps, MVPA (20 + 10) +
+  (15 + 0) = 45, goal 150 (the row's own `fetchGoals`), `toFixed(0)` of 30
+  = `"30"`; row 2: 3000, 48, 120, `"40"`. Each row links `daily` to its
+  week. Charts: subtitle, then `ChartData(d.week, [d.week, value])` where
+  `d.week` is the row's first condition's week (2, then 3); `Line` for
+  MVPA, `Bar` otherwise.
+- `myActivity_dailySummary.json` (167-186; 73-80, 84-125): `datesByDay`
+  runs Mon 12-02 to Sun 12-08 (its midnight end is included). Each day
+  shares the parent's goals (goal 1 only, so 150); per day steps and MVPA,
+  0 where no record. The title's week is the parent's first condition's
+  (2). Chart labels `ddd`.
+- `_empty` (`seed_ma_empty`: M101, settings only, dropped): `-`,
+  `Unknown`, `Unknown`, `-`, `Unknown` (no user); goal minutes -1, so
+  `(0 / -1) * 100` is `-0` and `toFixed(0)` is `"0"`; the weekly chart labels
+  and the daily title's week are `no condition`.
+- `myActivity_participants.json` (129-143; 32-61): rows for the fixed
+  clock's iso week. Each row reads settings, conditions and Fitbit
+  records only, so the coach is `Unknown`. M100: week 367, randomization
+  week 3, `No`, `Coaching`, 5000, 25, wave 1. M101: `no condition`, `-`,
+  `Yes`, `Unknown`, 0, 0, `-`. The content is the Table itself (not an
+  array), and its title `''` is falsy, so it has no title key. `_empty`
+  (`participantNumber=Z9`): the header only.

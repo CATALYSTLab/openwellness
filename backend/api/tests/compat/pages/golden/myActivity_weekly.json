@@ -1,0 +1,166 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Wave",
+          "Coach",
+          "Randomization",
+          "Randomization Week",
+          "Site"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "M100",
+          1,
+          "Lovelace, Ada",
+          "Online Gym",
+          4,
+          "Chicago"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week",
+          "Date",
+          "Steps",
+          "MVPA",
+          "Goal MVPA",
+          "% Goal Met"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "12/2/2019 - 12/8/2019",
+          10500,
+          45,
+          150,
+          "30"
+        ],
+        "_links": [
+          {
+            "rel": "daily",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          3,
+          "12/9/2019 - 12/15/2019",
+          3000,
+          48,
+          120,
+          "40"
+        ],
+        "_links": [
+          {
+            "rel": "daily",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000b001&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Chart",
+    "title": "Physical Activity",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "TOTAL MVPA PER WEEK"
+      },
+      {
+        "type": "ChartData",
+        "title": 2,
+        "content": [
+          2,
+          45
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": 3,
+        "content": [
+          3,
+          48
+        ]
+      }
+    ],
+    "chartType": "Line"
+  },
+  {
+    "type": "Chart",
+    "title": "Steps",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "TOTAL STEPS PER WEEK"
+      },
+      {
+        "type": "ChartData",
+        "title": 2,
+        "content": [
+          2,
+          10500
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": 3,
+        "content": [
+          3,
+          3000
+        ]
+      }
+    ],
+    "chartType": "Bar"
+  },
+  {
+    "type": "Chart",
+    "title": "Goal Met",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "% Goal Complete"
+      },
+      {
+        "type": "ChartData",
+        "title": 2,
+        "content": [
+          2,
+          "30"
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": 3,
+        "content": [
+          3,
+          "40"
+        ]
+      }
+    ],
+    "chartType": "Bar"
+  }
+]
