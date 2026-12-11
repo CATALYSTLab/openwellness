@@ -702,7 +702,9 @@ def test_moment_format_tokens(fmt: str, out: str) -> None:
 # D-11: N1QL only as module-level N1QL_* constants
 # --------------------------------------------------------------------------- #
 
-_SELECT = re.compile(r"\bSELECT\b", re.IGNORECASE)
+# A statement: SELECT ... FROM. A page title such as stellar's 'Select
+# Participant' (stellarPageView.js 171) starts with the word but is no statement.
+_SELECT = re.compile(r"\bSELECT\b.*\bFROM\b", re.IGNORECASE | re.DOTALL)
 
 
 def _pages_modules() -> list[Any]:
