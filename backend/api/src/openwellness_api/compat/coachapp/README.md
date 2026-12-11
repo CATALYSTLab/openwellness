@@ -41,6 +41,11 @@ The study page controllers ported for `GET /api/pages/{pageId}`, each in
 - `stellar` (11-14; `pages/studies/slot1_b.py`): `weekly`, `dailySummary`,
   `dailyActivity`, `dailyNutrition`, `dailySmoking`, `info`,
   `participants`.
+- `fitToThriveMind` (11-15; `pages/studies/slot2_a.py`): `weekly`,
+  `dailySummary`, `dailyActivity`, `dailyBuddy`, `info`, `participants`,
+  `dailyMind`, `dailyPamind`, `ecoach`, `notifications`.
+- `myActivity` (11-15; `pages/studies/slot2_b.py`): `weekly`,
+  `dailySummary`, `participants`.
 
 Every other study key gets frame's base `PageController`, whose pages are
 empty.

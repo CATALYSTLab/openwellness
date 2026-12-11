@@ -18,6 +18,9 @@ names carry it; :mod:`..registry` maps the key to the controller in
   (``N1QL_CONDITIONS_FOR_PARTICIPANT``, ``N1QL_LAST_POST``,
   ``N1QL_LAST_POST_IN_CONVO``, ``N1QL_CONVERSATIONS``), which optToMove and
   wells call too.
+* :mod:`.slot2_b`: ``myActivity`` (11-15), with no statement of its own:
+  it reads through the base readers and ``Goal.fetchForParticipant``
+  (:func:`..couch.goals_for_participant`).
 
 What every study PageData and PageView does the same way lives here:
 
