@@ -911,3 +911,557 @@ def test_fetch_weights_with_no_rows_is_empty(deps: Any) -> None:
     data = _data(deps)
     assert data.fetch_weights() == []
     assert data.weights == []
+
+
+# --------------------------------------------------------------------------- #
+# Task 3: the other Mongo readers
+# --------------------------------------------------------------------------- #
+
+PG_VIEW = ("participantGroup", "byStudyAndCreatedAt")
+GOOGLE_FILTER_KEYS = ("participantId", "provider", "supersededAt")
+FULL_SCOPE = " ".join(
+    [
+        "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",
+        "https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly",
+        "https://www.googleapis.com/auth/googlehealth.sleep.readonly",
+    ]
+)
+
+
+def _user(frame_db: Any, **fields: Any) -> ObjectId:
+    uid = ObjectId()
+    frame_db["users"].insert_one({"_id": uid, "email": "Pat@Example.org", "username": "Pat_1", **fields})
+    return uid
+
+
+def _admin(frame_db: Any, **fields: Any) -> ObjectId:
+    aid = ObjectId()
+    doc: dict[str, Any] = {"_id": aid, "name": {"first": "Ada", "last": "Lovelace"}, **fields}
+    frame_db["admins"].insert_one(doc)
+    return aid
+
+
+# fetchUser / fetchCoach ---------------------------------------------------- #
+
+
+def test_fetch_user_reads_the_participant_first_and_applies_the_schema(deps: Any, frame_db: Any) -> None:
+    uid = _user(frame_db)
+    pid = _participant_doc(frame_db, userId=uid)
+
+    data = _data(deps, owner=str(pid))
+    got = data.fetch_user()
+
+    assert data.participant["_id"] == pid
+    assert data.user is got
+    # new User(doc): lowercase conversions, defaults appended in schema order.
+    assert got == {
+        "_id": uid,
+        "email": "pat@example.org",
+        "username": "pat_1",
+        "isActive": True,
+        "roles": {},
+        "timeCreated": fixed_clock(),
+        "location": "",
+        "verifiedId": "",
+    }
+    assert list(got) == ["_id", "email", "username", "isActive", "roles", "timeCreated", "location", "verifiedId"]
+
+
+def test_fetch_user_uses_a_participant_already_set(deps: Any, frame_db: Any) -> None:
+    uid = _user(frame_db, isActive="FALSE", roles={"participant": {"pid": "p", "pnum": None}})
+
+    got = _data(deps, participant={"userId": uid}).fetch_user()
+
+    assert got["isActive"] is False
+    assert got["roles"] == {"participant": {"pid": "p", "pnum": None}}
+
+
+def test_fetch_user_refuses_a_document_outside_the_schema(deps: Any, frame_db: Any) -> None:
+    from openwellness_api.compat.shared.joi import JoiError
+
+    uid = ObjectId()
+    frame_db["users"].insert_one({"_id": uid, "email": "pat@example.org"})  # no username
+    with pytest.raises(JoiError):
+        _data(deps, participant={"userId": uid}).fetch_user()
+    other = ObjectId()
+    frame_db["users"].insert_one({"_id": other, "email": "not an email", "username": "pat"})
+    with pytest.raises(JoiError):
+        _data(deps, participant={"userId": other}).fetch_user()
+    token = ObjectId()
+    frame_db["users"].insert_one({"_id": token, "email": "pat@example.org", "username": "pat smith"})
+    with pytest.raises(JoiError):
+        _data(deps, participant={"userId": token}).fetch_user()
+
+
+def test_fetch_user_with_no_document_or_no_user_id_is_none(deps: Any) -> None:
+    assert _data(deps, participant={"userId": ObjectId()}).fetch_user() is None
+    # findById(undefined): a fresh ObjectID matches nothing.
+    assert _data(deps, participant={"participantNumber": "P1"}).fetch_user() is None
+    assert _data(deps, participant={"userId": None}).fetch_user() is None
+
+
+def test_fetch_user_with_no_participant_is_a_type_error(deps: Any) -> None:
+    # this.participant.userId on null.
+    with pytest.raises(TypeError):
+        _data(deps, owner=OTHER).fetch_user()
+
+
+def test_fetch_coach_reads_the_admin_and_applies_the_schema(deps: Any, frame_db: Any) -> None:
+    aid = _admin(frame_db, user={"id": "u-1", "name": "Ada"})
+    pid = _participant_doc(frame_db, assignedCoachId=aid)
+
+    data = _data(deps, owner=str(pid))
+    got = data.fetch_coach()
+
+    assert data.participant["_id"] == pid
+    assert data.coach is got
+    assert got == {
+        "_id": aid,
+        "name": {"first": "Ada", "last": "Lovelace"},
+        "user": {"id": "u-1", "name": "ada", "location": ""},
+        "groups": {},
+        "timeCreated": fixed_clock(),
+    }
+    assert list(got) == ["_id", "name", "user", "groups", "timeCreated"]
+
+
+def test_fetch_coach_refuses_a_document_outside_the_schema(deps: Any, frame_db: Any) -> None:
+    from openwellness_api.compat.shared.joi import JoiError
+
+    aid = ObjectId()
+    frame_db["admins"].insert_one({"_id": aid, "name": {"last": "Lovelace"}})  # no first name
+    with pytest.raises(JoiError):
+        _data(deps, participant={"assignedCoachId": aid}).fetch_coach()
+
+
+def test_fetch_coach_with_no_document_or_no_participant(deps: Any) -> None:
+    assert _data(deps, participant={"assignedCoachId": ObjectId()}).fetch_coach() is None
+    assert _data(deps, participant={"assignedCoachId": None}).fetch_coach() is None
+    with pytest.raises(TypeError):
+        _data(deps, owner=OTHER).fetch_coach()
+
+
+def test_coach_last_first_name_reads_the_fetched_coach(deps: Any, frame_db: Any) -> None:
+    aid = _admin(frame_db)
+    data = _data(deps, participant={"assignedCoachId": aid})
+    data.fetch_coach()
+    assert data.coach_last_first_name == "Lovelace, Ada"
+
+
+# fetchFitbit -------------------------------------------------------------- #
+
+
+class _RecordingCollection:
+    def __init__(self, inner: Any, fail: bool = False) -> None:
+        self.inner = inner
+        self.fail = fail
+        self.calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+    def find_one(self, *args: Any, **kwargs: Any) -> Any:
+        self.calls.append((args, kwargs))
+        if self.fail:
+            raise RuntimeError(SECRET)
+        return self.inner.find_one(*args, **kwargs)
+
+
+class _RecordingDb:
+    """frame's Mongo with the ``fitbits`` reads recorded."""
+
+    def __init__(self, db: Any, fail: bool = False) -> None:
+        self.db = db
+        self.fitbits = _RecordingCollection(db["fitbits"], fail)
+
+    def __getitem__(self, name: str) -> Any:
+        return self.fitbits if name == "fitbits" else self.db[name]
+
+
+def _fitbit_deps(frame_db: Any, fail: bool = False) -> tuple[Any, _RecordingDb]:
+    from openwellness_api.compat.shared.deps import CompatDeps
+
+    db = _RecordingDb(frame_db, fail)
+    return CompatDeps(db=db, bucket=FakeBucket(), clock=fixed_clock, cluster=FakeCluster()), db
+
+
+def _google(frame_db: Any, owner: str = OWNER, **fields: Any) -> ObjectId:
+    rid = ObjectId()
+    doc: dict[str, Any] = {
+        "_id": rid,
+        "participantId": owner,
+        "provider": "googleHealth",
+        "supersededAt": None,
+        "scope": FULL_SCOPE,
+        "lastSyncAt": int(NOW) - 60,
+        "accessToken": "google-access-token",
+        "refreshToken": "google-refresh-token",
+        **fields,
+    }
+    frame_db["fitbits"].insert_one(doc)
+    return rid
+
+
+def test_fetch_fitbit_reads_the_active_google_record_with_frames_projection(frame_db: Any) -> None:
+    deps, db = _fitbit_deps(frame_db)
+    _google(frame_db)
+
+    data = _data(deps)
+    got = data.fetch_fitbit()
+
+    assert db.fitbits.calls == [
+        (
+            ({"participantId": OWNER, "provider": "googleHealth", "supersededAt": None},),
+            {
+                "projection": {"_id": 1, "scope": 1, "reconsentRequiredAt": 1, "migrationStatus": 1, "lastSyncAt": 1},
+                "sort": [("_id", -1)],
+            },
+        )
+    ]
+    assert data.fitbit is got
+    assert got == {
+        "provider": "googleHealth",
+        "devices": [],
+        "lastSyncAt": int(NOW) - 60,
+        "missingScopes": "",
+        "googleHealthReason": None,
+    }
+    assert data.is_fitbit_connected is True
+    assert data.fitbit_status.startswith("Data received ")
+
+
+def test_fetch_fitbit_takes_the_newest_active_record(frame_db: Any) -> None:
+    deps, _ = _fitbit_deps(frame_db)
+    _google(frame_db, migrationStatus="pending")
+    _google(frame_db)  # a later ObjectId
+    _google(frame_db, supersededAt=5, reconsentRequiredAt=1)
+    _google(frame_db, owner=OTHER, reconsentRequiredAt=1)
+
+    got = _data(deps).fetch_fitbit()
+
+    assert got["googleHealthReason"] is None
+
+
+@pytest.mark.parametrize(
+    ("fields", "reason", "last"),
+    [
+        ({"reconsentRequiredAt": 0, "migrationStatus": "pending"}, "Google Health re-consent needed", int(NOW) - 60),
+        ({"migrationStatus": "pending", "lastSyncAt": None}, "Google Health migration pending", None),
+        ({"lastSyncAt": int(NOW) - 48 * 3600}, None, int(NOW) - 48 * 3600),
+        ({"lastSyncAt": int(NOW) - 48 * 3600 - 1}, "Google Health sync stale", int(NOW) - 48 * 3600 - 1),
+        ({"lastSyncAt": "1796385000"}, "Google Health sync stale", None),
+        ({"reconsentRequiredAt": None}, None, int(NOW) - 60),
+    ],
+)
+def test_fetch_fitbit_reasons_follow_frames_buckets_in_order(
+    frame_db: Any, fields: dict[str, Any], reason: Any, last: Any
+) -> None:
+    deps, _ = _fitbit_deps(frame_db)
+    _google(frame_db, **fields)
+
+    got = _data(deps).fetch_fitbit()
+
+    assert got["googleHealthReason"] == reason
+    assert got["lastSyncAt"] == last
+
+
+def test_fetch_fitbit_names_the_missing_scopes_as_frame_joins_them(frame_db: Any) -> None:
+    deps, _ = _fitbit_deps(frame_db)
+    _google(frame_db, scope="https://www.googleapis.com/auth/googlehealth.sleep.readonly  openid")
+
+    got = _data(deps).fetch_fitbit()
+
+    assert got["missingScopes"] == (
+        "googlehealth.activity_and_fitness.readonly, googlehealth.health_metrics_and_measurements.readonly"
+    )
+
+
+def test_fetch_fitbit_with_no_scope_misses_all_three(frame_db: Any) -> None:
+    deps, _ = _fitbit_deps(frame_db)
+    _google(frame_db, scope=None)
+
+    got = _data(deps).fetch_fitbit()
+
+    assert got["missingScopes"].count(", ") == 2
+
+
+def test_fetch_fitbit_with_no_google_record_is_unset_and_never_reads_the_legacy_record(frame_db: Any) -> None:
+    deps, db = _fitbit_deps(frame_db)
+    frame_db["fitbits"].insert_one(
+        {"participantId": OWNER, "accessToken": "legacy-token", "refreshToken": "legacy-refresh"}
+    )
+
+    data = _data(deps)
+    got = data.fetch_fitbit()
+
+    assert got is None
+    assert data.fitbit is None
+    assert data.is_fitbit_connected is False
+    assert data.fitbit_status == "No Fitbit credentials"
+    # One read, the Google filter: the legacy record is never queried.
+    [(args, _)] = db.fitbits.calls
+    assert tuple(args[0]) == GOOGLE_FILTER_KEYS
+    assert args[0]["provider"] == "googleHealth"
+
+
+def test_fetch_fitbit_after_a_failed_google_read_is_unavailable_with_one_line(
+    frame_db: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    deps, _ = _fitbit_deps(frame_db, fail=True)
+
+    with caplog.at_level(logging.DEBUG):
+        got = _data(deps).fetch_fitbit()
+
+    assert got == {
+        "devices": [],
+        "missingScopes": "",
+        "googleHealthReason": "Fitbit status unavailable (read error)",
+    }
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == [f"pages_reader_warning event=fitbitGoogleSnapshot error=RuntimeError record={OWNER}"]
+    assert SECRET not in caplog.text
+
+
+def test_model_mongo_imports_no_http_client() -> None:
+    import ast
+    import inspect
+
+    from openwellness_api.compat.coachapp.pages import model_mongo
+
+    tree = ast.parse(inspect.getsource(model_mongo))
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            imported.add(node.module.split(".")[0])
+    assert not imported & {"httpx", "requests", "urllib", "urllib3", "aiohttp", "http"}
+
+
+def test_google_snapshot_is_frames_pure_function() -> None:
+    from openwellness_api.compat.coachapp.pages import model_mongo
+
+    assert model_mongo.GOOGLE_STALE_SECONDS == 48 * 3600
+    assert model_mongo.GOOGLE_SNAPSHOT_PROJECTION == {
+        "_id": 1,
+        "scope": 1,
+        "reconsentRequiredAt": 1,
+        "migrationStatus": 1,
+        "lastSyncAt": 1,
+    }
+    assert model_mongo.google_snapshot({"scope": FULL_SCOPE, "lastSyncAt": 100.5}, 200) == {
+        "provider": "googleHealth",
+        "devices": [],
+        "lastSyncAt": 100.5,
+        "missingScopes": "",
+        "googleHealthReason": None,
+    }
+    assert model_mongo.unavailable_snapshot() == {
+        "devices": [],
+        "missingScopes": "",
+        "googleHealthReason": "Fitbit status unavailable (read error)",
+    }
+
+
+# fetchParticipantsPaged ---------------------------------------------------- #
+
+
+def _paged_world(frame_db: Any, bucket: FakeBucket) -> dict[str, Any]:
+    study = ObjectId()
+    frame_db["studies"].insert_one({"_id": study, "name": "Paged"})
+    coach_a = _admin(frame_db)
+    coach_b = _admin(frame_db, name={"first": "Bo"})
+    user = _user(frame_db)
+    ids = {"study": study, "coach_a": coach_a, "coach_b": coach_b, "user": user}
+    for key, number, active, coach, extra in (
+        ("p1", "P-101", True, coach_a, {"userId": user}),
+        ("p2", "P-102", False, coach_b, {}),
+        ("p3", "Q-200", True, coach_a, {}),
+    ):
+        pid = ObjectId()
+        frame_db["participants"].insert_one(
+            {
+                "_id": pid,
+                "studyId": study,
+                "couchId": "c" + key[1],
+                "participantNumber": number,
+                "isActive": active,
+                "assignedCoachId": coach,
+                **extra,
+            }
+        )
+        ids[key] = pid
+    frame_db["participants"].insert_one({"_id": ObjectId(), "studyId": ObjectId(), "couchId": "c9", "participantNumber": "P-109"})
+    bucket.add(PG_VIEW, [str(study), 100], {"participantIds": ["c1", "c3"]}, id="pg-1")
+    bucket.add(PG_VIEW, [WELLS_ID, 100], {"participantIds": ["c2"]}, id="pg-other")
+    return ids
+
+
+def _paged(deps: Any, study: ObjectId, **fields: Any) -> Any:
+    fields.setdefault("page", 1)
+    fields.setdefault("sort", "_id")
+    fields.setdefault("order", 1)
+    return _data(deps, studyId=str(study), **fields)
+
+
+def test_fetch_participants_paged_joins_and_pages_as_frame_does(
+    deps: Any, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, _ = couch
+    ids = _paged_world(frame_db, bucket)
+
+    data = _paged(deps, ids["study"])
+    got = data.fetch_participants_paged()
+
+    assert data.participants_page is got
+    assert list(got) == ["items", "pages", "data"]
+    assert got["items"] == {"limit": 20, "begin": 1, "end": 3, "total": 3}
+    assert got["pages"] == {"total": 1, "current": 1, "prev": 0, "hasPrev": False, "next": 2, "hasNext": False}
+    rows = got["data"]
+    assert [r["_id"] for r in rows] == [ids["p1"], ids["p2"], ids["p3"]]
+    assert rows[0]["study"] == [{"_id": ids["study"], "name": "Paged"}]
+    assert [u["_id"] for u in rows[0]["user"]] == [ids["user"]]
+    assert [c["_id"] for c in rows[0]["coach"]] == [ids["coach_a"]]
+    assert rows[1]["user"] == []
+    assert rows[0]["participantGroupId"] == "pg-1"
+    assert rows[2]["participantGroupId"] == "pg-1"
+    # pidToPgIds[p.couchId] is undefined for a participant in no group.
+    assert "participantGroupId" not in rows[1] or rows[1]["participantGroupId"] is MISSING
+    # fetchPidToPgid reads the study's groups.
+    opts = {(d, v): o for d, v, o in bucket.calls}[PG_VIEW]
+    assert opts["startkey"] == [str(ids["study"]), 0]
+    assert opts["endkey"] == [str(ids["study"]), 99999999999999]
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"participant_number": "p-1"}, ["p1", "p2"]),
+        ({"exclude_inactive": True}, ["p1", "p3"]),
+        ({"exclude_inactive": False}, ["p1", "p2", "p3"]),
+        ({"in_participant_group": True}, ["p1", "p3"]),
+        ({"in_participant_group": False}, ["p2"]),
+    ],
+)
+def test_fetch_participants_paged_filters_as_frames_to_match(
+    deps: Any, frame_db: Any, couch: tuple[FakeBucket, FakeCluster], fields: dict[str, Any], expected: list[str]
+) -> None:
+    bucket, _ = couch
+    ids = _paged_world(frame_db, bucket)
+
+    got = _paged(deps, ids["study"], **fields).fetch_participants_paged()
+
+    assert [r["_id"] for r in got["data"]] == [ids[k] for k in expected]
+    assert got["items"]["total"] == len(expected)
+
+
+def test_fetch_participants_paged_filters_by_assigned_coach(
+    deps: Any, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, _ = couch
+    ids = _paged_world(frame_db, bucket)
+
+    got = _paged(deps, ids["study"], assigned_coach_id=str(ids["coach_a"])).fetch_participants_paged()
+
+    assert [r["_id"] for r in got["data"]] == [ids["p1"], ids["p3"]]
+
+
+def test_fetch_participants_paged_sorts_skips_and_limits(
+    deps: Any, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, _ = couch
+    ids = _paged_world(frame_db, bucket)
+
+    got = _paged(deps, ids["study"], limit=2, page=2).fetch_participants_paged()
+    assert [r["_id"] for r in got["data"]] == [ids["p3"]]
+    assert got["items"] == {"limit": 2, "begin": 3, "end": 3, "total": 3}
+    assert got["pages"] == {"total": 2, "current": 2, "prev": 1, "hasPrev": True, "next": 3, "hasNext": False}
+
+    by_number = _paged(deps, ids["study"], sort="participantNumber", order=-1).fetch_participants_paged()
+    assert [r["participantNumber"] for r in by_number["data"]] == ["Q-200", "P-102", "P-101"]
+
+
+def test_fetch_participants_paged_with_no_match_is_an_empty_first_page(
+    deps: Any, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, _ = couch
+    _paged_world(frame_db, bucket)
+
+    got = _paged(deps, ObjectId()).fetch_participants_paged()
+
+    assert got == {
+        "items": {"limit": 20, "begin": 0, "end": 0, "total": 0},
+        "pages": {"total": 1, "current": 1, "prev": 0, "hasPrev": False, "next": 2, "hasNext": False},
+        "data": [],
+    }
+
+
+def test_generate_items_and_pages_are_frames_util() -> None:
+    from openwellness_api.compat.coachapp.pages import model_mongo
+
+    assert model_mongo.generate_items(20, 40, 45, 5) == {"limit": 20, "begin": 41, "end": 45, "total": 45}
+    assert model_mongo.generate_pages(45, 3, 20) == {
+        "total": 3,
+        "current": 3,
+        "prev": 2,
+        "hasPrev": True,
+        "next": 4,
+        "hasNext": False,
+    }
+    assert model_mongo.generate_pages(40, 1, 20)["total"] == 2
+
+
+def test_pid_to_pgid_is_shared_with_ftmb(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
+    from openwellness_api.compat.coachapp.pages import ftmb
+
+    bucket, _ = couch
+    bucket.add(PG_VIEW, [WELLS_ID, 1], {"participantIds": ["a", "b"]}, id="pg-1")
+    bucket.add(PG_VIEW, [WELLS_ID, 2], {"participantIds": ["b"]}, id="pg-2")
+
+    assert ftmb.pid_to_pgid(deps, WELLS_ID) == {"a": "pg-1", "b": "pg-2"}
+
+
+def test_no_query_or_mongo_reader_writes(
+    deps: Any, frame_db: Any, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    import copy
+
+    bucket, cluster = couch
+    frame_seed.seed_study(name="Unrelated")
+    ids = _paged_world(frame_db, bucket)
+    pid = ids["p1"]
+    owner = str(pid)
+    _seed_sessions(cluster, owner)
+    _typed_session(cluster, "t-1", owner, 0, MON_1202 + 1)
+    _heart(cluster, "h-1", owner, "2019-12-03", 1)
+    _sleep(cluster, "fs-1", owner, "2019-12-03", 1)
+    _survey(cluster, "sr-1", owner, "2019-12-03", 1)
+    _weight(cluster, "w-1", owner, 1575400000, 180.0)
+    _fitbit_weight(cluster, "fw-1", owner, "2019-12-03", 1, 80)
+    _google(frame_db, owner=owner)
+
+    def snapshot() -> Any:
+        mongo = {
+            name: sorted(map(repr, frame_db[name].find()))
+            for name in sorted(frame_db.list_collection_names())
+        }
+        views = {v: [(r.key, r.value, r.id) for r in rows] for v, rows in bucket.views.items()}
+        return copy.deepcopy((mongo, views, cluster.docs))
+
+    before = snapshot()
+    data = _paged(deps, ids["study"])
+    data.owner = owner
+    for reader in (
+        "fetch_participant",
+        "fetch_user",
+        "fetch_coach",
+        "fetch_fitbit",
+        "fetch_participants_paged",
+        "fetch_sessions",
+        "fetch_fitbit_heart_records",
+        "fetch_fitbit_sleep",
+        "fetch_survey_results",
+        "fetch_weights",
+    ):
+        getattr(data, reader)()
+    data.fetch_session_by_type(0)
+
+    assert snapshot() == before
+    assert all(statement.lstrip().upper().startswith("SELECT") for statement in _statements(cluster))
