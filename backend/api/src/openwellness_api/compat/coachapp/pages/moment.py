@@ -31,8 +31,10 @@ seconds.
 
 from __future__ import annotations
 
+import functools
 import math
 import re
+import zoneinfo
 from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Any, Final
 
@@ -43,14 +45,22 @@ __all__ = [
     "INVALID_DATE",
     "add_days",
     "diff_days",
+    "end_of_day",
     "end_of_isoweek",
     "format_moment",
     "from_unix",
     "from_value",
+    "in_zone",
     "js_to_number",
     "parse_utc_ymdhms",
+    "start_of_day",
     "start_of_isoweek",
+    "start_of_week",
+    "to_utc",
+    "tz_parse",
     "unix",
+    "value_of",
+    "zone_named",
 ]
 
 INVALID_DATE: Final = "Invalid date"
@@ -214,6 +224,88 @@ def end_of_isoweek(moment: datetime) -> datetime:
 def unix(moment: datetime) -> int:
     """``moment.unix()``: whole seconds, floored."""
     return math.floor((moment - _EPOCH) / timedelta(seconds=1))
+
+
+def value_of(moment: datetime) -> int:
+    """``moment.valueOf()``: whole milliseconds since the epoch."""
+    return (moment - _EPOCH) // timedelta(milliseconds=1)
+
+
+def start_of_day(moment: datetime) -> datetime:
+    """``moment.startOf('day')``: the date's midnight on the Moment's own wall clock (11-14)."""
+    return datetime.combine(moment.date(), time(0, 0), moment.tzinfo)
+
+
+def end_of_day(moment: datetime) -> datetime:
+    """``moment.endOf('day')``: 23:59:59.999 on the Moment's own wall clock (11-14)."""
+    return datetime.combine(moment.date(), time(23, 59, 59, 999000), moment.tzinfo)
+
+
+def start_of_week(moment: datetime) -> datetime:
+    """``moment.startOf('week')``: the ``en`` locale's week starts on Sunday (11-14)."""
+    return _local_midnight(moment, -(moment.isoweekday() % 7))
+
+
+def to_utc(moment: datetime) -> datetime:
+    """``moment.utc()``: the same instant on UTC's wall clock (11-14)."""
+    return moment.astimezone(UTC)
+
+
+@functools.cache
+def _zone_names() -> dict[str, str]:
+    return {name.lower(): name for name in zoneinfo.available_timezones()}
+
+
+def zone_named(name: Any) -> tzinfo | None:
+    """moment-timezone's ``getZone(name)``: case-insensitive, ``None`` when it has no data (11-14).
+
+    A name that is not a string throws (``Time zone name must be a
+    string``), as ``moment.tz``/``fn.tz`` do in moment-timezone 0.5.
+    """
+    if not isinstance(name, str):
+        raise TypeError("Time zone name must be a string")
+    key = _zone_names().get(name.lower())
+    if key is None:
+        return None
+    try:
+        return zoneinfo.ZoneInfo(key)
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+        return None
+
+
+def in_zone(moment: datetime | None, name: Any) -> datetime | None:
+    """``Moment(m).tz(name)``: the same instant on the zone's wall clock (11-14).
+
+    With no data for the zone moment-timezone logs an error and leaves the
+    Moment as it was.
+    """
+    zone = zone_named(name)
+    if moment is None or zone is None:
+        return moment
+    return moment.astimezone(zone)
+
+
+def tz_parse(value: Any, name: Any) -> datetime | None:
+    """``Moment.tz(value, name)`` (moment-timezone 0.5) (11-14).
+
+    ``moment.utc(value)``, then, for a value without an offset, its wall
+    time is read in the zone; then ``.tz(name)``. A built Moment keeps its
+    instant. With no data for the zone the result stays in UTC.
+    """
+    zone = zone_named(name)
+    target = zone if zone is not None else UTC
+    if isinstance(value, datetime):
+        return value.astimezone(target)
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            return parsed.replace(tzinfo=target)
+        return parsed.astimezone(target)
+    moment = from_value(value)
+    return None if moment is None else moment.astimezone(target)
 
 
 def diff_days(moment: datetime, other: datetime) -> int:

@@ -21,7 +21,7 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 
 from tests.compat.conftest import FrameSeed
-from tests.compat.pages.conftest import WELLS_ID, seed_participant
+from tests.compat.pages.conftest import seed_participant
 
 JSON_UTF8 = "application/json; charset=utf-8"
 BAD_REQUEST_BYTES = (
@@ -307,11 +307,12 @@ def test_a_non_root_admin_is_refused_before_the_owner_is_read(
 
 
 def test_controller_for_gives_the_base_controller_to_every_study() -> None:
+    # A study under no STUDY_SPECIFIC key gets the base. The per-key D-26
+    # fallback (every key not in PORTED) is test_pages_slot1.py's (11-14).
     from openwellness_api.compat.coachapp.pages import registry
     from openwellness_api.compat.coachapp.pages.controller import PageController
 
-    assert registry.PORTED == {}
-    for study_id in (WELLS_ID, "unknown", str(ObjectId())):
+    for study_id in ("unknown", str(ObjectId())):
         controller = registry.controller_for(study_id)
         assert type(controller) is PageController
         assert controller.study_id == study_id

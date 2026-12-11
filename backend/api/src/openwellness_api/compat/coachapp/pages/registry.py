@@ -12,7 +12,7 @@ D-26: ow ports a chosen set of study controllers (``D26_PORTED`` in
 ``11-ROUTE-INVENTORY.md``) in the slot plans, each adding its class to
 :data:`PORTED`. A study whose key matches but whose controller is not in
 ``PORTED`` gets the base controller, exactly what frame answers for a study
-with no controller (line 80). ``PORTED`` is empty until the slot plans land.
+with no controller (line 80). The slot plans fill ``PORTED``.
 
 ``STUDY_SPECIFIC`` is the same opserver ``.env`` key the event handlers read
 (:mod:`openwellness_api.event_handlers.legacy_studies`), never a copy. Frame
@@ -33,6 +33,7 @@ from typing import Any, Final
 from ....event_handlers.legacy_studies import ENV_KEY, LegacyStudyConfigError, parse_study_specific
 from ...shared.errors import compat_logger
 from .controller import PageController
+from .studies.slot1_a import EVO_KEY, EvoPageController
 
 __all__ = ["PORTED", "STUDY_KEYS", "clear_cache", "controller_for", "study_ids"]
 
@@ -55,8 +56,11 @@ STUDY_KEYS: Final[tuple[tuple[str, str], ...]] = (
 )
 
 # studyID name -> ported controller class. The slot plans (11-14..11-16 and
-# the D-26 overflow slots) add entries; a name not here gets the base.
+# the D-26 overflow slots 11-21..11-24) add entries; a name not here gets
+# the base.
 PORTED: dict[str, type[PageController]] = {}
+# D-26 slot 1 (11-14): studies/slot1_a.py.
+PORTED[EVO_KEY] = EvoPageController
 
 
 @functools.cache
