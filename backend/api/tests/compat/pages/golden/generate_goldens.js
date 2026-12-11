@@ -274,6 +274,111 @@ async function main () {
       participantList: FTMBParticipantList.generateHeader()
     }
   })
+
+  // 5. D-26 slot 1 (11-14): evo and stellar. pages() for each controller
+  //    (its PageData constructor's Moment(...) returns a stub pages() never
+  //    reads), and the Moment-free getters over fixed fetched objects set
+  //    directly on a PageData. JSON.stringify drops undefined values and
+  //    writes NaN and Infinity as null.
+  const EVPageController = require(path.join(pagesDir, 'evo', 'evPageController.js'))
+  const EVPageData = require(path.join(pagesDir, 'evo', 'evPageData.js'))
+  const StellarPageController = require(path.join(pagesDir, 'stellar', 'stellarPageController.js'))
+  const StellarPageData = require(path.join(pagesDir, 'stellar', 'stellarPageData.js'))
+  write('pages_links_evo.json', new EVPageController(studyId).pages())
+  write('pages_links_stellar.json', new StellarPageController(studyId).pages())
+
+  const evCases = {
+    empty: { conditions: [], foods: [], weights: [] },
+    runIn: {
+      conditions: [{ week: 2, appGroup: 0, coaching: 0, mealReplacements: 0, notificationGroup: 1, weightDelta: -1.5 }],
+      foods: [{ calories: 500.4, fat: 20 }, { calories: 250, fat: 10.6 }],
+      weights: [{ weight: 180.2 }, { weight: 179.6 }]
+    },
+    app: {
+      conditions: [{ week: 2, appGroup: 3, weightDelta: 2 }, { week: 3, appGroup: 1, coaching: 1, mealReplacements: 1, notificationGroup: 2 }],
+      foods: [{ calories: '12', fat: 1 }],
+      weights: []
+    },
+    unknown: {
+      conditions: [{ week: 4, appGroup: 2 }, { week: 5, appGroup: 9 }],
+      foods: [{ name: 'no numbers' }],
+      weights: [{}]
+    },
+    noGroup: { conditions: [{ week: 6, appGroup: '1' }], foods: [], weights: [{ weight: 0 }] }
+  }
+  const evGetters = {}
+  for (const [name, fetched] of Object.entries(evCases)) {
+    const d = new EVPageData({})
+    Object.assign(d, fetched)
+    evGetters[name] = {
+      calories: d.calories,
+      fat: d.fat,
+      condition: d.condition,
+      group: d.group,
+      weight: d.weight,
+      coaching: d.coaching,
+      mealReplacements: d.mealReplacements,
+      notificationGroup: d.notificationGroup,
+      weightDelta: d.weightDelta
+    }
+  }
+  write('evo_getters.json', evGetters)
+
+  const stellarCases = {
+    empty: { conditions: [], foods: [], weights: [], goals: [], fitbitRecords: [], activities: [] },
+    full: {
+      conditions: [{ week: 1 }, { week: 2, activity: 'High', obesity: 0, smoking: 'Quitting' }],
+      foods: [{ calories: 300.7, fat: 10, protein: 20.5, satFat: 3 }, { calories: 200, fat: 5.5, protein: 0, satFat: 0 }],
+      weights: [{ weight: 182.4 }, { weight: 180.1 }],
+      participant: { startWeight: 175 },
+      goals: [{ activity: '60' }, { activity: '150' }],
+      fitbitRecords: [{ fairlyActiveMinutes: 10, veryActiveMinutes: 5, steps: 4000 }],
+      activities: [{ met: 4, mvpa: 20, steps: 100 }, { met: 2, mvpa: 30 }],
+      fitbit: { provider: 'googleHealth', googleHealthReason: 'Google Health sync stale', missingScopes: '', devices: [] }
+    },
+    zeroGoal: {
+      conditions: [{ week: 3, activity: 'Low' }],
+      foods: [{ calories: '5', fat: 1, protein: 2, satFat: 1 }],
+      weights: [],
+      participant: { startWeight: 0 },
+      goals: [{ activity: '0' }],
+      fitbitRecords: [],
+      activities: [{ met: 3, mvpa: 12 }],
+      fitbit: { devices: [], missingScopes: [] }
+    },
+    nullCondition: {
+      conditions: [null],
+      foods: [{}],
+      weights: [{ weight: 'x' }],
+      participant: null,
+      goals: [{}],
+      fitbitRecords: [{ fairlyActiveMinutes: 1, veryActiveMinutes: 1 }],
+      activities: [],
+      fitbit: { provider: 'googleHealth', missingScopes: '', devices: [], lastSyncAt: null }
+    }
+  }
+  const stellarGetters = {}
+  for (const [name, fetched] of Object.entries(stellarCases)) {
+    const d = new StellarPageData({})
+    Object.assign(d, fetched)
+    stellarGetters[name] = {
+      totalcalories: d.totalcalories,
+      totalfat: d.totalfat,
+      totalProtein: d.totalProtein,
+      totalsatfat: d.totalsatfat,
+      weight: d.weight,
+      weightDelta: d.weightDelta,
+      conditionPA: d.condition('PA'),
+      conditionOB: d.condition('OB'),
+      conditionSM: d.condition('SM'),
+      conditionOther: d.condition('X'),
+      percentGoalComplete: d.percentGoalComplete,
+      fitbitStatus: d.fitbitStatus,
+      goalFor: d.fetchGoalFor('calories'),
+      smokingIntention: [0, 1, 2, 3, '1'].map((t) => d.smokingIntention(t))
+    }
+  }
+  write('stellar_getters.json', stellarGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

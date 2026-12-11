@@ -1,0 +1,48 @@
+{
+  "empty": {
+    "calories": 0,
+    "fat": 0,
+    "condition": "Unknown",
+    "group": 0,
+    "weight": 0,
+    "coaching": "-",
+    "mealReplacements": "-",
+    "notificationGroup": "-",
+    "weightDelta": 0
+  },
+  "runIn": {
+    "calories": 750,
+    "fat": 30,
+    "condition": "Run In 0",
+    "group": 0,
+    "weight": 179.6,
+    "coaching": 0,
+    "mealReplacements": 0,
+    "notificationGroup": 1,
+    "weightDelta": -1.5
+  },
+  "app": {
+    "calories": 12,
+    "fat": 1,
+    "condition": "App 1",
+    "group": 1,
+    "weight": 0,
+    "coaching": 1,
+    "mealReplacements": 1,
+    "notificationGroup": 2,
+    "weightDelta": 2
+  },
+  "unknown": {
+    "calories": null,
+    "fat": null,
+    "condition": "Unknown",
+    "group": 9
+  },
+  "noGroup": {
+    "calories": 0,
+    "fat": 0,
+    "condition": "Unknown",
+    "group": "1",
+    "weight": 0
+  }
+}
