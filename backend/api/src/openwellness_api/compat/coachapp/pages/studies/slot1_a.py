@@ -75,6 +75,7 @@ from . import (
     ms_to_seconds,
     page_method,
     participant_tz,
+    sum_field,
 )
 
 __all__ = ["EVO_KEY", "EvoPageController", "EvoPageData", "EvoPageView"]
@@ -93,14 +94,6 @@ _CONDITIONS: Final[tuple[tuple[int, str], ...]] = (
     (2, "No App 2"),
     (3, "Failed Run In 3"),
 )
-
-
-def _sum_field(items: Any, name: str) -> Any:
-    """``items.reduce((sum, x) => sum + x[name], 0)``."""
-    total: Any = 0
-    for item in js_list(items):
-        total = js_add(total, js_prop(item, name))
-    return total
 
 
 class EvoPageData(PageData):
@@ -132,7 +125,7 @@ class EvoPageData(PageData):
     @property
     def calories(self) -> int | float:
         """``calories`` (33-39): ``parseInt`` of the foods' calorie sum."""
-        return js_parse_int(_sum_field(self.field("foods"), "calories"))
+        return js_parse_int(sum_field(self.field("foods"), "calories"))
 
     @property
     def condition(self) -> str:
@@ -156,7 +149,7 @@ class EvoPageData(PageData):
     @property
     def fat(self) -> int | float:
         """``fat`` (78-84)."""
-        return js_parse_int(_sum_field(self.field("foods"), "fat"))
+        return js_parse_int(sum_field(self.field("foods"), "fat"))
 
     @property
     def formatted_start_date(self) -> str:

@@ -1,0 +1,603 @@
+"""stellar: frame's STELLAR study page controller (D-26 slot 1, 11-14).
+
+Frame (``api`` @ ``59dc146``), ``api/server/models/pages/stellar/``:
+
+* ``stellarPageController.js`` (17 lines): namespace ``stellar``, relHref
+  ``/rels/stellar/rel``, :class:`StellarPageData` and
+  :class:`StellarPageView`;
+* ``stellarPageData.js`` (613 lines): the constructor (18-51), the getters
+  and helpers (53-276), the per-page fetches (278-507), the reads
+  (509-565) and ``fetchInputs``/``_validateInputFor``/``fetchFor``
+  (567-609);
+* ``stellarPageView.js`` (782 lines): one generator per page id and the
+  ``DailyControl`` tabs (Summary, Activity, Nutrition, Smoking).
+
+Page ids (``pageIDs``, in frame's order): ``weekly``, ``dailySummary``,
+``dailyActivity``, ``dailyNutrition``, ``dailySmoking``, ``info``,
+``participants``.
+
+Dates. ``startDate`` is ``Moment(input.startDate)`` and ``endDate`` is
+``Moment(input.endDate).endOf('day')``, aware datetimes on their own wall
+clock (:mod:`..moment`). Unlike evo, stellar never moves a read window to
+the participant's zone: a truthy ``participant.tz`` only changes how the
+views print a time (moment-timezone, :func:`..moment.in_zone`).
+
+frame starts each page's reads together (``Promise.all``) and the rows' reads
+alongside the parent's; here they run in code order, so the step a failure
+names is the first failing read in that order. Every read only reads.
+
+stellar's own reads, which smarter and wells call too (import them from
+here, never redefine them):
+
+* :data:`N1QL_GOALS_BY_TYPE`: ``Goal.fetchGoalByType(owner, start, end,
+  kind)`` (``couchbase/goal.js`` 56-77); frame concatenates ``owner``,
+  ``kind`` and the unix bounds. :func:`goals_by_type` resolves the raw rows
+  (the body, ``id`` and ``_rev``), ``createdAt`` ascending.
+* :data:`N1QL_CIGARETTES`: ``Cigarette.fetch(owner, start, end)``
+  (``couchbase/stellar/cigarette.js`` 32-35) over ``SurveyResult.query``
+  (``couchbase/surveyResult.js`` 114-142) with ``kind = 0``
+  (``Kind.CIGARETTE``, ``stellar/surveyKind.js``); frame concatenates
+  ``owner`` and the dates and reads through its own ``new
+  CouchbaseAdmin()``, the same bucket as ``cbAdmin``.
+  :func:`cigarettes_between` resolves the raw rows.
+
+Not ported: ``fetchConversations`` (513-518) and ``fetchPosts`` (531-535).
+No stellar page id calls either; ``fetchPosts`` reads an undeclared
+``channel`` and calls a ``Post.fetch`` that ``post.js`` does not define.
+``Conversation.fetch`` is ported by the slot plan whose page calls it.
+
+A participants row (``_fetchParticipants``, 282-297) is built from ``{}``
+plus the dates and owner, so frame's row has no ``cbAdmin``; none of the
+row's reads uses it. Here the row carries the parent's ``cb_admin``, which
+the ported readers take as their dependencies.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, ClassVar, Final
+
+from ....shared.deps import CompatDeps
+from ....shared.joi import MISSING
+from ...summary import js_add
+from ..components import Paging, Table, TableHeader, TableRow, js_truthy
+from ..controller import PageController
+from ..couch import calculate_week_number, js_string_key, n1ql_rows, unix_or_nan
+from ..link import Link
+from ..moment import (
+    add_days,
+    end_of_day,
+    end_of_isoweek,
+    format_moment,
+    from_unix,
+    from_value,
+    in_zone,
+    start_of_day,
+    start_of_isoweek,
+    to_utc,
+    value_of,
+)
+from ..page_data import PageData, js_keys, js_parse_int, js_prop, to_fixed
+from ..page_view import PageView
+from . import (
+    PageInputError,
+    call_page_method,
+    daily_controls,
+    js_div,
+    js_list,
+    js_number,
+    js_round,
+    js_strict_eq,
+    js_sub,
+    moment_input,
+    page_method,
+    participant_tz,
+    sum_field,
+)
+
+__all__ = [
+    "N1QL_CIGARETTES",
+    "N1QL_GOALS_BY_TYPE",
+    "STELLAR_KEY",
+    "StellarPageController",
+    "StellarPageData",
+    "StellarPageView",
+    "cigarettes_between",
+    "goals_by_type",
+]
+
+STELLAR_KEY: Final = "stellar"
+
+# goal.js Goal.fetchGoalByType (56-77), parameterized.
+N1QL_GOALS_BY_TYPE: Final = (
+    "SELECT {keyspace}.*, META().id, META().xattrs._sync.rev AS _rev FROM {keyspace}"
+    ' WHERE type="Goal" AND owner=$owner AND kind=$kind AND meta().id NOT LIKE "_sync:rev%"'
+    " AND startDate >= $start AND startDate <= $end ORDER BY createdAt ASC"
+)
+# surveyResult.js SurveyResult.query (114-142) with kind Kind.CIGARETTE (0), parameterized.
+N1QL_CIGARETTES: Final = (
+    "SELECT {keyspace}.*, META().id, META().xattrs._sync.rev AS _rev FROM {keyspace}"
+    " USE KEYS (SELECT RAW META().id FROM {keyspace}"
+    " WHERE type='SurveyResult' AND owner=$owner AND surveyDate BETWEEN $start AND $end"
+    " AND kind = 0 ORDER BY surveyDate, createdAt)"
+)
+
+# stellarPageView.js 713-730: DailyControl.types, in orderedTypes order.
+_SUMMARY: Final = "Summary"
+_ACTIVITY: Final = "Activity"
+_NUTRITION: Final = "Nutrition"
+_SMOKING: Final = "Smoking"
+
+# stellarPageData.js 157-172: condition(type) -> the latest condition's key.
+_CONDITION_KEYS: Final[tuple[tuple[str, str], ...]] = (
+    ("PA", "activity"),
+    ("OB", "obesity"),
+    ("SM", "smoking"),
+)
+# stellarPageData.js 227-239 and stellarPageView.js 595-631.
+_INTENTIONS: Final[tuple[tuple[int, str], ...]] = ((0, "Preparing"), (1, "Reducing"), (2, "Quitting"))
+_ONE_WEEK_MS: Final = 1000 * 60 * 60 * 24 * 7
+_ONE_DAY_MS: Final = 1000 * 3600 * 24
+
+
+def goals_by_type(deps: CompatDeps, owner: Any, start: Any, end: Any, kind: Any) -> list[Any]:
+    """``Goal.fetchGoalByType(owner, start, end, kind)`` (``goal.js`` 56-77): raw rows."""
+    params = {"owner": js_string_key(owner), "kind": kind, "start": start, "end": end}
+    return n1ql_rows(deps, "N1QL_GOALS_BY_TYPE", N1QL_GOALS_BY_TYPE, params)
+
+
+def cigarettes_between(deps: CompatDeps, owner: Any, start: Any, end: Any) -> list[Any]:
+    """``Cigarette.fetch(owner, start, end)`` (``stellar/cigarette.js`` 32-35): raw rows."""
+    params = {"owner": js_string_key(owner), "start": start, "end": end}
+    return n1ql_rows(deps, "N1QL_CIGARETTES", N1QL_CIGARETTES, params)
+
+
+def _js_in(key: str, value: Any) -> bool:
+    """JavaScript's ``key in value``: ``TypeError`` unless ``value`` is an object."""
+    if isinstance(value, dict):
+        return key in value or key in getattr(value, "js_getters", {})
+    if isinstance(value, list):
+        return key == "length" or (key.isdigit() and int(key) < len(value))
+    raise TypeError(f"Cannot use 'in' operator to search for '{key}'")
+
+
+def _js_values(value: Any) -> list[Any]:
+    """``Object.values(value)``: ``TypeError`` on null or undefined."""
+    if value is None or value is MISSING:
+        raise TypeError("Cannot convert undefined or null to object")
+    if isinstance(value, list):
+        return list(value)
+    if isinstance(value, dict):
+        return [value[key] for key in js_keys(value)]
+    if isinstance(value, str):
+        return list(value)
+    return []
+
+
+def _js_lt_zero(value: Any) -> bool:
+    """JavaScript's ``value < 0`` for a number or a string."""
+    return js_number(value) < 0
+
+
+def _fixed(value: Any, digits: int) -> str:
+    """``(value).toFixed(digits)`` on the number a JavaScript expression produced."""
+    return to_fixed(float(value), digits)
+
+
+class StellarPageData(PageData):
+    """``stellarPageData`` (``stellarPageData.js``)."""
+
+    participant_data: Any
+    cigarettes: Any
+    daily_goals: Any
+
+    def __init__(self, page_input: dict[str, Any] | None = None) -> None:
+        """The constructor (18-51)."""
+        super().__init__(page_input)
+        page_input = page_input if page_input is not None else {}
+        deps = page_input.get("cbAdmin", MISSING)
+        self.data_by_id: dict[str, Any] = {}
+        self.page = page_input.get("page", MISSING)
+        self.sort = page_input.get("sort", MISSING)
+        self.order = page_input.get("order", MISSING)
+        self.limit = page_input.get("limit", MISSING)
+        self.logged_in_coach_id = page_input.get("loggedInCoachId", MISSING)
+        self.assigned_coach_id = page_input.get("assignedCoachId", MISSING)
+        self.participant_number = page_input.get("participantNumber", MISSING)
+        self.exclude_inactive = page_input.get("excludeInactive", MISSING)
+        self.owner = page_input.get("owner", MISSING)
+        self.start_date = moment_input(page_input.get("startDate", MISSING), deps)
+        end = moment_input(page_input.get("endDate", MISSING), deps)
+        self.end_date = None if end is None else end_of_day(end)
+        self.weekly_page_id = "weekly"
+        self.daily_summary_page_id = "dailySummary"
+        self.daily_activity_page_id = "dailyActivity"
+        self.daily_nutrition_page_id = "dailyNutrition"
+        self.daily_smoking_page_id = "dailySmoking"
+        self.info_page_id = "info"
+        self.participants_id = "participants"
+        self.page_ids = {
+            self.weekly_page_id: "_fetch_weekly",
+            self.daily_summary_page_id: "_fetch_daily_summary",
+            self.daily_activity_page_id: "_fetch_daily_activity",
+            self.daily_nutrition_page_id: "_fetch_daily_nutrition",
+            self.daily_smoking_page_id: "_fetch_daily_smoking",
+            self.info_page_id: "_fetch_info",
+            self.participants_id: "_fetch_participants",
+        }
+
+    # ----------------------------------------------------------------- getters
+
+    @property
+    def totalcalories(self) -> int | float:
+        """``totalcalories`` (58-64): ``parseInt`` of the foods' calorie sum."""
+        return js_parse_int(sum_field(self.field("foods"), "calories"))
+
+    @property
+    def totalfat(self) -> int | float:
+        """``totalfat`` (70-76)."""
+        return js_parse_int(sum_field(self.field("foods"), "fat"))
+
+    @property
+    def total_protein(self) -> int | float:
+        """``totalProtein`` (82-91): only truthy ``protein`` values."""
+        return js_parse_int(sum_field(self.field("foods"), "protein", truthy_only=True))
+
+    @property
+    def totalsatfat(self) -> int | float:
+        """``totalsatfat`` (97-108): only truthy ``satFat`` values."""
+        return js_parse_int(sum_field(self.field("foods"), "satFat", truthy_only=True))
+
+    @property
+    def avg_activity(self) -> str:
+        """``avgActivity`` (114-120): MVPA minutes per week since the intervention start.
+
+        The divisor is ``UserSettings.calculateWeekNumber(start, end) - 1``.
+        """
+        int_start = js_prop(self.field("settings"), "startDate")
+        data_end = self._unix("end_date")
+        divisor = js_sub(calculate_week_number(int_start, data_end), 1)
+        total = self.total_mvpa_minutes
+        text = js_add(_fixed(js_div(total, divisor), 2), " mins/week -  ( ")
+        return js_add(js_add(js_add(js_add(text, total), " mins over "), divisor), " weeks )")
+
+    @property
+    def avg_cigs(self) -> str:
+        """``avgCigs`` (125-131): cigarettes per day since the intervention start.
+
+        frame divides a difference of unix seconds by a day in milliseconds,
+        then multiplies by 1000: the day count, rounded, less one.
+        """
+        int_start = js_prop(self.field("settings"), "startDate")
+        data_end = self._unix("end_date")
+        difference = js_sub(data_end, int_start)
+        divisor = js_sub(js_round(js_div(difference, _ONE_DAY_MS) * 1000), 1)
+        count = js_prop(self.field("cigarettes"), "length")
+        text = js_add(_fixed(js_div(count, divisor), 2), " cigs/day -  ( ")
+        return js_add(js_add(js_add(js_add(text, count), " cigs over "), divisor), " days )")
+
+    @property
+    def weight(self) -> Any:
+        """``weight`` (137-143): the last weight's ``weight``, else 0."""
+        weights = js_list(self.field("weights"))
+        last = weights[-1] if weights else MISSING
+        if js_truthy(last):
+            return js_prop(last, "weight")
+        return 0.0
+
+    @property
+    def weight_delta(self) -> str:
+        """``weightDelta`` (149-151): ``(latestWeight.weight - startWeight).toFixed(4)``.
+
+        With no weight ``latestWeight`` is -1, whose ``weight`` is
+        ``undefined``: ``'NaN'``.
+        """
+        return _fixed(js_sub(js_prop(self.latest_weight, "weight"), self.start_weight), 4)
+
+    def condition(self, type_: Any) -> Any:
+        """``condition(type)`` (157-172): the latest condition's activity, obesity or smoking.
+
+        ``'No Condition'`` when the latest condition is ``null``; ``'-'``
+        when it lacks the key. ``key in c`` throws on a truthy non-object.
+        """
+        latest = self.latest_condition
+        if js_truthy(latest):
+            for wanted, key in _CONDITION_KEYS:
+                if js_strict_eq(type_, wanted):
+                    if _js_in(key, latest):
+                        return js_prop(latest, key)
+                    break
+        elif latest is None:
+            return "No Condition"
+        return "-"
+
+    def calculate_week_number(self) -> Any:
+        """``calculateWeekNumber()`` (181-188): ``floor((startDate - settings.startDate) / week) + 1``.
+
+        ``'error'`` when ``settings`` is ``undefined``; ``NaN`` with an
+        invalid Moment on either side.
+        """
+        settings = self.field("settings")
+        if settings is MISSING:
+            return "error"
+        start = from_unix(js_prop(settings, "startDate"), utc=True)
+        compare = from_value(self.field("start_date"))
+        if start is None or compare is None:
+            return math.nan
+        return math.floor((value_of(compare) - value_of(start)) / _ONE_WEEK_MS) + 1
+
+    @property
+    def formatted_start_date(self) -> str:
+        """``formattedStartDate`` (194-196)."""
+        return format_moment(self.field("start_date"), "M/D/YYYY")
+
+    @property
+    def fitbit_status(self) -> Any:
+        """``fitbitStatus`` (198-221): the base status for a Google snapshot.
+
+        Otherwise the reason when the record is not valid, else ``''``:
+        frame walks ``fitbit.devices`` only when its ``length`` is below 0.
+        """
+        fitbit = self.field("fitbit")
+        if js_truthy(fitbit) and js_prop(fitbit, "provider") == "googleHealth":
+            return super().fitbit_status
+        valid = self.is_fitbit_valid
+        validity = True if valid is None else valid
+        if validity is not True:
+            return validity
+        length = js_prop(js_prop(fitbit, "devices"), "length")
+        if isinstance(length, (int, float)) and not isinstance(length, bool) and length < 0:
+            raise TypeError("fitbit.devices.forEach is not a function")
+        return ""
+
+    def smoking_intention(self, type_: Any) -> str:
+        """``smokingIntention(type)`` (227-239)."""
+        for value, label in _INTENTIONS:
+            if js_strict_eq(type_, value):
+                return label
+        return "-"
+
+    @property
+    def days_logged(self) -> int:
+        """``daysLogged`` (247-249)."""
+        return len(self.combined_activity)
+
+    def fetch_goal_for(self, metric: Any) -> Any:
+        """``fetchGoalFor(metric)`` (258-269): ``'-'`` for every metric."""
+        self.latest_goal
+        return "-"
+
+    @property
+    def percent_goal_complete(self) -> str:
+        """``percentGoalComplete`` (271-276)."""
+        goal = self.goal_minutes
+        actual = self.total_mvpa_minutes
+        if js_strict_eq(goal, -1) or _js_lt_zero(actual):
+            return "-"
+        return _fixed(js_div(actual, goal) * 100, 0) + " %"
+
+    # ------------------------------------------------------------------- reads
+
+    def fetch_cigarettes(self) -> Any:
+        """``fetchCigarettes`` (520-526, the later of frame's two definitions): local dates."""
+        start = self._ymd("start_date")
+        end = self._ymd("end_date")
+        self.cigarettes = cigarettes_between(self.cb_admin, self.field("owner"), start, end)
+        return self.cigarettes
+
+    def _utc_day_bounds(self) -> tuple[Any, Any]:
+        """``startDate.clone().utc().startOf('day').unix()`` and the end's ``endOf('day')``."""
+        start = self._moment("start_date")
+        end = self._moment("end_date")
+        return (
+            unix_or_nan(None if start is None else start_of_day(to_utc(start))),
+            unix_or_nan(None if end is None else end_of_day(to_utc(end))),
+        )
+
+    def fetch_weekly_goals(self) -> Any:
+        """``fetchWeeklyGoals`` (545-551): kind 0 over the UTC days."""
+        start, end = self._utc_day_bounds()
+        self.goals = goals_by_type(self.cb_admin, self.field("owner"), start, end, 0)
+        return self.goals
+
+    def fetch_daily_goals(self) -> Any:
+        """``fetchDailyGoals`` (559-565): kind 1 over the UTC days."""
+        start, end = self._utc_day_bounds()
+        self.daily_goals = goals_by_type(self.cb_admin, self.field("owner"), start, end, 1)
+        return self.daily_goals
+
+    def fetch_inputs(self) -> dict[str, Any]:
+        """``fetchInputs`` (567-575)."""
+        inputs = super().fetch_inputs()
+        inputs.update({"owner": self.owner, "startDate": self.start_date, "endDate": self.end_date})
+        return inputs
+
+    def validate_input_for(self, page_id: str) -> None:
+        """``_validateInputFor`` (577-599).
+
+        ``participants`` needs ``cbAdmin``, ``studyId``, ``sort``, ``order``
+        and ``page``; every other page ``cbAdmin``, ``owner``, ``startDate``
+        and ``endDate``. A Moment is an object, so the dates are never
+        missing (an invalid Moment too).
+        """
+        if page_id == self.participants_id:
+            values = (
+                ("cbAdmin", self.cb_admin),
+                ("studyId", self.study_id),
+                ("sort", self.sort),
+                ("order", self.order),
+                ("page", self.page),
+            )
+        else:
+            values = (("cbAdmin", self.cb_admin), ("owner", self.owner))
+        missing = [key for key, value in values if not js_truthy(value)]
+        if missing:
+            raise PageInputError("Missing " + ", ".join(missing))
+
+    def fetch_for(self, page_id: str) -> None:
+        """``fetchFor`` (601-609)."""
+        name = page_method(self.page_ids, page_id)
+        if name is not None:
+            self.validate_input_for(page_id)
+            call_page_method(self, name)
+
+    # ---------------------------------------------------------- page fetches
+
+    def _fetch_weekly(self) -> None:
+        """``_fetchWeekly`` (315-341): one row per iso week of the window."""
+        start_date = self._moment("start_date")
+        end_date = self._moment("end_date")
+        start = None if start_date is None else start_of_isoweek(start_date)
+        end = None if end_date is None else end_of_isoweek(end_date)
+        week_input = self.fetch_inputs()
+        weekly: list[StellarPageData] = []
+        self.fetch_user_settings()
+        current = start
+        while current is not None and end is not None and current < end:
+            week_input = {**week_input, "startDate": current, "endDate": end_of_isoweek(current)}
+            row = StellarPageData(week_input)
+            row.settings = self.field("settings")
+            weekly.append(row)
+            row._fetch_week_row()
+            current = add_days(current, 7)
+        self.data_by_id["weekly"] = weekly
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        self.fetch_cigarettes()
+
+    def _fetch_week_row(self) -> None:
+        """``_fetchWeekRow`` (358-374)."""
+        self.fetch_weekly_goals()
+        self.fetch_conditions()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        self.fetch_user_stress()
+        self.fetch_user_sleep()
+        self.fetch_fitbit_sleep_sessions()
+        self.fetch_sessions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_weights()
+
+
+class StellarPageView(PageView):
+    """``stellarPageView`` (``stellarPageView.js``)."""
+
+    data: StellarPageData
+
+    page_ids: ClassVar[dict[str, str]] = {
+        "weekly": "_generate_weekly",
+        "dailySummary": "_generate_daily_summary",
+        "dailyActivity": "_generate_daily_activity",
+        "dailyNutrition": "_generate_daily_nutrition",
+        "dailySmoking": "_generate_daily_smoking",
+        "info": "_generate_participant_info",
+        "participants": "_generate_participant_list",
+    }
+
+    def generate_content(self, page_id: str) -> Any:
+        """``generateContent`` (692-698)."""
+        name = page_method(self.page_ids, page_id)
+        if name is not None:
+            call_page_method(self, name)
+        return self.content
+
+    # ------------------------------------------------------------------ pages
+
+    def _generate_weekly(self) -> list[Any]:
+        """``_generateWeekly`` (29-36)."""
+        self.content = [
+            self.generate_participant_information_table(),
+            self.generate_weekly_information_table(),
+            self.generate_avgs_table(),
+        ]
+        return self.content
+
+    # ---------------------------------------------------------------- helpers
+
+    def generate_participant_information_table(
+        self, has_add_butt: bool = True, has_start_butt: bool = True
+    ) -> dict[str, Any]:
+        """``generateParticipantInformationTable`` (191-208); frame ignores both flags."""
+        data = self.data
+        participant = data.field("participant")
+        rows: list[Any] = [
+            TableHeader(["Participant #", "Coach", "PA", "Obesity", "Smoking", "Fitbit Status", "Timezone"])
+        ]
+        tz = js_prop(participant, "tz")
+        timezone = tz if js_truthy(tz) else "None"
+        rows.append(
+            TableRow(
+                [
+                    js_prop(participant, "participantNumber"),
+                    data.coach_last_first_name,
+                    data.condition("PA"),
+                    data.condition("OB"),
+                    data.condition("SM"),
+                    data.fitbit_status,
+                    timezone,
+                ]
+            )
+        )
+        return Table("Participant Information", rows).generate_displayed()
+
+    def generate_weekly_information_table(self) -> dict[str, Any]:
+        """``generateWeeklyInformationTable`` (215-236)."""
+        rows: list[Any] = [
+            TableHeader(["Week #", "Dates", "Total Weight Delta", "MVPA Total", "Goal", "% Goal Met", "Steps"])
+        ]
+        for datum in self.data.data_by_id["weekly"]:
+            rows.append(self.generate_week_row_from(datum))
+        return Table("Weekly Breakdown", rows).generate_displayed()
+
+    def generate_week_row_from(self, data: StellarPageData) -> TableRow:
+        """``generateWeekRowFrom`` (243-264): the week's row, linking its daily summary."""
+        pid = js_prop(self.data.field("participant"), "couchId")
+        start = format_moment(from_value(data.start_date), "YYYY-MM-DD")
+        end = format_moment(from_value(data.end_date), "YYYY-MM-DD")
+        page_id = self.data.daily_summary_page_id
+        href = js_add(f"/pages/{page_id}?owner=", pid) + f"&startDate={start}&endDate={end}"
+        link = Link("dailySummary", "GET", href)
+        displayed = [
+            data.calculate_week_number(),
+            data.date_range(),
+            data.weight_delta,
+            data.total_mvpa_minutes,
+            data.goal_minutes,
+            data.percent_goal_complete,
+            data.fitbit_steps,
+        ]
+        return TableRow(displayed, [link])
+
+    def generate_avgs_table(self) -> dict[str, Any]:
+        """``generateAvgsTable`` (266-282)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["Average cigarettes smoked a day", "Average physical actvity a week"]),
+            TableRow([data.avg_cigs, data.avg_activity]),
+        ]
+        return Table("Averages", rows).generate_displayed()
+
+    def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
+        """``generateTabbedControls`` (687-690) over stellar's ``DailyControl`` (706-780)."""
+        data = self.data
+        tabs = (
+            (_SUMMARY, data.daily_summary_page_id),
+            (_ACTIVITY, data.daily_activity_page_id),
+            (_NUTRITION, data.daily_nutrition_page_id),
+            (_SMOKING, data.daily_smoking_page_id),
+        )
+        return daily_controls(data, current, tabs)
+
+
+class StellarPageController(PageController):
+    """``stellarPageController`` (``stellarPageController.js``)."""
+
+    namespace = "stellar"
+    rel_href = "/rels/stellar/rel"
+    page_data_cls = StellarPageData
+    page_view_cls = StellarPageView

@@ -34,6 +34,7 @@ from ....event_handlers.legacy_studies import ENV_KEY, LegacyStudyConfigError, p
 from ...shared.errors import compat_logger
 from .controller import PageController
 from .studies.slot1_a import EVO_KEY, EvoPageController
+from .studies.slot1_b import STELLAR_KEY, StellarPageController
 
 __all__ = ["PORTED", "STUDY_KEYS", "clear_cache", "controller_for", "study_ids"]
 
@@ -59,8 +60,9 @@ STUDY_KEYS: Final[tuple[tuple[str, str], ...]] = (
 # the D-26 overflow slots 11-21..11-24) add entries; a name not here gets
 # the base.
 PORTED: dict[str, type[PageController]] = {}
-# D-26 slot 1 (11-14): studies/slot1_a.py.
+# D-26 slot 1 (11-14): studies/slot1_a.py and studies/slot1_b.py.
 PORTED[EVO_KEY] = EvoPageController
+PORTED[STELLAR_KEY] = StellarPageController
 
 
 @functools.cache

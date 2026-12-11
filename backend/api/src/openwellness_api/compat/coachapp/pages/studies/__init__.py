@@ -36,7 +36,7 @@ from typing import Any, Final
 
 from ....shared.joi import MISSING
 from ...summary import frame_zone, js_add
-from ..components import TabbedControl
+from ..components import TabbedControl, js_truthy
 from ..link import Link
 from ..moment import format_moment, from_value, js_to_number, value_of
 from ..page_data import js_prop
@@ -56,6 +56,7 @@ __all__ = [
     "ms_to_seconds",
     "page_method",
     "participant_tz",
+    "sum_field",
 ]
 
 # Object.prototype's own property names: ``{}[name]`` is truthy for each.
@@ -99,6 +100,17 @@ def js_list(value: Any) -> list[Any]:
     if not isinstance(value, list):
         raise TypeError("Cannot read properties of a non-array (reduce)")
     return value
+
+
+def sum_field(items: Any, name: str, *, truthy_only: bool = False) -> Any:
+    """``items.reduce((sum, x) => sum + x[name], 0)``; with ``truthy_only``, ``if (x[name])`` first."""
+    total: Any = 0
+    for item in js_list(items):
+        value = js_prop(item, name)
+        if truthy_only and not js_truthy(value):
+            continue
+        total = js_add(total, value)
+    return total
 
 
 def ms_to_seconds(moment: datetime | None) -> int | float:
