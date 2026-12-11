@@ -35,6 +35,7 @@ from ...shared.errors import compat_logger
 from .controller import PageController
 from .studies.slot1_a import EVO_KEY, EvoPageController
 from .studies.slot1_b import STELLAR_KEY, StellarPageController
+from .studies.slot2_a import FITTOTHRIVEMIND_KEY, FitToThriveMindPageController
 
 __all__ = ["PORTED", "STUDY_KEYS", "clear_cache", "controller_for", "study_ids"]
 
@@ -63,6 +64,8 @@ PORTED: dict[str, type[PageController]] = {}
 # D-26 slot 1 (11-14): studies/slot1_a.py and studies/slot1_b.py.
 PORTED[EVO_KEY] = EvoPageController
 PORTED[STELLAR_KEY] = StellarPageController
+# D-26 slot 2 (11-15): studies/slot2_a.py and studies/slot2_b.py.
+PORTED[FITTOTHRIVEMIND_KEY] = FitToThriveMindPageController
 
 
 @functools.cache

@@ -12,6 +12,12 @@ names carry it; :mod:`..registry` maps the key to the controller in
 * :mod:`.slot1_b`: ``stellar`` (11-14), with ``Goal.fetchGoalByType`` and
   ``Cigarette.fetch`` (``N1QL_GOALS_BY_TYPE``, ``N1QL_CIGARETTES``), which
   smarter and wells call too.
+* :mod:`.slot2_a`: ``fitToThriveMind`` (11-15), with
+  ``Condition.fetchForParticipant``, ``Post.fetchLastPost``,
+  ``Post.fetchLastPostInConvo`` and ``Conversation.fetch``
+  (``N1QL_CONDITIONS_FOR_PARTICIPANT``, ``N1QL_LAST_POST``,
+  ``N1QL_LAST_POST_IN_CONVO``, ``N1QL_CONVERSATIONS``), which optToMove and
+  wells call too.
 
 What every study PageData and PageView does the same way lives here:
 
