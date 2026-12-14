@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import math
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 from bson import ObjectId
 from starlette.responses import JSONResponse
@@ -88,13 +88,25 @@ def js_dumps(value: Any) -> str:
     raise TypeError(f"not JSON-shaped: {type(value).__name__}")
 
 
+# @hapi/hapi 21.4.10 lib/config.js: ``compression.minBytes``; frame sets none.
+_COMPRESSION_MIN_BYTES: Final = 1024
+
+
 class JsJSONResponse(JSONResponse):
-    """A hapi 200 JSON reply: ``JSON.stringify`` bytes, hapi's headers."""
+    """A hapi 200 JSON reply: ``JSON.stringify`` bytes, hapi's headers.
+
+    hapi appends ``accept-encoding`` to ``vary`` on a compressible reply of at
+    least ``compression.minBytes`` bytes, compressed or not
+    (``lib/compression.js`` ``encoding``). JSON is always compressible. This
+    service does not compress; it only says what frame says.
+    """
 
     media_type = JSON_UTF8
 
     def __init__(self, content: Any, status_code: int = 200) -> None:
         super().__init__(content, status_code=status_code, headers=HAPI_HEADERS)
+        if len(self.body) >= _COMPRESSION_MIN_BYTES:
+            self.headers["vary"] = HAPI_HEADERS["vary"] + ",accept-encoding"
 
     def render(self, content: Any) -> bytes:
         return js_dumps(content).encode("utf-8")
