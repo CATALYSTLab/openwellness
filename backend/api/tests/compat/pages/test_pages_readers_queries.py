@@ -478,8 +478,8 @@ def test_n1ql_sessions_by_type_is_frames_fetch_by_session_type_parameterized() -
     from openwellness_api.compat.coachapp.pages import model_queries
 
     assert model_queries.N1QL_SESSIONS_BY_TYPE == (
-        'SELECT {keyspace}.* FROM {keyspace} WHERE type="Session" AND owner=$owner'
-        ' AND meta().id NOT LIKE "_sync:rev%" AND sessionType=$sessionType'
+        'SELECT {keyspace}.*, META().id AS _ow_doc_id FROM {keyspace} WHERE type="Session" AND owner=$owner'
+        " AND sessionType=$sessionType"
         " AND createdAt >= $start AND createdAt <= $end ORDER BY createdAt DESC"
     )
 
@@ -522,6 +522,16 @@ def test_fetch_session_by_type_keeps_one_map_of_raw_rows_newest_first(
     assert second[1] == [{"type": "Session", "owner": OWNER, "sessionType": 1, "createdAt": MON_1202 + 30, "name": "a-1"}]
 
 
+def test_fetch_session_by_type_drops_sync_gateways_revision_copies(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    _typed_session(cluster, "v-1", OWNER, 0, MON_1202 + 10)
+    _typed_session(cluster, "_sync:rev:v-1:34:1-abc", OWNER, 0, MON_1202 + 20)
+
+    assert [s["name"] for s in _data(deps).fetch_session_by_type(0)[0]] == ["v-1"]
+
+
 def test_fetch_session_by_type_bounds_are_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
     _, cluster = couch
     _typed_session(cluster, "at-start", OWNER, 0, MON_1202)
@@ -548,7 +558,7 @@ def test_n1ql_fitbit_heart_records_is_frames_fetch_between_parameterized() -> No
     assert model_queries.N1QL_FITBIT_HEART_RECORDS == (
         'SELECT meta().id, * FROM {keyspace} WHERE type="FitbitHeartRecord" AND owner=$owner'
         " AND fitbitDate >= $start AND fitbitDate <= $end"
-        ' AND meta().id NOT LIKE "_sync:rev%" ORDER BY fitbitDate, createdAt DESC'
+        " ORDER BY fitbitDate, createdAt DESC"
     )
 
 
@@ -590,6 +600,16 @@ def test_fetch_fitbit_heart_records_are_raw_rows_in_date_then_newest_order(
     }
 
 
+def test_fetch_fitbit_heart_records_drops_sync_gateways_revision_copies(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    _heart(cluster, "h-1", OWNER, "2019-12-03", 1)
+    _heart(cluster, "_sync:rev:h-1:34:1-abc", OWNER, "2019-12-03", 2)
+
+    assert [row["id"] for row in _data(deps).fetch_fitbit_heart_records()] == ["h-1"]
+
+
 def test_fetch_fitbit_heart_records_end_date_is_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
     _, cluster = couch
     _heart(cluster, "h-first", OWNER, "2019-12-02", 1)
@@ -613,8 +633,8 @@ def test_n1ql_fitbit_sleep_is_frames_fitbit_sleep_fetch_parameterized() -> None:
     from openwellness_api.compat.coachapp.pages import model_queries
 
     assert model_queries.N1QL_FITBIT_SLEEP == (
-        'SELECT {keyspace}.* FROM {keyspace} WHERE type="FitbitSleep" AND owner=$owner'
-        ' AND meta().id NOT LIKE "_sync:rev%" AND fitbitDate >= $start AND fitbitDate <= $end'
+        'SELECT {keyspace}.*, META().id AS _ow_doc_id FROM {keyspace} WHERE type="FitbitSleep" AND owner=$owner'
+        " AND fitbitDate >= $start AND fitbitDate <= $end"
         " ORDER BY fitbitDate, createdAt DESC"
     )
 
@@ -671,6 +691,19 @@ def test_fetch_fitbit_sleep_builds_fitbit_sleep_objects_in_statement_order(
     }
     assert list(got[0]) == ["owner", "studyId", "updatedBy", "createdAt", "updatedAt", "type", "fitbitDate", "id", "minutes", "_sync"]
     assert got[1]["studyId"] == ""
+
+
+def test_fetch_fitbit_sleep_drops_sync_gateways_revision_copies(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    _sleep(cluster, "fs-1", OWNER, "2019-12-03", 1)
+    # A copy's body keeps the document's own id, so only the key tells them apart.
+    _sleep(cluster, "_sync:rev:fs-1:34:1-abc", OWNER, "2019-12-03", 2, id="fs-1")
+
+    got = _data(deps).fetch_fitbit_sleep()
+
+    assert [(s["id"], s["_sync"]) for s in got] == [("fs-1", {"rev": "2-fs-1"})]
 
 
 def test_fetch_fitbit_sleep_end_date_is_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
@@ -893,6 +926,18 @@ def test_fetch_weights_keeps_the_latest_weight_per_day_in_date_order(
         "weightType": "Aria",
     }
     assert list(got[0]) == ["type", "owner", "fitbitDate", "date", "weight", "time", "createdAt", "id", "weightType"]
+
+
+def test_fetch_weights_drops_sync_gateways_revision_copies(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    _, cluster = couch
+    _weight(cluster, "w-1", OWNER, 1575400000, 181.5)
+    _weight(cluster, "_sync:rev:w-1:34:1-abc", OWNER, 1575400100, 170.0)
+    _fitbit_weight(cluster, "fw-1", OWNER, "2019-12-05", 1575500000, 80)
+    _fitbit_weight(cluster, "_sync:rev:fw-1:34:1-abc", OWNER, "2019-12-05", 1575500100, 70)
+
+    assert [w["id"] for w in _data(deps).fetch_weights()] == ["w-1", "fw-1"]
 
 
 def test_fetch_weights_bounds_are_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:

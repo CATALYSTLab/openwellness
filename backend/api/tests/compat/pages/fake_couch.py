@@ -211,20 +211,20 @@ class FakeCluster:
         return [dict(body) for _, body, _ in found]
 
     def _answer_N1QL_SESSIONS_BY_TYPE(self, params: dict[str, Any]) -> list[Any]:
-        """``sessionType=$sessionType AND createdAt`` in ``[$start, $end]``, ``createdAt DESC``."""
+        """``sessionType=$sessionType AND createdAt`` in ``[$start, $end]``, ``createdAt DESC``; with ``_ow_doc_id``."""
         found = [
             item
-            for item in self._typed("Session", params["owner"])
+            for item in self._typed("Session", params["owner"], not_sync_rev=False)
             if item[1].get("sessionType") == params["sessionType"]
             and _in_range(item[1].get("createdAt"), params["start"], params["end"])
         ]
-        return [dict(body) for _, body, _ in _ordered(found, None, created_desc=True)]
+        return [{**body, "_ow_doc_id": doc_id} for doc_id, body, _ in _ordered(found, None, created_desc=True)]
 
     def _answer_N1QL_FITBIT_HEART_RECORDS(self, params: dict[str, Any]) -> list[Any]:
         """``SELECT meta().id, *``: ``{id, <bucket>: body}``, ``fitbitDate, createdAt DESC``."""
         found = [
             item
-            for item in self._typed("FitbitHeartRecord", params["owner"])
+            for item in self._typed("FitbitHeartRecord", params["owner"], not_sync_rev=False)
             if _in_range(item[1].get("fitbitDate"), params["start"], params["end"])
         ]
         return [
@@ -233,13 +233,15 @@ class FakeCluster:
         ]
 
     def _answer_N1QL_FITBIT_SLEEP(self, params: dict[str, Any]) -> list[Any]:
-        """``{bucket}.*`` rows, ``fitbitDate, createdAt DESC``."""
+        """``{bucket}.*`` rows with ``_ow_doc_id``, ``fitbitDate, createdAt DESC``."""
         found = [
             item
-            for item in self._typed("FitbitSleep", params["owner"])
+            for item in self._typed("FitbitSleep", params["owner"], not_sync_rev=False)
             if _in_range(item[1].get("fitbitDate"), params["start"], params["end"])
         ]
-        return [dict(body) for _, body, _ in _ordered(found, "fitbitDate", created_desc=True)]
+        return [
+            {**body, "_ow_doc_id": doc_id} for doc_id, body, _ in _ordered(found, "fitbitDate", created_desc=True)
+        ]
 
     def _answer_N1QL_SURVEY_RESULTS(self, params: dict[str, Any]) -> list[Any]:
         """Kind missing or null, ``surveyDate`` between the dates; body, ``id`` and ``_rev``."""
@@ -258,7 +260,7 @@ class FakeCluster:
         """``kind=$kind AND startDate`` in ``[$start, $end] ORDER BY createdAt ASC``; body, ``id`` and ``_rev``."""
         found = [
             item
-            for item in self._typed("Goal", params["owner"])
+            for item in self._typed("Goal", params["owner"], not_sync_rev=False)
             if item[1].get("kind") == params["kind"]
             and _in_range(item[1].get("startDate"), params["start"], params["end"])
         ]
@@ -282,7 +284,7 @@ class FakeCluster:
         """``createdAt`` in ``[$start, $end]``, ``ORDER BY createdAt``; ``{id, <bucket>: body}``."""
         found = [
             item
-            for item in self._typed("Weight", params["owner"])
+            for item in self._typed("Weight", params["owner"], not_sync_rev=False)
             if _in_range(item[1].get("createdAt"), params["start"], params["end"])
         ]
         return [{"id": doc_id, BUCKET: dict(body)} for doc_id, body, _ in _ordered(found, None, False)]
@@ -291,7 +293,7 @@ class FakeCluster:
         """``fitbitDate`` in ``[$startDate, $endDate]``, ``fitbitDate, createdAt``."""
         found = [
             item
-            for item in self._typed("FitbitWeight", params["owner"])
+            for item in self._typed("FitbitWeight", params["owner"], not_sync_rev=False)
             if _in_range(item[1].get("fitbitDate"), params["startDate"], params["endDate"])
         ]
         return [

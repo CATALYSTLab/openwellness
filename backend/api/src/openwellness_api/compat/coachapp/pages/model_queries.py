@@ -14,6 +14,11 @@ are ``spring`` on every host, here ``{keyspace}``, the bucket ``deps.bucket``
 opened (``spring``). An unset owner reads as frame's concatenated string
 ``'undefined'`` (:func:`.couch.js_string_key`).
 
+frame's ``meta().id NOT LIKE "_sync:rev%"`` is applied to the rows, not in the
+statements, which keeps ``#primary`` out of their plans
+(:mod:`...shared.sync_rev`); a ``{keyspace}.*`` statement selects the key as
+``_ow_doc_id`` for that, and the rows returned do not hold it.
+
 Statements and reads:
 
 - :data:`N1QL_SESSIONS`: ``Session.fetch`` over ``generateFetchQuery``
@@ -77,6 +82,7 @@ from typing import Any, Final
 from ...shared.deps import CompatDeps
 from ...shared.errors import compat_logger
 from ...shared.joi import MISSING
+from ...shared.sync_rev import DOC_ID_ALIAS, without_rev_copies
 from ..summary import N1QL_FITBIT_WEIGHTS, N1QL_WEIGHTS, js_add
 from .components import js_truthy
 from .couch import ReadFailed, docs_by_id, js_string_key, keyspace_of, n1ql_rows
@@ -109,20 +115,20 @@ N1QL_SESSIONS: Final = (
 )
 # session.js Session.fetchBySessionType (45-67), parameterized.
 N1QL_SESSIONS_BY_TYPE: Final = (
-    'SELECT {keyspace}.* FROM {keyspace} WHERE type="Session" AND owner=$owner'
-    ' AND meta().id NOT LIKE "_sync:rev%" AND sessionType=$sessionType'
+    'SELECT {keyspace}.*, META().id AS _ow_doc_id FROM {keyspace} WHERE type="Session" AND owner=$owner'
+    " AND sessionType=$sessionType"
     " AND createdAt >= $start AND createdAt <= $end ORDER BY createdAt DESC"
 )
 # fitbit-heart-record.js FitbitHeartRecord.fetchBetween (68-93), parameterized.
 N1QL_FITBIT_HEART_RECORDS: Final = (
     'SELECT meta().id, * FROM {keyspace} WHERE type="FitbitHeartRecord" AND owner=$owner'
     " AND fitbitDate >= $start AND fitbitDate <= $end"
-    ' AND meta().id NOT LIKE "_sync:rev%" ORDER BY fitbitDate, createdAt DESC'
+    " ORDER BY fitbitDate, createdAt DESC"
 )
 # fitbit-sleep.js FitbitSleep.fetch (25-77), parameterized.
 N1QL_FITBIT_SLEEP: Final = (
-    'SELECT {keyspace}.* FROM {keyspace} WHERE type="FitbitSleep" AND owner=$owner'
-    ' AND meta().id NOT LIKE "_sync:rev%" AND fitbitDate >= $start AND fitbitDate <= $end'
+    'SELECT {keyspace}.*, META().id AS _ow_doc_id FROM {keyspace} WHERE type="FitbitSleep" AND owner=$owner'
+    " AND fitbitDate >= $start AND fitbitDate <= $end"
     " ORDER BY fitbitDate, createdAt DESC"
 )
 # surveyResult.js SurveyResult.query (113-135) with kind null, parameterized.
@@ -151,13 +157,14 @@ def sessions_between(deps: CompatDeps, owner: Any, start: Any, end: Any) -> list
 def sessions_by_type(deps: CompatDeps, owner: Any, start: Any, end: Any, session_type: Any) -> list[Any]:
     """``Session.fetchBySessionType(owner, start, end, sessionType)`` (``session.js`` 45-67): raw rows."""
     params = {"owner": js_string_key(owner), "sessionType": session_type, "start": start, "end": end}
-    return n1ql_rows(deps, "N1QL_SESSIONS_BY_TYPE", N1QL_SESSIONS_BY_TYPE, params)
+    rows = n1ql_rows(deps, "N1QL_SESSIONS_BY_TYPE", N1QL_SESSIONS_BY_TYPE, params)
+    return without_rev_copies(rows, DOC_ID_ALIAS)
 
 
 def fitbit_heart_records_between(deps: CompatDeps, owner: Any, start: Any, end: Any) -> list[Any]:
     """``FitbitHeartRecord.fetchBetween(owner, start, end)`` (``fitbit-heart-record.js`` 68-93): raw rows."""
     params = {"owner": js_string_key(owner), "start": start, "end": end}
-    return n1ql_rows(deps, "N1QL_FITBIT_HEART_RECORDS", N1QL_FITBIT_HEART_RECORDS, params)
+    return without_rev_copies(n1ql_rows(deps, "N1QL_FITBIT_HEART_RECORDS", N1QL_FITBIT_HEART_RECORDS, params))
 
 
 def _skip(error: str, record: str | None) -> None:
@@ -170,7 +177,7 @@ def _skip(error: str, record: str | None) -> None:
 def fitbit_sleep_between(deps: CompatDeps, owner: Any, start: Any, end: Any) -> list[dict[str, Any]]:
     """``FitbitSleep.fetch(owner, start, end)`` (``fitbit-sleep.js`` 25-77)."""
     params = {"owner": js_string_key(owner), "start": start, "end": end}
-    rows = n1ql_rows(deps, "N1QL_FITBIT_SLEEP", N1QL_FITBIT_SLEEP, params)
+    rows = without_rev_copies(n1ql_rows(deps, "N1QL_FITBIT_SLEEP", N1QL_FITBIT_SLEEP, params), DOC_ID_ALIAS)
     if not rows:
         return []
     # ``const docId = obj.id`` inside the per-row try: a row that is not an
@@ -320,8 +327,8 @@ def all_weights(deps: CompatDeps, owner: Any, start: Any, end: Any) -> list[dict
         "endDate": format_moment(from_unix(end), "YYYY-MM-DD"),
     }
     fitbit_rows = n1ql_rows(deps, "N1QL_FITBIT_WEIGHTS", N1QL_FITBIT_WEIGHTS, params)
-    weights: list[dict[str, Any]] = [_manual_weight(row, keyspace) for row in manual_rows]
-    weights.extend(_fitbit_weight(row, keyspace) for row in fitbit_rows)
+    weights: list[dict[str, Any]] = [_manual_weight(row, keyspace) for row in without_rev_copies(manual_rows)]
+    weights.extend(_fitbit_weight(row, keyspace) for row in without_rev_copies(fitbit_rows))
     weights.sort(key=functools.cmp_to_key(_compare_weights))
     return weights
 

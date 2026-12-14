@@ -59,6 +59,7 @@ from typing import Any, ClassVar, Final
 
 from ....shared.deps import CompatDeps
 from ....shared.joi import MISSING
+from ....shared.sync_rev import without_rev_copies
 from ...summary import js_add
 from ..components import Paging, Table, TableHeader, TableRow, js_truthy
 from ..controller import PageController
@@ -108,10 +109,11 @@ __all__ = [
 
 STELLAR_KEY: Final = "stellar"
 
-# goal.js Goal.fetchGoalByType (56-77), parameterized.
+# goal.js Goal.fetchGoalByType (56-77), parameterized; its id filter is applied
+# to the rows (compat/shared/sync_rev.py).
 N1QL_GOALS_BY_TYPE: Final = (
     "SELECT {keyspace}.*, META().id, META().xattrs._sync.rev AS _rev FROM {keyspace}"
-    ' WHERE type="Goal" AND owner=$owner AND kind=$kind AND meta().id NOT LIKE "_sync:rev%"'
+    ' WHERE type="Goal" AND owner=$owner AND kind=$kind'
     " AND startDate >= $start AND startDate <= $end ORDER BY createdAt ASC"
 )
 # surveyResult.js SurveyResult.query (114-142) with kind Kind.CIGARETTE (0), parameterized.
@@ -143,7 +145,7 @@ _ONE_DAY_MS: Final = 1000 * 3600 * 24
 def goals_by_type(deps: CompatDeps, owner: Any, start: Any, end: Any, kind: Any) -> list[Any]:
     """``Goal.fetchGoalByType(owner, start, end, kind)`` (``goal.js`` 56-77): raw rows."""
     params = {"owner": js_string_key(owner), "kind": kind, "start": start, "end": end}
-    return n1ql_rows(deps, "N1QL_GOALS_BY_TYPE", N1QL_GOALS_BY_TYPE, params)
+    return without_rev_copies(n1ql_rows(deps, "N1QL_GOALS_BY_TYPE", N1QL_GOALS_BY_TYPE, params))
 
 
 def cigarettes_between(deps: CompatDeps, owner: Any, start: Any, end: Any) -> list[Any]:

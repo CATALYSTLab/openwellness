@@ -411,6 +411,20 @@ def test_slot_1_modules_hold_only_collected_n1ql_constants() -> None:
     }
 
 
+def test_goals_by_type_drops_sync_gateways_revision_copies(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    from openwellness_api.compat.coachapp.pages.studies.slot1_b import goals_by_type
+
+    _, cluster = couch
+    seed_typed_goal(cluster, STELLAR_PID, "g-1", MON_1202, 3, goal=10)
+    seed_typed_goal(cluster, STELLAR_PID, "_sync:rev:g-1:34:1-abc", MON_1202, 3, goal=5)
+
+    got = goals_by_type(deps, STELLAR_PID, MON_1202, MON_1202 + DAY, 3)
+
+    assert [(row["id"], row["goal"]) for row in got] == [("g-1", 10)]
+
+
 # --------------------------------------------------------------------------- #
 # evo
 # --------------------------------------------------------------------------- #
