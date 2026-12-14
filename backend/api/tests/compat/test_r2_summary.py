@@ -281,6 +281,26 @@ def test_a_participants_week_is_summary_js_golden_body(
     ] * 7
 
 
+def test_sync_gateways_revision_copies_never_become_a_weight(
+    chicago: TestClient, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    _seed_week(bucket, cluster)
+    # Old revision bodies, newer than the documents' own createdAt.
+    cluster.docs.append(
+        {"_key": "_sync:rev:w1:34:1-abc", "type": "Weight", "owner": OWNER, "weight": 999,
+         "createdAt": MONDAY_CHICAGO + 23000, "createdAtTzOffset": -18000}
+    )
+    cluster.docs.append(
+        {"_key": "_sync:rev:fw1:34:1-abc", "type": "FitbitWeight", "owner": OWNER, "fitbitDate": "2017-07-04",
+         "date": "2017-07-04", "time": "07:00:00", "weight": 999, "createdAt": MONDAY_CHICAGO + DAY + 16000}
+    )
+
+    resp = _get(chicago, frame_seed, f"?owner={OWNER}&start={MONDAY_CHICAGO}")
+
+    assert json.loads(resp.content) == GOLDEN
+
+
 def test_each_day_queries_frames_views_with_frames_keys(
     chicago: TestClient, frame_seed: FrameSeed, couch: tuple[FakeBucket, FakeCluster]
 ) -> None:

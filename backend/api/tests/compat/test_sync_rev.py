@@ -7,6 +7,7 @@ which D-11 forbids (opserver 11-LIVE-EVIDENCE.md, E18).
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import pytest
@@ -53,3 +54,16 @@ def test_without_rev_copies_by_alias_removes_the_alias_and_reads_no_body_id() ->
     ]
 
     assert without_rev_copies(rows, DOC_ID_ALIAS) == [{"id": "_sync:rev:body", "name": "kept"}]
+
+
+def test_no_statement_filters_by_document_id_outside_a_key_subquery() -> None:
+    """Inside ``USE KEYS (SELECT RAW ...)`` the filter plans on a secondary index alone (E18)."""
+    from openwellness_api.compat.shared import n1ql_explain
+
+    offenders = [
+        name
+        for _, name, statement in n1ql_explain.collect()
+        if re.search(r"meta\(\)\.id\s+(NOT\s+)?LIKE", re.sub(r"USE KEYS \(.*\)", "", statement), re.IGNORECASE)
+    ]
+
+    assert offenders == []
