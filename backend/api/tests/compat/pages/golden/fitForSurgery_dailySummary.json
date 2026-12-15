@@ -1,0 +1,335 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Site"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "S100",
+          "Lovelace, Ada",
+          "Rockford"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Day By Day Breakdown - Week 2 (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Goal",
+          "Goal Type",
+          "Self Selected?",
+          "Fitbit Steps",
+          "Manual Steps",
+          "Steps based On",
+          "Symptom Rating"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-02",
+          5000,
+          "+10%",
+          "Y",
+          5200,
+          0,
+          4800,
+          2
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-03",
+          "-",
+          null,
+          "N",
+          3000,
+          0,
+          "-",
+          "-"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-04",
+          "-",
+          null,
+          "N",
+          0,
+          2500,
+          "-",
+          "-"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-05",
+          6000,
+          "-20%",
+          "Y",
+          6100,
+          0,
+          5500,
+          4
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-06",
+          "-",
+          null,
+          "N",
+          0,
+          0,
+          "-",
+          "-"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-07",
+          "-",
+          null,
+          "N",
+          0,
+          0,
+          "-",
+          "-"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-08",
+          "-",
+          null,
+          "N",
+          0,
+          0,
+          "-",
+          "-"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Chart",
+    "title": "Symptom",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "SYMPTOM RATING BY DAY"
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          "2.00"
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          "0.0"
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          "0.0"
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          "4.00"
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          "0.0"
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          "0.0"
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          "0.0"
+        ]
+      }
+    ],
+    "chartType": "Line"
+  },
+  {
+    "type": "Chart",
+    "title": "Steps",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "TOTAL STEPS PER DAY"
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          5200
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          3000
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          2500
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          6100
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          0
+        ]
+      }
+    ],
+    "chartType": "Bar"
+  },
+  {
+    "type": "Chart",
+    "title": "MVPA",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "FITBIT MVPA BY DAY"
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          15
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          30
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          0
+        ]
+      }
+    ],
+    "chartType": "Line"
+  }
+]

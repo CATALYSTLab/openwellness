@@ -39,7 +39,9 @@ from openwellness_api.compat.shared.errors import compat_logger
 from tests.compat.conftest import FrameSeed, fixed_clock
 from tests.compat.pages.conftest import STUDY_KEYS_ENV
 from tests.compat.pages.fake_couch import FakeBucket, FakeCluster
+from tests.compat.pages.test_pages_slot1 import seed_activity
 from tests.compat.pages.test_pages_slot2 import (
+    CONDITION_VIEW,
     js_json,
     seed_conversation,
     seed_fitbit_record,
@@ -51,6 +53,7 @@ from tests.compat.pages.test_pages_slot2 import (
     seed_session,
     seed_settings,
     seed_study_participant,
+    seed_week_condition,
 )
 
 GOLDEN = Path(__file__).parent / "golden"
@@ -189,10 +192,12 @@ def test_slot_1_2_and_3_keys_are_ported_and_nothing_else_is_assumed() -> None:
         "fitToThriveMind",
         "myActivity",
         "optToMove",
+        "fitForSurgery",
     }
     assert set(registry.PORTED) <= {name for name, _ in registry.STUDY_KEYS}
     unported = [name for name, _ in registry.STUDY_KEYS if name not in registry.PORTED]
-    assert len(unported) == 8
+    # cpap (accept-base) and the six D26_OVERFLOW keys.
+    assert len(unported) == 7
 
 
 def test_controller_for_gives_opt_to_move_its_controller() -> None:
@@ -549,7 +554,7 @@ def test_opt_to_move_notifications_with_none_kept_answers_frames_empty_body(
     assert resp.json() == golden("optToMove_notifications_empty.json")
 
 
-@pytest.mark.parametrize("key", ["optToMove"])
+@pytest.mark.parametrize("key", ["optToMove", "fitForSurgery"])
 def test_one_golden_per_page_id(key: str) -> None:
     from openwellness_api.compat.coachapp.pages import registry
 
@@ -661,6 +666,362 @@ def test_opt_to_move_a_failing_condition_read_is_d12s_400_with_one_line(
     assert resp.content == PAGE_ERROR_BYTES
     assert capture.lines() == [
         f"compat_error route=/api/pages/{{pageId}} step=page_data error=ReadFailed record={O2M_ID}"
+    ]
+    assert SECRET not in resp.text
+    for record in capture.records:
+        assert SECRET not in record.getMessage()
+
+
+# --------------------------------------------------------------------------- #
+# fitForSurgery
+# --------------------------------------------------------------------------- #
+
+F4S_PID = "5dd0c0ffee0000000000d001"
+F4S_EMPTY_PID = "5dd0c0ffee0000000000d002"
+F4S_NO_SETTINGS_PID = "5dd0c0ffee0000000000d003"
+SURVEY_STATEMENT = "type='SurveyResult'"
+
+
+def seed_survey(cluster: FakeCluster, owner: str, doc_id: str, day: str, created: int, **values: Any) -> None:
+    """A SurveyResult with no kind (``N1QL_SURVEY_RESULTS``), keyed by its ``surveyDate``."""
+    cluster.put(doc_id, {"type": "SurveyResult", "owner": owner, "surveyDate": day, "createdAt": created, **values})
+
+
+def seed_f4s(db: Any, bucket: FakeBucket, cluster: FakeCluster) -> None:
+    """The fitForSurgery fixture: S100 over Mon 2019-12-02 to Sun 2019-12-15, golden/README.md."""
+    coach, user = seed_coach_and_user(db, F4S_PID, "Rockford")
+    seed_study_participant(
+        db, F4S_PID, F4S_ID, participantNumber="S100", assignedCoachId=coach, userId=user, isDropped=False
+    )
+    seed_settings(cluster, F4S_PID)
+    seed_week_condition(bucket, F4S_PID, 2, wave=1, randomization=2, randomizationWeek=3)
+    seed_week_condition(bucket, F4S_PID, 3, wave=1, randomization=2, randomizationWeek=3)
+    # Base fetchGoals (Goal.fetchObjectForParticipant, keyed by local start
+    # date): Mon 12-02, Thu 12-05 and Tue 12-10, each 09:00.
+    seed_goal(bucket, cluster, F4S_PID, f"goal-1-{F4S_PID}", MON_1202 + 9 * HOUR, steps=5000)
+    seed_goal(bucket, cluster, F4S_PID, f"goal-2-{F4S_PID}", MON_1202 + 3 * DAY + 9 * HOUR, steps=6000)
+    seed_goal(bucket, cluster, F4S_PID, f"goal-3-{F4S_PID}", MON_1202 + 8 * DAY + 9 * HOUR, steps=4000)
+    seed_fitbit_record(
+        bucket, cluster, F4S_PID, f"fr-1-{F4S_PID}", "2019-12-02", steps=5200, fairlyActiveMinutes=10, veryActiveMinutes=5
+    )
+    seed_fitbit_record(
+        bucket, cluster, F4S_PID, f"fr-2-{F4S_PID}", "2019-12-03", steps=3000, fairlyActiveMinutes=0, veryActiveMinutes=0
+    )
+    seed_fitbit_record(
+        bucket, cluster, F4S_PID, f"fr-3-{F4S_PID}", "2019-12-05", steps=6100, fairlyActiveMinutes=20, veryActiveMinutes=10
+    )
+    seed_fitbit_record(
+        bucket, cluster, F4S_PID, f"fr-4-{F4S_PID}", "2019-12-10", steps=4500, fairlyActiveMinutes=5, veryActiveMinutes=5
+    )
+    # Wed 12-04 07:00 (MET 4) and Wed 12-11 18:00 (MET 2).
+    seed_activity(bucket, cluster, F4S_PID, f"act-1-{F4S_PID}", MON_1202 + 2 * DAY + 7 * HOUR, 4, mvpa=30, steps=2500)
+    seed_activity(bucket, cluster, F4S_PID, f"act-2-{F4S_PID}", MON_1202 + 9 * DAY + 18 * HOUR, 2, mvpa=10, steps=800)
+    seed_survey(
+        cluster, F4S_PID, f"sr-1-{F4S_PID}", "2019-12-02", MON_1202 + 20 * HOUR,
+        symptomRating=2, goalWasMet=True, goalType=2, calculatedSteps=4800,
+    )
+    seed_survey(
+        cluster, F4S_PID, f"sr-2-{F4S_PID}", "2019-12-05", MON_1202 + 3 * DAY + 20 * HOUR,
+        symptomRating=4, goalWasMet=False, goalType=1, calculatedSteps=5500,
+    )
+    seed_survey(
+        cluster, F4S_PID, f"sr-3-{F4S_PID}", "2019-12-10", MON_1202 + 8 * DAY + 20 * HOUR,
+        symptomRating=3, goalWasMet=False, goalType=4, calculatedSteps=4100,
+    )
+
+
+def seed_f4s_empty(db: Any, cluster: FakeCluster) -> None:
+    """S101: settings only, dropped (no coach, no user, no condition, goal, record or survey)."""
+    seed_study_participant(db, F4S_EMPTY_PID, F4S_ID, participantNumber="S101", isDropped=True)
+    seed_settings(cluster, F4S_EMPTY_PID)
+
+
+def test_controller_for_gives_fit_for_surgery_its_controller() -> None:
+    from openwellness_api.compat.coachapp.pages import registry
+    from openwellness_api.compat.coachapp.pages.studies.slot3_b import FitForSurgeryPageController
+
+    controller = registry.controller_for(F4S_ID)
+
+    assert type(controller) is FitForSurgeryPageController
+    assert controller.study_id == F4S_ID
+    # fitForSurgeryPageContoller.js: namespace and relHref; pages() from frame's code.
+    assert controller.pages() == golden("pages_links_fitForSurgery.json")
+    assert list(controller.page_data_cls({}).page_ids) == ["weekly", "dailySummary"]
+
+
+def test_fit_for_surgery_getters_match_frame() -> None:
+    from openwellness_api.compat.coachapp.pages.studies.slot3_b import FitForSurgeryPageData
+
+    day = "2019-12-02"
+    # generate_goldens.js section 7, f4sCases (snake-case field names).
+    cases: dict[str, dict[str, Any]] = {
+        "empty": {"conditions": [], "fitbit_records": [], "activities": [], "goals": {}, "survey_results": {}},
+        "full": {
+            "conditions": [
+                {"week": 2, "wave": 1, "randomization": 2, "randomizationWeek": 3},
+                {"week": 3, "randomization": 1, "randomizationWeek": 4},
+            ],
+            "participant": {"isDropped": False},
+            "user": {"location": "Rockford"},
+            "fitbit_records": [
+                {"fitbitDate": "2019-12-02", "steps": 5200, "fairlyActiveMinutes": 10, "veryActiveMinutes": 5},
+                {"fitbitDate": "2019-12-02", "steps": 300, "fairlyActiveMinutes": 1, "veryActiveMinutes": 0},
+                {"fitbitDate": "2019-12-03", "steps": 3000, "fairlyActiveMinutes": 0, "veryActiveMinutes": 0},
+            ],
+            "activities": [],
+            "goals": {day: {"steps": 5000, "activity": "30"}},
+            "survey_results": {
+                day: {"symptomRating": 2, "goalWasMet": True, "goalType": 2, "calculatedSteps": 4800},
+                "2019-12-05": {"symptomRating": 5, "goalWasMet": False, "goalType": 1, "calculatedSteps": 5500},
+            },
+        },
+        "sevenDays": {
+            "conditions": [{"week": 4}],
+            "participant": {"isDropped": 1},
+            "user": {},
+            "fitbit_records": [{"fitbitDate": f"2019-12-0{d}", "steps": 1000} for d in range(1, 9)],
+            "activities": [{"date": 1575464400, "steps": 2500, "met": 4, "mvpa": 30}],
+            "goals": {day: None},
+            "survey_results": {day: {"symptomRating": "3", "goalWasMet": 0, "goalType": 4}},
+        },
+        "odd": {
+            "conditions": [{"wave": 0, "randomization": "1"}],
+            "participant": None,
+            "user": None,
+            "fitbit_records": [{"fitbitDate": "2019-12-02", "steps": "7"}],
+            "activities": [],
+            "goals": {day: {"steps": 0}},
+            "survey_results": {
+                day: {"symptomRating": 1, "goalWasMet": "", "goalType": 4, "calculatedSteps": 0},
+                "2019-12-04": {"goalType": 2},
+            },
+        },
+    }
+    expected = golden("fitForSurgery_getters.json")
+    assert set(cases) | {"nullSurvey"} == set(expected)
+
+    def attempt(f: Any) -> Any:
+        try:
+            return f()
+        except TypeError:
+            return {"error": "TypeError"}
+
+    def shown(f: Any) -> Any:
+        from openwellness_api.compat.shared.joi import MISSING
+
+        value = attempt(f)
+        return "<undefined>" if value is MISSING else value
+
+    for name, fetched in cases.items():
+        d = FitForSurgeryPageData({})
+        for field, value in fetched.items():
+            setattr(d, field, value)
+        got = {
+            "isInactive": attempt(lambda: d.is_inactive),
+            "location": attempt(lambda: d.location),
+            "randomization": attempt(lambda: d.randomization),
+            "randomizationWeek": attempt(lambda: d.randomization_week),
+            "wave": attempt(lambda: d.wave),
+            "week": attempt(lambda: d.week),
+            "percentGoalComplete": attempt(lambda: d.percent_goal_complete),
+            "isSelfSelected": [attempt(lambda x=x: d.is_self_selected(x)) for x in (day, "2019-12-04", "2019-12-09")],
+            "stepsBasedOn": [attempt(lambda x=x: d.steps_based_on(x)) for x in (day, "2019-12-04", "2019-12-09")],
+            "stepsGoalOn": [attempt(lambda x=x: d.steps_goal_on(x)) for x in (day, "2019-12-09")],
+            "symptomRatingOn": [attempt(lambda x=x: d.symptom_rating_on(x)) for x in (day, "2019-12-04", "2019-12-09")],
+            "goalTypeOn": [shown(lambda x=x: d.goal_type_on(x)) for x in (day, "2019-12-04", "2019-12-05", "2019-12-09")],
+            "numSurveys": attempt(lambda: d.num_surveys),
+            "averageSymptomRating": attempt(lambda: d.average_symptom_rating),
+            "averageDailySteps": attempt(lambda: d.average_daily_steps),
+            "combinedSteps": "<Moment>" if name == "sevenDays" else attempt(lambda: d.combined_steps),
+        }
+        assert js_json(got) == expected[name], name
+    null_survey = FitForSurgeryPageData({})
+    null_survey.survey_results = {day: None}
+    got = {
+        "isSelfSelected": attempt(lambda: null_survey.is_self_selected(day)),
+        "goalTypeOn": attempt(lambda: null_survey.goal_type_on(day)),
+        "averageSymptomRating": attempt(lambda: null_survey.average_symptom_rating),
+    }
+    assert js_json(got) == expected["nullSurvey"]
+
+
+def test_fit_for_surgery_keys_activities_by_a_1970_date_and_skips_them_in_days_goal_met(deps: Any) -> None:
+    # fitForSurgeryPageData.js 145-146, 170-171: Moment(act.date) reads unix
+    # seconds as milliseconds, so the activity's day is in January 1970 and
+    # never meets a December goal (186-201); it still counts as a day in
+    # averageDailySteps (143-154). dateRangeArr (207-216) excludes the end.
+    from openwellness_api.compat.coachapp.pages.studies.slot3_b import FitForSurgeryPageData
+
+    d = FitForSurgeryPageData({"cbAdmin": deps, "startDate": "2019-12-02", "endDate": "2019-12-05"})
+    d.fitbit_records = [{"fitbitDate": "2019-12-02", "steps": 1000}]
+    d.activities = [{"date": MON_1202 + 2 * DAY + 7 * HOUR, "steps": 2500, "met": 4, "mvpa": 30}]
+    d.goals = {"2019-12-02": {"steps": 900}, "2019-12-04": {"steps": 2000}}
+
+    assert d.combined_steps == {"2019-12-02": 1000, "1970-01-18": 2500}
+    assert d.date_range_arr == ["2019-12-02", "2019-12-03", "2019-12-04"]
+    assert d.days_goal_met == 1
+    assert d.average_daily_steps == "1750 over 2 days"
+
+
+def test_fit_for_surgery_weekly_answers_frames_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_f4s(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "weekly", f"owner={F4S_PID}&{TWO_WEEKS}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("fitForSurgery_weekly.json")
+
+
+def test_fit_for_surgery_daily_summary_answers_frames_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_f4s(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "dailySummary", f"owner={F4S_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("fitForSurgery_dailySummary.json")
+
+
+@pytest.mark.parametrize(("page_id", "query"), [("weekly", TWO_WEEKS), ("dailySummary", WEEK_1)])
+def test_fit_for_surgery_pages_with_no_data_answer_frames_empty_body(
+    page_id: str,
+    query: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    _, cluster = couch
+    seed_f4s_empty(frame_db, cluster)
+
+    resp = get_page(client, frame_seed, page_id, f"owner={F4S_EMPTY_PID}&{query}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"fitForSurgery_{page_id}_empty.json")
+
+
+def test_slot_3_b_holds_no_n1ql_constant() -> None:
+    # fitForSurgery reads through the base readers only.
+    from openwellness_api.compat.shared import n1ql_explain
+
+    module = "openwellness_api.compat.coachapp.pages.studies.slot3_b"
+    assert {name for mod, name, _ in n1ql_explain.collect() if mod == module} == set()
+
+
+def test_fit_for_surgery_answers_an_unknown_page_id_with_the_empty_content(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_f4s(frame_db, bucket, cluster)
+    calls_before = (len(bucket.calls), len(cluster.calls))
+
+    resp = get_page(client, frame_seed, "dailyActivity", f"owner={F4S_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200
+    assert resp.json() == []
+    assert (len(bucket.calls), len(cluster.calls)) == calls_before
+
+
+def test_fit_for_surgery_participants_is_d12s_400_from_the_view(
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    # fitForSurgeryPageView.js 15-17, 32-45: the view maps participants, the
+    # PageData does not, so participantData is undefined and for..of throws.
+    bucket, cluster = couch
+    seed_f4s(frame_db, bucket, cluster)
+    calls_before = (len(bucket.calls), len(cluster.calls))
+
+    resp = get_page(client, frame_seed, "participants", f"studyId={F4S_ID}")
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_view error=TypeError record={F4S_ID}"
+    ]
+    assert (len(bucket.calls), len(cluster.calls)) == calls_before
+
+
+@pytest.mark.parametrize(
+    ("page_id", "query", "error"),
+    [
+        # Object.prototype names validate, then this[f]() throws TypeError.
+        ("constructor", f"owner={F4S_PID}&{WEEK_1}", "TypeError"),
+        # _validateInputFor 447-461.
+        ("weekly", f"studyId={F4S_ID}&{WEEK_1}", "PageInputError"),
+        ("dailySummary", f"owner={F4S_PID}&endDate=2019-12-08", "PageInputError"),
+        # The base fetchConditions reads settings.startDate.
+        ("weekly", f"owner={F4S_NO_SETTINGS_PID}&{TWO_WEEKS}", "TypeError"),
+    ],
+)
+def test_fit_for_surgery_page_errors_are_d12s_400(
+    page_id: str,
+    query: str,
+    error: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    bucket, cluster = couch
+    seed_f4s(frame_db, bucket, cluster)
+    seed_study_participant(frame_db, F4S_NO_SETTINGS_PID, F4S_ID, participantNumber="S102")
+
+    resp = get_page(client, frame_seed, page_id, query)
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_data error={error} record={F4S_ID}"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("page_id", "query"), [("weekly", f"owner={F4S_PID}&{TWO_WEEKS}"), ("dailySummary", f"owner={F4S_PID}&{WEEK_1}")]
+)
+@pytest.mark.parametrize("failing", ["condition view", "survey statement"])
+def test_fit_for_surgery_a_failing_read_is_d12s_400_with_one_line(
+    page_id: str,
+    query: str,
+    failing: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    from openwellness_api.compat.coachapp.pages import model_queries
+
+    bucket, cluster = couch
+    seed_f4s(frame_db, bucket, cluster)
+    if failing == "condition view":
+        bucket.fail = CONDITION_VIEW
+    else:
+        original = cluster.query
+
+        def raising(statement: str, options: Any = None) -> Any:
+            if SURVEY_STATEMENT in statement:
+                raise RuntimeError(SECRET)
+            return original(statement, options)
+
+        cluster.query = raising  # type: ignore[method-assign]
+        assert SURVEY_STATEMENT in model_queries.N1QL_SURVEY_RESULTS
+
+    resp = get_page(client, frame_seed, page_id, query)
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_data error=ReadFailed record={F4S_ID}"
     ]
     assert SECRET not in resp.text
     for record in capture.records:

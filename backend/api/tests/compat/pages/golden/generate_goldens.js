@@ -584,6 +584,88 @@ async function main () {
     }
   }
   write('optToMove_getters.json', o2mGetters)
+
+  // fitForSurgery: pages() and the Moment-free getters. averageDailySteps
+  // and combinedSteps call Moment only per activity, so the cases have no
+  // activity; daysGoalMet (dateRangeArr) always calls Moment and is derived
+  // by hand. goalTypeOn is ftmbDaily.js's text (ftmb_goal_types.json covers
+  // every combination); here a few surveys, a null one and none.
+  const F4SPageController = require(path.join(pagesDir, 'fitForSurgery', 'fitForSurgeryPageContoller.js'))
+  const F4SPageData = require(path.join(pagesDir, 'fitForSurgery', 'fitForSurgeryPageData.js'))
+  write('pages_links_fitForSurgery.json', new F4SPageController(studyId).pages())
+
+  const day = '2019-12-02'
+  const f4sCases = {
+    empty: { conditions: [], fitbitRecords: [], activities: [], goals: {}, surveyResults: {} },
+    full: {
+      conditions: [
+        { week: 2, wave: 1, randomization: 2, randomizationWeek: 3 },
+        { week: 3, randomization: 1, randomizationWeek: 4 }
+      ],
+      participant: { isDropped: false },
+      user: { location: 'Rockford' },
+      fitbitRecords: [
+        { fitbitDate: '2019-12-02', steps: 5200, fairlyActiveMinutes: 10, veryActiveMinutes: 5 },
+        { fitbitDate: '2019-12-02', steps: 300, fairlyActiveMinutes: 1, veryActiveMinutes: 0 },
+        { fitbitDate: '2019-12-03', steps: 3000, fairlyActiveMinutes: 0, veryActiveMinutes: 0 }
+      ],
+      activities: [],
+      goals: { [day]: { steps: 5000, activity: '30' } },
+      surveyResults: {
+        [day]: { symptomRating: 2, goalWasMet: true, goalType: 2, calculatedSteps: 4800 },
+        '2019-12-05': { symptomRating: 5, goalWasMet: false, goalType: 1, calculatedSteps: 5500 }
+      }
+    },
+    sevenDays: {
+      conditions: [{ week: 4 }],
+      participant: { isDropped: 1 },
+      user: {},
+      fitbitRecords: ['01', '02', '03', '04', '05', '06', '07', '08'].map((d) => ({ fitbitDate: '2019-12-' + d, steps: 1000 })),
+      activities: [{ date: 1575464400, steps: 2500, met: 4, mvpa: 30 }],
+      goals: { [day]: null },
+      surveyResults: { [day]: { symptomRating: '3', goalWasMet: 0, goalType: 4 } }
+    },
+    odd: {
+      conditions: [{ wave: 0, randomization: '1' }],
+      participant: null,
+      user: null,
+      fitbitRecords: [{ fitbitDate: '2019-12-02', steps: '7' }],
+      activities: [],
+      goals: { [day]: { steps: 0 } },
+      surveyResults: { [day]: { symptomRating: 1, goalWasMet: '', goalType: 4, calculatedSteps: 0 }, '2019-12-04': { goalType: 2 } }
+    }
+  }
+  const f4sGetters = {}
+  for (const [name, fetched] of Object.entries(f4sCases)) {
+    const d = new F4SPageData({})
+    Object.assign(d, fetched)
+    f4sGetters[name] = {
+      isInactive: attempt(() => d.isInactive),
+      location: attempt(() => d.location),
+      randomization: attempt(() => d.randomization),
+      randomizationWeek: attempt(() => d.randomizationWeek),
+      wave: attempt(() => d.wave),
+      week: attempt(() => d.week),
+      percentGoalComplete: attempt(() => d.percentGoalComplete),
+      isSelfSelected: [day, '2019-12-04', '2019-12-09'].map((x) => attempt(() => d.isSelfSelected(x))),
+      stepsBasedOn: [day, '2019-12-04', '2019-12-09'].map((x) => attempt(() => d.stepsBasedOn(x))),
+      stepsGoalOn: [day, '2019-12-09'].map((x) => attempt(() => d.stepsGoalOn(x))),
+      symptomRatingOn: [day, '2019-12-04', '2019-12-09'].map((x) => attempt(() => d.symptomRatingOn(x))),
+      goalTypeOn: [day, '2019-12-04', '2019-12-05', '2019-12-09'].map((x) => show(attempt(() => d.goalTypeOn(x)))),
+      numSurveys: attempt(() => d.numSurveys),
+      averageSymptomRating: attempt(() => d.averageSymptomRating),
+      averageDailySteps: attempt(() => d.averageDailySteps),
+      combinedSteps: name === 'sevenDays' ? '<Moment>' : attempt(() => d.combinedSteps)
+    }
+  }
+  const nullSurvey = new F4SPageData({})
+  nullSurvey.surveyResults = { [day]: null }
+  f4sGetters.nullSurvey = {
+    isSelfSelected: attempt(() => nullSurvey.isSelfSelected(day)),
+    goalTypeOn: attempt(() => nullSurvey.goalTypeOn(day)),
+    averageSymptomRating: attempt(() => nullSurvey.averageSymptomRating)
+  }
+  write('fitForSurgery_getters.json', f4sGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })
