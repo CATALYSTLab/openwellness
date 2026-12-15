@@ -352,12 +352,12 @@ def test_every_study_key_not_ported_gets_the_base_controller() -> None:
         assert controller.study_id == study_id
 
 
-def test_slot_1_and_2_keys_are_ported_and_nothing_else_is_assumed() -> None:
+def test_slot_2_keys_are_ported() -> None:
+    # The exact PORTED set and the unported count live in the latest slot's
+    # test file (test_pages_slot3.py since 11-16).
     from openwellness_api.compat.coachapp.pages import registry
 
-    assert set(registry.PORTED) == {"evo", "stellar", "fitToThriveMind", "myActivity"}
-    assert set(registry.PORTED) <= {name for name, _ in registry.STUDY_KEYS}
-    assert len([name for name, _ in registry.STUDY_KEYS if name not in registry.PORTED]) == 9
+    assert {"fitToThriveMind", "myActivity"} <= set(registry.PORTED)
 
 
 def test_controller_for_gives_fit_to_thrive_mind_its_controller() -> None:
