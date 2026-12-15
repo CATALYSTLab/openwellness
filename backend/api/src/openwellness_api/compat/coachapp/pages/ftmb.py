@@ -94,7 +94,9 @@ __all__ = [
     "FtmbWeekly",
     "fetch_day_data",
     "fetch_weekly_ftmb",
+    "goal_type_label",
     "iso_week_window",
+    "js_ge",
     "participant_group_for",
     "pid_to_pgid",
 ]
@@ -121,7 +123,7 @@ def _strictly(value: Any, number: int) -> bool:
     return _is_number(value) and value == number
 
 
-def _js_ge(left: Any, right: Any) -> bool:
+def js_ge(left: Any, right: Any) -> bool:
     """JavaScript's ``left >= right`` for the values a datum holds."""
     lprim = js_string_key(left) if isinstance(left, (dict, list)) else left
     rprim = js_string_key(right) if isinstance(right, (dict, list)) else right
@@ -362,7 +364,7 @@ class FtmbDatum:
                 0 if activity is MISSING else js_prop(activity, "steps"),
             )
             steps_goal = 0 if goal is MISSING else js_prop(goal, "steps")
-            if _js_ge(steps, steps_goal):
+            if js_ge(steps, steps_goal):
                 met += 1
         return met
 
@@ -524,6 +526,29 @@ _NOT_MET: Final[dict[int, dict[int, str]]] = {
 }
 
 
+def goal_type_label(survey: Any) -> Any:
+    """``goalTypeOn``'s switches over one survey (``ftmbDaily.js`` 59-168).
+
+    The same text is ``fitForSurgeryPageData.js`` 252-361 and
+    ``fitForTreatmentPageData.js`` 318-427: strict-equality switches whose
+    cases fall through. No inner case returns, so control falls into the
+    next rating's switch, down to rating 5; with no match the result is
+    ``undefined`` (``MISSING``). A ``null`` survey throws ``TypeError``.
+    """
+    rating = js_prop(survey, "symptomRating")
+    met = js_prop(survey, "goalWasMet")
+    goal_type = js_prop(survey, "goalType")
+    table = _MET if js_truthy(met) or _strictly(goal_type, 4) else _NOT_MET
+    start = next((k for k in range(1, 6) if _strictly(rating, k)), None)
+    if start is None:
+        return MISSING
+    for k in range(start, 6):
+        for kind, label in table[k].items():
+            if _strictly(goal_type, kind):
+                return label
+    return MISSING
+
+
 class FtmbDaily(FtmbDatum):
     """``FTMBDaily``: the FTMB daily page, one row per day."""
 
@@ -570,19 +595,7 @@ class FtmbDaily(FtmbDatum):
         """
         if date not in self.survey_results:
             return None
-        survey = self.survey_results[date]
-        rating = js_prop(survey, "symptomRating")
-        met = js_prop(survey, "goalWasMet")
-        goal_type = js_prop(survey, "goalType")
-        table = _MET if js_truthy(met) or _strictly(goal_type, 4) else _NOT_MET
-        start = next((k for k in range(1, 6) if _strictly(rating, k)), None)
-        if start is None:
-            return MISSING
-        for k in range(start, 6):
-            for kind, label in table[k].items():
-                if _strictly(goal_type, kind):
-                    return label
-        return MISSING
+        return goal_type_label(self.survey_results[date])
 
 
 class FtmbWeekly(FtmbDatum):

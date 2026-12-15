@@ -46,6 +46,12 @@ The study page controllers ported for `GET /api/pages/{pageId}`, each in
   `dailyMind`, `dailyPamind`, `ecoach`, `notifications`.
 - `myActivity` (11-15; `pages/studies/slot2_b.py`): `weekly`,
   `dailySummary`, `participants`.
+- `optToMove` (11-16; `pages/studies/slot3_a.py`): `weekly`,
+  `dailySummary`, `dailyActivity`, `dailyBuddy`, `info`, `participants`,
+  `dailyMind`, `dailyPamind`, `ecoach`, `notifications`.
+- `fitForSurgery` (11-16; `pages/studies/slot3_b.py`): `weekly`,
+  `dailySummary`. Its PageView also maps `participants`, which frame's
+  PageData never fetches, so that page answers D-12's 400 on both sides.
 
 Every other study key gets frame's base `PageController`, whose pages are
 empty.

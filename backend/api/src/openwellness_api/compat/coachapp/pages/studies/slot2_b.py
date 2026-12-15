@@ -267,8 +267,13 @@ class MyActivityPageData(PageData):
             call_page_method(self, name)
 
     def _row(self, start: Any, end: Any, owner: Any) -> MyActivityPageData:
-        """``new MAPageData({owner, startDate, endDate})``, plus the parent's ``cb_admin``."""
-        return MyActivityPageData({"cbAdmin": self.cb_admin, "owner": owner, "startDate": start, "endDate": end})
+        """``new MAPageData({owner, startDate, endDate})``, plus the parent's ``cb_admin``.
+
+        ``type(self)``: frame's fitForSurgery copy of this file builds ``new
+        fitForSurgeryPageData(...)`` rows, so :mod:`.slot3_b`'s subclass gets
+        rows of its own class.
+        """
+        return type(self)({"cbAdmin": self.cb_admin, "owner": owner, "startDate": start, "endDate": end})
 
     # ---------------------------------------------------------- page fetches
 

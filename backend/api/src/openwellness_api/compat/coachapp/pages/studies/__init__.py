@@ -24,6 +24,10 @@ names carry it; :mod:`..registry` maps the key to the controller in
 * :mod:`.slot3_a`: ``optToMove`` (11-16), frame's copy of fitToThriveMind:
   each class subclasses its :mod:`.slot2_a` counterpart and overrides only
   what frame's copy changed; no statement of its own.
+* :mod:`.slot3_b`: ``fitForSurgery`` (11-16), frame's copy of myActivity's
+  PageData with survey and step getters added: its PageData subclasses
+  :mod:`.slot2_b`'s; ``goalTypeOn`` is :func:`..ftmb.goal_type_label`; no
+  statement of its own.
 
 What every study PageData and PageView does the same way lives here:
 

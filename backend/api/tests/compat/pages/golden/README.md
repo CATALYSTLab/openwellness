@@ -39,6 +39,9 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `pages_links_fitToThriveMind.json`, `pages_links_myActivity.json` (11-15) | `new <Study>PageController(id).pages()` (`pageController.js:107-122`) over each study's `pageIDs`. |
 | `fitToThriveMind_getters.json` (11-15) | The Moment-free `fitToThriveMindPageData` getters and helpers (`fitToThriveMindPageData.js:65-330`: `latestCondition`, `fetchfitbitHRmins`, `weight`, `weightDelta`, `condition`, `shortCondition`, `wave`, `buddygroup`, `ecoachgroup`, the last-week totals, `lastMessageForConvo`, `convoHasUnread`, `daysLogged`, `fetchGoalFor`, `percentGoalComplete`) over four fixed sets (`fttmCases`: empty, full, a condition with no `spring`, a `spring` of `null`). A thrown error is recorded as its class name. |
 | `myActivity_getters.json` (11-15) | The Moment-free `maPageData` getters (`maPageData.js`: `isInactive`, `location`, `percentGoalComplete`, `randomization`, `randomizationWeek`, `wave`) over four fixed sets (`maCases`: empty, full, responder, string values). |
+| `pages_links_optToMove.json`, `pages_links_fitForSurgery.json` (11-16) | `new <Study>PageController(id).pages()` (`pageController.js:107-122`) over each study's `pageIDs`. |
+| `optToMove_getters.json` (11-16) | The Moment-free `optToMovePageData` getters and helpers (`optToMovePageData.js:63-310`: `latestCondition`, `condition`, `shortCondition`, `wave`, `buddygroup`, `ecoachgroup`, `fetchfitbitHRmins`, `weight`, `weightDelta`, `lastWeeksfitbitSteps`, `lastWeeksfitbitHRmins`, `percentGoalComplete`, `lastMessageTs`, `calculateWeekNumber`) over four fixed sets (`o2mCases`: empty, full, no PA Mind, no `spring`). A thrown error is recorded as its class name. |
+| `fitForSurgery_getters.json` (11-16) | The Moment-free `fitForSurgeryPageData` getters (`fitForSurgeryPageData.js:36-361`: the `maPageData` ones, `isSelfSelected`, `stepsBasedOn`, `stepsGoalOn`, `symptomRatingOn`, `goalTypeOn`, `numSurveys`, `averageSymptomRating`, `averageDailySteps`, `combinedSteps`) over four fixed sets with no activity (`f4sCases`: empty, full, seven days, odd values) and a `null` survey. `daysGoalMet` and `dateRangeArr` always call Moment and are tested by hand in `test_pages_slot3.py`. |
 
 ## Derived by hand
 
@@ -424,3 +427,125 @@ goals (`Goal.fetchForParticipant`, a list) Mon 12-02 09:00 `"150"` and Tue
   `Yes`, `Unknown`, 0, 0, `-`. The content is the Table itself (not an
   array), and its title `''` is falsy, so it has no title key. `_empty`
   (`participantNumber=Z9`): the header only.
+
+## D-26 slot 3: optToMove and fitForSurgery (11-16)
+
+Same method as slot 2. The tracer golden (`optToMove_weekly.json`) was
+derived by hand before the port ran. The other page goldens were rendered
+through the port and then checked by hand, cell by cell, against each
+study's PageView and PageData and the fixtures in `test_pages_slot3.py`.
+Zone, window and settings start are the same as slots 1 and 2.
+
+### optToMove (`api/server/models/pages/optToMove/`)
+
+Frame's optToMove is a copy of fitToThriveMind. `diff -w` of the two
+leaves only these differences, so the port subclasses slot 2's classes:
+
+- `shortCondition` (173-199) prints `'Pa '` or `'- '` for PA Mind, with a
+  trailing space (fitToThriveMind prints `'Pa'` or `'-'`).
+- The getter for last week's zone minutes is `lastWeeksfitbitHRmins`
+  (109-125). The body is the same as fitToThriveMind's.
+- `_fetchParticipantRow` (334-350) has `fetchLatestPost` commented out, so
+  a participants row never reads a Post.
+- `generateParticipants` has no `Last Message` column and prints
+  `lastWeeksfitbitHRmins`.
+
+Fixture (`seed_o2m`): O100, coach Ada Lovelace, location Skokie, Google
+record synced an hour before the fixed clock. Two conditions; the earliest
+(Tue 11-26) is read: buddy `pg-o-buddy`, eCoach `pg-o-ecoach`, mind false,
+paMind true, wave 1. Heart records (fatBurn, cardio, peak, zone) 12-02 (10,
+4, 1, 25), 12-06 (12, 6, 0, 20), 12-12 (8, 2, 2, 30). Fitbit steps 12-02
+3000, 12-06 7200, 12-14 2500. Goals Mon 12-02 `"100"` and Tue 12-10
+`"90"`.
+
+- `optToMove_weekly.json` (the tracer, derived by hand): `Last Message` is
+  the newest eCoach-channel post, Fri 12-06 14:05. Week 2: moderate 10 + 12
+  = 22, vigorous (4 + 1) + (6 + 0) = 11, zone 45, goal 100, `45 %`, steps
+  10200. Week 3: 8, 4, 30, 90, `toFixed(0)` of 33.3 is `33 %`, 2500.
+- `optToMove_dailySummary.json`: `Last Message` is `-` (daily pages fetch
+  no post); a row per day, 0 where there is no record.
+- `optToMove_dailyActivity.json`: 22, 11, 100, 45; the sessions are the two
+  week-2 heart records. `_empty` (O101): `[0, 0, -1, 0]` and `No Fitbit
+  Activity Data`.
+- `optToMove_dailyBuddy.json`: the buddy O200 (Thu 12-05 heart record 18,
+  5, 1, 24; Fitbit 5600 steps, fairly 12, very 3, lightly 40): `[18, 6, '-',
+  24]`, then the Fitbit day: MVPA 15, active 55, `FitbitRecord`. `_empty`:
+  the title-only table, then `null`.
+- `optToMove_info.json`: the conditions table `True`, `pg-o-buddy`, `True`,
+  `pg-o-ecoach`, `False`, `True`, then the Fitbit details.
+- `optToMove_dailyMind.json`, `optToMove_dailyPamind.json`: audio rows
+  first, then video. Mind: Evening scan (930000 ms rounds to `16 mins`),
+  then Morning breath (`5 mins`, reflection `-`). PA Mind: Cool down (no
+  intensity, `0 mins`), Stretch (`2 mins`), then video Walk (`25 mins`).
+  The video the week after is outside the window.
+- `optToMove_ecoach.json`: conv-o1 and conv-o2 (kind 0), then conv-o3
+  (kind 1, no post, `-`). The last-message cell is the newest post's
+  `updatedAt`, a minute after `createdAt`. `_empty` (O103) and `_none`
+  (O104): as for fitToThriveMind.
+- `optToMove_participants.json`: O100 `Bd Ec - Pa `, week 367, zone `14 /
+  6`, steps `4100 / 900`, wave 1. O200 has no settings, so week `error`.
+  O101 is `- - - - `. `_empty` (`participantNumber=Z9`): the header only,
+  Paging items 0.
+- `optToMove_notifications.json` (`wave=1`): only O100 is kept, with its
+  last message Fri 12-06 2:05 PM. `_empty` (no `wave`): no row, and the
+  Paging items still count all three participants.
+
+### fitForSurgery (`api/server/models/pages/fitForSurgery/`)
+
+Frame's fitForSurgery is a copy of myActivity's `maPageData.js`, with
+these changes:
+
+- `pageIDs` is `weekly` and `dailySummary` only (28-33).
+- There is no `fetchGoals` override, so `this.goals` is the base
+  `Goal.fetchObjectForParticipant` object, keyed by the goal's local
+  start date.
+- Getters 88-361 are added. `goalTypeOn` (252-361) has the same text as
+  `ftmbDaily.js` 59-168, so the port shares `ftmb.goal_type_label`.
+- The day row (465-471) fetches Fitbit records, activities and survey
+  results. The week row (473-481) also fetches goals and conditions.
+
+The PageView (`fitForSurgeryPageView.js` 15-19) also maps `participants`,
+but the PageData never fetches it. `_generateParticipants` (32-61) then
+reads `.map` of undefined, a TypeError in the view. So the page answers
+D-12's 400 with one `step=page_view` line, and there is no golden for it.
+
+`combinedSteps` (164-184) keys each activity by `Moment(act.date)`. That
+call reads unix seconds as milliseconds, so every activity lands on
+`1970-01-18`. Its steps count toward the week's total and day count, but
+never toward `daysGoalMet` (186-205). `dateRangeArr` (207-220) excludes the
+end date.
+
+Fixture (`seed_f4s`): S100, coach Ada Lovelace, location Rockford, not
+dropped. Week-view conditions for weeks 2 and 3. Goals by steps: Mon 12-02
+5000, Thu 12-05 6000, Tue 12-10 4000. Fitbit records (steps, fairly,
+very): 12-02 (5200, 10, 5), 12-03 (3000, 0, 0), 12-05 (6100, 20, 10),
+12-10 (4500, 5, 5). Activities: Wed 12-04 07:00 (MET 4, MVPA 30, 2500
+steps) and Wed 12-11 18:00 (MET 2, MVPA 10, 800 steps). Surveys: 12-02
+(rating 2, met, type 2, 4800 steps), 12-05 (rating 4, not met, type 1,
+5500), 12-10 (rating 3, not met, type 4, 4100).
+
+- `fitForSurgery_weekly.json` (`fitForSurgeryPageView.js` 63-153): the
+  info table is Participant Number, Coach and Site. Week 2:
+  - days goal met 2 (5200 >= 5000 and 6100 >= 6000);
+  - MVPA 45 from Fitbit plus 30 from the MET 4 activity, 75;
+  - `4200 over 4 days`: 5200 + 3000 + 6100, plus the activity's 2500 on
+    1970-01-18;
+  - symptom `(2 + 4) / 2` is `3.00`.
+  Week 3: 1, 10 (the MET 2 activity is not MVPA), `2650 over 2 days`,
+  `3.00`. Charts: MVPA is a `Line` of the Fitbit minutes (45, 10); Steps is
+  a `Bar` of the totals (16800, 5300).
+- `fitForSurgery_dailySummary.json` (71-81, 154-205): the title is `Day By
+  Day Breakdown - Week 2 (12/2/2019 - 12/8/2019)`. Each day shows:
+  - the goal, or `-`;
+  - `goalTypeOn`: `+10%` for type 2 met, `-20%` for type 1 not met, and
+    `null` with no survey;
+  - `Y` or `N`;
+  - the Fitbit steps;
+  - the day's manual steps (2500 on 12-04);
+  - the steps the goal was based on;
+  - the rating.
+  The symptom chart is a `Line` (`2.00`, and `0.0` with no survey); Steps
+  is a `Bar`; MVPA is a `Line`.
+- `_empty` (`seed_f4s_empty`, S101: settings only, dropped): `Unknown`
+  coach and site, `0 over 0 days`, `0.0`. The chart labels and the daily
+  title's week are `no condition`.
