@@ -11,6 +11,8 @@ What both compat halves use (D-21):
 - `routing.py`, `js_json.py`, `ids.py`, `errors.py`, `deps.py`: hapi
   routing and 404s, `JSON.stringify` output, frame's id casts, the D-12
   `compat_error` line, and `app.state.compat_deps`;
+- `sync_rev.py`: drops Sync Gateway's old-revision copies from N1QL rows,
+  the filter frame writes into its statements (D-11);
 - routes that neither half owns alone.
 
 Shared routes so far:

@@ -50,7 +50,8 @@ rows are the same; an injecting owner reads nothing instead of whatever
 frame's rewritten statement does. The statements are the module's
 ``N1QL_*`` constants, which the D-11 EXPLAIN gate plans (``{keyspace}`` is
 the bucket ``deps.bucket`` opened, the keyspace frame names as its Sync
-Gateway database). Not reproduced: a Moment that is invalid (a ``start``
+Gateway database). frame's ``meta().id NOT LIKE "_sync:rev%"`` is applied to
+the rows, not in the statements (:mod:`..shared.sync_rev`). Not reproduced: a Moment that is invalid (a ``start``
 outside JavaScript's date range) answers 500 here, and a zone whose clocks
 skip midnight is read with ``zoneinfo``'s fold rule, not Moment's.
 """
@@ -75,6 +76,7 @@ from ..shared.errors import log_compat_error
 from ..shared.frame_session import FrameCredentials, frame_scope, require_admin_group
 from ..shared.joi import MISSING, j_number, j_string, query_dependency
 from ..shared.js_json import JsJSONResponse
+from ..shared.sync_rev import without_rev_copies
 
 PATH: Final = "/api/summary"
 
@@ -84,17 +86,16 @@ PA_VIEW: Final = ("physicalActivity", "byOwnerAndDateOfActivityAndCreatedAt")
 FITBIT_VIEW: Final = ("fitbitRecord", "summariesByOwnerAndFitbitDateAndCreatedAt")
 FOOD_VIEW: Final = ("userFood", "byOwnerAndDateEatenAndCreatedAt")
 
-# models/couchbase/weight.js Weight.fetch, parameterized.
+# models/couchbase/weight.js Weight.fetch, parameterized. frame's id filter is
+# applied to the rows of both statements (..shared.sync_rev).
 N1QL_WEIGHTS: Final = (
     'SELECT meta().id, * FROM {keyspace} WHERE type="Weight" AND owner=$owner'
-    " AND createdAt >= $start AND createdAt <= $end"
-    ' AND meta().id NOT LIKE "_sync:rev%" ORDER BY createdAt'
+    " AND createdAt >= $start AND createdAt <= $end ORDER BY createdAt"
 )
 # models/couchbase/fitbit-weight.js FitbitWeight.fetch, parameterized.
 N1QL_FITBIT_WEIGHTS: Final = (
     'SELECT meta().id, * FROM {keyspace} WHERE type="FitbitWeight" AND owner=$owner'
-    " AND fitbitDate >= $startDate AND fitbitDate <= $endDate"
-    ' AND meta().id NOT LIKE "_sync:rev%" ORDER BY fitbitDate, createdAt'
+    " AND fitbitDate >= $startDate AND fitbitDate <= $endDate ORDER BY fitbitDate, createdAt"
 )
 
 _KG_TO_POUNDS: Final = 2.2046
@@ -266,7 +267,8 @@ def _is_js_number(value: Any) -> bool:
 def _weights(cluster: Any, keyspace: str, owner: str, window: tuple[int, int, str, str]) -> list[dict[str, Any]]:
     s, e, s_date, e_date = window
     manual: list[dict[str, Any]] = []
-    for row in _n1ql(cluster, "N1QL_WEIGHTS", N1QL_WEIGHTS, keyspace, {"owner": owner, "start": s, "end": e}):
+    manual_params = {"owner": owner, "start": s, "end": e}
+    for row in without_rev_copies(_n1ql(cluster, "N1QL_WEIGHTS", N1QL_WEIGHTS, keyspace, manual_params)):
         inner = row.get(keyspace) if isinstance(row, dict) else None
         if inner:
             obj = dict(inner)
@@ -279,7 +281,7 @@ def _weights(cluster: Any, keyspace: str, owner: str, window: tuple[int, int, st
         manual.append(obj)
     fitbit: list[dict[str, Any]] = []
     params = {"owner": owner, "startDate": s_date, "endDate": e_date}
-    for row in _n1ql(cluster, "N1QL_FITBIT_WEIGHTS", N1QL_FITBIT_WEIGHTS, keyspace, params):
+    for row in without_rev_copies(_n1ql(cluster, "N1QL_FITBIT_WEIGHTS", N1QL_FITBIT_WEIGHTS, keyspace, params)):
         data = dict(row.get(keyspace) or row)
         if "id" in row:
             data["id"] = row["id"]
