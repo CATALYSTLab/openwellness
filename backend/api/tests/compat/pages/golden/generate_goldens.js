@@ -511,6 +511,79 @@ async function main () {
     }
   }
   write('myActivity_getters.json', maGetters)
+
+  // 7. D-26 slot 3 (11-16): optToMove and fitForSurgery. pages() for each
+  //    controller and the Moment-free getters over fixed fetched objects,
+  //    as section 6 does. optToMove's getter for last week's zone minutes is
+  //    `lastWeeksfitbitHRmins` (fitToThriveMind's is
+  //    `fetchLastWeeksfitbitHRmins`).
+  const O2MPageController = require(path.join(pagesDir, 'optToMove', 'optToMovePageController.js'))
+  const O2MPageData = require(path.join(pagesDir, 'optToMove', 'optToMovePageData.js'))
+  write('pages_links_optToMove.json', new O2MPageController(studyId).pages())
+
+  const o2mCases = {
+    empty: {
+      conditions: [], fitbitHeartRecords: [], weights: [], goals: {},
+      lastWeeksfitbitRecords: [], lastWeeksfitbitHeartRecords: []
+    },
+    full: {
+      conditions: [
+        { spring: { buddy: 0, eCoach: 0, mind: true, paMind: false, wave: 4 }, weightDelta: -0.5 },
+        { spring: { buddy: 'pg-b', eCoach: 'pg-e', mind: false, paMind: true, wave: 1 } }
+      ],
+      fitbitHeartRecords: [heart(10, 4, 1, 25), heart(12, 6, 0, 20)],
+      buddy: { fitbitHeartRecords: [heart(18, 5, 1, 24)] },
+      weights: [{ weight: 150 }, { weight: 148.5 }],
+      goals: { '2019-12-02': { activity: '100' } },
+      lastWeeksfitbitRecords: [{ steps: 400 }, { steps: 500 }],
+      lastWeeksfitbitHeartRecords: [{ spring: { zoneMinutes: 6 } }, { spring: { zoneMinutes: 2 } }],
+      latestPost: []
+    },
+    noPaMind: {
+      conditions: [{ spring: { buddy: 'pg-b', eCoach: 0, mind: true, paMind: 0 } }],
+      fitbitHeartRecords: [heart('5', 1, 1, '2')],
+      weights: [],
+      goals: {},
+      lastWeeksfitbitRecords: null,
+      lastWeeksfitbitHeartRecords: null
+    },
+    noSpring: {
+      conditions: [{ id: 'cond-1' }],
+      fitbitHeartRecords: null,
+      weights: [{}],
+      goals: { a: { activity: '0' } },
+      lastWeeksfitbitRecords: [{ steps: '9' }],
+      lastWeeksfitbitHeartRecords: [{ spring: {} }]
+    }
+  }
+  const o2mGetters = {}
+  for (const [name, fetched] of Object.entries(o2mCases)) {
+    const d = new O2MPageData({})
+    Object.assign(d, fetched)
+    o2mGetters[name] = {
+      latestCondition: attempt(() => d.latestCondition),
+      conditionBuddy: attempt(() => d.condition('Buddy')),
+      conditionECoach: attempt(() => d.condition('eCoach')),
+      conditionMind: attempt(() => d.condition('Mind')),
+      conditionPAMind: attempt(() => d.condition('PAMind')),
+      shortCondition: attempt(() => d.shortCondition),
+      wave: attempt(() => d.wave),
+      buddygroup: attempt(() => d.buddygroup),
+      ecoachgroup: attempt(() => d.ecoachgroup),
+      hrModerate: attempt(() => d.fetchfitbitHRmins('moderate')),
+      hrVigorous: attempt(() => d.fetchfitbitHRmins('vigorous')),
+      hrMvpa: attempt(() => d.fetchfitbitHRmins('mvpa')),
+      buddyHrMvpa: attempt(() => d.fetchfitbitHRmins('mvpa', 'buddy')),
+      weight: attempt(() => d.weight),
+      weightDelta: attempt(() => d.weightDelta),
+      lastWeeksfitbitSteps: attempt(() => d.lastWeeksfitbitSteps),
+      lastWeeksfitbitHRmins: attempt(() => d.lastWeeksfitbitHRmins),
+      percentGoalComplete: attempt(() => d.percentGoalComplete),
+      lastMessageTs: attempt(() => d.lastMessageTs),
+      weekNumber: attempt(() => d.calculateWeekNumber())
+    }
+  }
+  write('optToMove_getters.json', o2mGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

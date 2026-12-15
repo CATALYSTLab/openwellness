@@ -1,0 +1,44 @@
+{
+  "_links": {
+    "self": {
+      "href": "/api/studies/{studyId}/pages"
+    },
+    "curies": [
+      {
+        "name": "optToMove",
+        "href": "/rels/optToMove/rel",
+        "templated": true
+      }
+    ],
+    "optToMove:weekly": {
+      "href": "/api/studies/{studyId}/pages/weekly"
+    },
+    "optToMove:dailySummary": {
+      "href": "/api/studies/{studyId}/pages/dailySummary"
+    },
+    "optToMove:dailyActivity": {
+      "href": "/api/studies/{studyId}/pages/dailyActivity"
+    },
+    "optToMove:dailyBuddy": {
+      "href": "/api/studies/{studyId}/pages/dailyBuddy"
+    },
+    "optToMove:info": {
+      "href": "/api/studies/{studyId}/pages/info"
+    },
+    "optToMove:participants": {
+      "href": "/api/studies/{studyId}/pages/participants"
+    },
+    "optToMove:dailyMind": {
+      "href": "/api/studies/{studyId}/pages/dailyMind"
+    },
+    "optToMove:dailyPamind": {
+      "href": "/api/studies/{studyId}/pages/dailyPamind"
+    },
+    "optToMove:ecoach": {
+      "href": "/api/studies/{studyId}/pages/ecoach"
+    },
+    "optToMove:notifications": {
+      "href": "/api/studies/{studyId}/pages/notifications"
+    }
+  }
+}

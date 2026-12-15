@@ -1,0 +1,60 @@
+[
+  {
+    "type": "Table",
+    "title": "Notifications",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "ID",
+          "Wave",
+          "Coach",
+          "Condition",
+          "Week",
+          "Last Message"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "O100",
+          1,
+          "Lovelace, Ada",
+          "Bd Ec - Pa ",
+          367,
+          "Fri Dec 6th 2:05 PM"
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee0000000000c001/goals/list",
+            "types": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Paging",
+    "content": {
+      "total": 1,
+      "current": 1,
+      "prev": 0,
+      "hasPrev": false,
+      "next": 2,
+      "hasNext": false
+    },
+    "pagingType": "Pages"
+  },
+  {
+    "type": "Paging",
+    "content": {
+      "limit": 20,
+      "begin": 1,
+      "end": 3,
+      "total": 3
+    },
+    "pagingType": "Items"
+  }
+]
