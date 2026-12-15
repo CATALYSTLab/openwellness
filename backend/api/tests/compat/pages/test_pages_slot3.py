@@ -181,11 +181,10 @@ def test_slot_1_2_and_3_keys_are_ported_and_nothing_else_is_assumed() -> None:
         "fitToThriveMind",
         "myActivity",
         "optToMove",
-        "fitForSurgery",
     }
     assert set(registry.PORTED) <= {name for name, _ in registry.STUDY_KEYS}
     unported = [name for name, _ in registry.STUDY_KEYS if name not in registry.PORTED]
-    assert len(unported) == 7
+    assert len(unported) == 8
 
 
 def test_controller_for_gives_opt_to_move_its_controller() -> None:

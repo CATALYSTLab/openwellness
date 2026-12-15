@@ -37,6 +37,7 @@ from .studies.slot1_a import EVO_KEY, EvoPageController
 from .studies.slot1_b import STELLAR_KEY, StellarPageController
 from .studies.slot2_a import FITTOTHRIVEMIND_KEY, FitToThriveMindPageController
 from .studies.slot2_b import MY_ACTIVITY_KEY, MyActivityPageController
+from .studies.slot3_a import OPT_TO_MOVE_KEY, OptToMovePageController
 
 __all__ = ["PORTED", "STUDY_KEYS", "clear_cache", "controller_for", "study_ids"]
 
@@ -68,6 +69,8 @@ PORTED[STELLAR_KEY] = StellarPageController
 # D-26 slot 2 (11-15): studies/slot2_a.py and studies/slot2_b.py.
 PORTED[FITTOTHRIVEMIND_KEY] = FitToThriveMindPageController
 PORTED[MY_ACTIVITY_KEY] = MyActivityPageController
+# D-26 slot 3 (11-16): studies/slot3_a.py and studies/slot3_b.py.
+PORTED[OPT_TO_MOVE_KEY] = OptToMovePageController
 
 
 @functools.cache

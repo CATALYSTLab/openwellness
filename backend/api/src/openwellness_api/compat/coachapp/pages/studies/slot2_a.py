@@ -63,6 +63,9 @@ built from ``{}`` plus the dates and owner, so frame's row has no
 ``cbAdmin``; none of the row's reads uses it. Here the row carries the
 parent's ``cb_admin``, which the ported readers take as their dependencies.
 The weekly, daily summary and activity chart rows copy ``fetchInputs()``.
+Each row is built as ``type(self)(...)``: frame's optToMove copy of this file
+builds ``new optToMovePageData(...)`` rows, so :mod:`.slot3_a`'s subclass
+gets rows of its own class.
 """
 
 from __future__ import annotations
@@ -755,7 +758,7 @@ class FitToThriveMindPageData(PageData):
         current = start
         while current is not None and end is not None and current < end:
             week_input = {**week_input, "startDate": current, "endDate": end_of_isoweek(current)}
-            row = FitToThriveMindPageData(week_input)
+            row = type(self)(week_input)
             row.settings = self.field("settings")
             weekly.append(row)
             row._fetch_week_row()
@@ -796,7 +799,7 @@ class FitToThriveMindPageData(PageData):
         self.participant_data: list[FitToThriveMindPageData] = []
         row_input = self._row_input()
         for participant in js_list(js_prop(self.participants_page, "data")):
-            row = FitToThriveMindPageData({**row_input, "owner": js_prop(participant, "couchId")})
+            row = type(self)({**row_input, "owner": js_prop(participant, "couchId")})
             row.participant = participant
             row._fetch_participant_row()
             self.participant_data.append(row)
@@ -842,7 +845,7 @@ class FitToThriveMindPageData(PageData):
         """``_fetchDailySummary`` (445-465): a row per day."""
         summary: list[FitToThriveMindPageData] = []
         for day_input in self._day_inputs():
-            row = FitToThriveMindPageData(day_input)
+            row = type(self)(day_input)
             summary.append(row)
             row._fetch_daily_summary_row()
         self.data_by_id["dailySummary"] = summary
@@ -924,7 +927,7 @@ class FitToThriveMindPageData(PageData):
         row_input = self._row_input()
         all_data: list[FitToThriveMindPageData] = []
         for participant in js_list(js_prop(self.participants_page, "data")):
-            row = FitToThriveMindPageData({**row_input, "owner": js_prop(participant, "couchId")})
+            row = type(self)({**row_input, "owner": js_prop(participant, "couchId")})
             row.participant = participant
             all_data.append(row)
             row.fetch_user_settings()
@@ -967,7 +970,7 @@ class FitToThriveMindPageData(PageData):
         self.fetch_activities()
         chart: list[FitToThriveMindPageData] = []
         for day_input in self._day_inputs():
-            datum = FitToThriveMindPageData(day_input)
+            datum = type(self)(day_input)
             chart.append(datum)
             datum._fetch_daily_activity_charts_data()
         self.data_by_id["dailyActivityChart"] = chart

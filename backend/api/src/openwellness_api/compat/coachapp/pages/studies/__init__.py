@@ -21,6 +21,9 @@ names carry it; :mod:`..registry` maps the key to the controller in
 * :mod:`.slot2_b`: ``myActivity`` (11-15), with no statement of its own:
   it reads through the base readers and ``Goal.fetchForParticipant``
   (:func:`..couch.goals_for_participant`).
+* :mod:`.slot3_a`: ``optToMove`` (11-16), frame's copy of fitToThriveMind:
+  each class subclasses its :mod:`.slot2_a` counterpart and overrides only
+  what frame's copy changed; no statement of its own.
 
 What every study PageData and PageView does the same way lives here:
 
