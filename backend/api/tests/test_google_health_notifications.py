@@ -43,7 +43,7 @@ QUEUE = "scheduler_new"
 SIGNATURE = "c2lnbmF0dXJlLXNlbnRpbmVsLTRkOWM="
 FIXTURES = Path(__file__).parent / "fixtures" / "google_health_notifications"
 H = "health-user-id"
-LIMIT = 65536
+LIMIT = 262144
 
 
 def fixture(name: str) -> bytes:
@@ -386,7 +386,7 @@ def test_verification_and_publishing_run_in_the_threadpool(
 # --- body limits and shape --------------------------------------------------------
 
 
-def test_body_over_64_kib_is_413_before_verification() -> None:
+def test_body_over_the_cap_is_413_before_verification() -> None:
     rig = Rig()
     body = b'{"data": {"pad": "' + b"x" * LIMIT + b'"}}'
     resp = rig.post(body)
@@ -446,7 +446,7 @@ def test_published_logs_the_body_bytes(caplog: pytest.LogCaptureFixture) -> None
     assert f"items, {len(body)} bytes" in caplog.text
 
 
-def test_body_of_exactly_64_kib_is_accepted() -> None:
+def test_body_of_exactly_the_cap_is_accepted() -> None:
     rig = Rig()
     base = fixture("upsert_steps.json").rstrip()
     body = base + b" " * (LIMIT - len(base))
