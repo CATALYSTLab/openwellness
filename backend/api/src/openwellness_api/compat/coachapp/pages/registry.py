@@ -42,6 +42,7 @@ from .studies.slot2_b import MY_ACTIVITY_KEY, MyActivityPageController
 from .studies.slot3_a import OPT_TO_MOVE_KEY, OptToMovePageController
 from .studies.slot3_b import FIT_FOR_SURGERY_KEY, FitForSurgeryPageController
 from .studies.uofk import UOfKPageController
+from .studies.wells import WellsPageController
 
 __all__ = ["PORTED", "STUDY_KEYS", "clear_cache", "controller_for", "study_ids"]
 
@@ -82,6 +83,8 @@ PORTED["prove"] = ProvePageController
 PORTED["uOfK"] = UOfKPageController
 # D-26 overflow (11-22): studies/fit_for_treatment.py.
 PORTED["fitForTreatment"] = FitForTreatmentPageController
+# D-26 overflow (11-23): studies/wells.py and studies/wells_view.py (its WELLS_KEY is "wells").
+PORTED["wells"] = WellsPageController
 
 
 @functools.cache

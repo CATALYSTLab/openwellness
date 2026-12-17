@@ -5,7 +5,9 @@ The default fixture value maps every study key frame's ``PageController
 .forStudy`` reads to an id no seeded study has, so every seeded study gets
 the base controller, as frame answers a study with no controller
 (``api/server/models/pages/pageController.js:80``). ``WELLS_ID`` is the
-id under ``wellsId``: wells is not ported yet, so it too gets the base.
+id under ``wellsId``: wells is ported (11-23), so it gets
+``WellsPageController``; tests that need a base-controller study under that
+id patch ``registry.PORTED``.
 """
 
 from __future__ import annotations
