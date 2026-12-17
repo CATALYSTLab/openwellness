@@ -46,6 +46,7 @@ names is the first failing read in that order. Every read only reads.
 from __future__ import annotations
 
 import math
+from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar, Final
 
 from .....event_handlers.hapi import js_string
@@ -55,12 +56,25 @@ from ..components import Button, Table, TableHeader, TableRow, js_truthy
 from ..controller import PageController
 from ..couch import js_string_key
 from ..link import Link
-from ..moment import end_of_day, end_of_isoweek, format_moment, from_value, js_to_number, start_of_day, start_of_isoweek, tz_parse, add_days
+from ..moment import (
+    add_days,
+    end_of_day,
+    end_of_isoweek,
+    format_moment,
+    from_unix,
+    from_value,
+    in_zone,
+    js_to_number,
+    start_of_day,
+    start_of_isoweek,
+    tz_parse,
+)
 from ..page_data import PageData, js_parse_int, js_prop
 from ..page_view import PageView
 from . import (
     PageInputError,
     call_page_method,
+    daily_controls,
     js_div,
     js_list,
     js_round,
@@ -69,6 +83,7 @@ from . import (
     moment_input,
     ms_to_seconds,
     page_method,
+    participant_tz,
     sum_field,
 )
 
@@ -93,6 +108,14 @@ _GOAL_FIELDS: Final[dict[str, str]] = {
     "inactive": "inactiveMinutes",
     "stress": "stressRating",
 }
+
+
+# ukPageView.js 683-691: DailyControl.types, in orderedTypes' order.
+_SUMMARY: Final = "Summary"
+_NUTRITION: Final = "Nutrition"
+_ACTIVITY: Final = "Activity"
+_SLEEP: Final = "Sleep"
+_STRESS: Final = "Stress"
 
 
 # --------------------------------------------------------------------------- #
@@ -156,6 +179,20 @@ def _has_key(value: Any, key: str) -> bool:
     if not isinstance(value, dict):
         raise TypeError(f"Cannot use 'in' operator to search for '{key}'")
     return key in value
+
+
+def _is_member_of(admin: Any, group: str) -> bool:
+    """``admin.isMemberOf(group)`` (``admin.js`` 113-117): ``this.groups.hasOwnProperty(group)``.
+
+    ``input.admin`` is ``credentials.roles.admin``; with none, or with no
+    ``groups`` object, frame throws ``TypeError``.
+    """
+    if admin is None or admin is MISSING:
+        raise TypeError(f"Cannot read properties of {js_string(admin)} (reading 'isMemberOf')")
+    groups = js_prop(admin, "groups")
+    if groups is None or groups is MISSING:
+        raise TypeError(f"Cannot read properties of {js_string(groups)} (reading 'hasOwnProperty')")
+    return isinstance(groups, dict) and group in groups
 
 
 # --------------------------------------------------------------------------- #
@@ -625,6 +662,29 @@ class UOfKPageData(PageData):
             inputs.append({**day_input, "startDate": start, "endDate": end})
         return inputs
 
+    def _fetch_daily_summary(self) -> None:
+        """``_fetchDailySummary`` (485-503): a row per day of ``datesByDay``, then the parent's reads."""
+        summary: list[UOfKPageData] = []
+        for day_input in self._day_inputs():
+            row = type(self)(day_input)
+            summary.append(row)
+            row._fetch_daily_summary_row()
+        self.data_by_id["dailySummary"] = summary
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_goals()
+
+    def _fetch_daily_summary_row(self) -> None:
+        """``_fetchDailySummaryRow`` (511-522); the weights are read and never shown."""
+        self.fetch_weights()
+        self.fetch_user_foods()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        self.fetch_user_stress()
+        self.fetch_user_sleep()
+        self.fetch_fitbit_sleep_sessions()
+        self.fetch_sessions()
 
 # --------------------------------------------------------------------------- #
 # UKPageView (ukPageView.js)
@@ -747,6 +807,108 @@ class UOfKPageView(PageView):
                     ]
                 )
         return TableRow(displayed, [link])
+
+    # ------------------------------------------------------------ daily pages
+
+    def _generate_daily_summary(self) -> list[Any]:
+        """``_generateDailySummary`` (35-45)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_SUMMARY))
+        content.append(self.generate_daily_summary_table())
+        self.content = content
+        return self.content
+
+    # SUMMARY
+
+    def generate_daily_summary_table(self) -> dict[str, Any]:
+        """``generateDailySummaryTable`` (230-322): the columns follow the group, then the admin's groups.
+
+        Neither CV (2) nor SS (1): an ``mbcAssessor`` admin also sees
+        saturated fat; ``admin.isMemberOf`` throws with no admin.
+        """
+        data = self.data
+        days = data.data_by_id["dailySummary"]
+        rows: list[Any] = []
+        group = data.group
+        if js_strict_eq(group, 2):
+            rows.append(TableHeader(["Date", "F&V", "MVPA", "Inactive Mins", "Inactive %"]))
+            for datum in days:
+                rows.append(
+                    TableRow(
+                        [
+                            datum.formatted_start_date,
+                            datum.totalfv_credit,
+                            datum.total_mvpa_minutes,
+                            datum.total_inactive_minutes,
+                            "-",
+                        ]
+                    )
+                )
+        elif js_strict_eq(group, 1):
+            rows.append(TableHeader(["Date", "Avg Sleep", "Sleep Goal", "Relax. Ex.", "Avg Stress Rating"]))
+            for datum in days:
+                rows.append(
+                    TableRow(
+                        [
+                            datum.formatted_start_date,
+                            datum.avgsleep,
+                            datum.fetch_goal_for("sleep"),
+                            datum.total_manage,
+                            datum.avg_stress,
+                        ]
+                    )
+                )
+        elif _is_member_of(data.admin, "mbcAssessor"):
+            rows.append(
+                TableHeader(
+                    ["Date", "F&V", "Calories", "Sat Fat Grams", "Fat Grams", "MVPA", "Avg Sleep", "Avg Stress Rating"]
+                )
+            )
+            for datum in days:
+                rows.append(
+                    TableRow(
+                        [
+                            datum.formatted_start_date,
+                            datum.totalfv_credit,
+                            datum.totalcalories,
+                            js_add(datum.totalsatfat, " g"),
+                            js_add(datum.totalfat, " g"),
+                            datum.total_mvpa_minutes,
+                            datum.avgsleep,
+                            datum.avg_stress,
+                        ]
+                    )
+                )
+        else:
+            rows.append(TableHeader(["Date", "F&V", "Calories", "Fat Grams", "MVPA", "Avg Sleep", "Avg Stress Rating"]))
+            for datum in days:
+                rows.append(
+                    TableRow(
+                        [
+                            datum.formatted_start_date,
+                            datum.totalfv_credit,
+                            datum.totalcalories,
+                            js_add(datum.totalfat, " g"),
+                            datum.total_mvpa_minutes,
+                            datum.avgsleep,
+                            datum.avg_stress,
+                        ]
+                    )
+                )
+        title = js_add(js_add("Week ", data.week), " - Day by Day Summary")
+        return Table(title, rows).generate_displayed()
+
+    def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
+        """``generateTabbedControls`` (656-659) over uOfK's ``DailyControl`` (676-754)."""
+        data = self.data
+        tabs = (
+            (_SUMMARY, data.daily_summary_page_id),
+            (_NUTRITION, data.daily_nutrition_page_id),
+            (_ACTIVITY, data.daily_activity_page_id),
+            (_SLEEP, data.daily_sleep_page_id),
+            (_STRESS, data.daily_stress_page_id),
+        )
+        return daily_controls(data, current, tabs)
 
     def generate_start_intervention_button(self) -> Button:
         """``generateStartInterventionButton`` (633-637): links ``startIntervention``."""
