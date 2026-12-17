@@ -183,21 +183,20 @@ def test_every_study_key_not_ported_gets_the_base_controller() -> None:
         assert controller.study_id == study_id
 
 
-def test_slot_1_2_and_3_keys_are_ported_and_nothing_else_is_assumed() -> None:
+def test_slot_1_2_and_3_keys_are_ported() -> None:
+    # The PORTED set beyond the slots is the overflow plans' test
+    # (test_pages_prove.py, 11-21).
     from openwellness_api.compat.coachapp.pages import registry
 
-    assert set(registry.PORTED) == {
+    assert {
         "evo",
         "stellar",
         "fitToThriveMind",
         "myActivity",
         "optToMove",
         "fitForSurgery",
-    }
+    } <= set(registry.PORTED)
     assert set(registry.PORTED) <= {name for name, _ in registry.STUDY_KEYS}
-    unported = [name for name, _ in registry.STUDY_KEYS if name not in registry.PORTED]
-    # cpap (accept-base) and the six D26_OVERFLOW keys.
-    assert len(unported) == 7
 
 
 def test_controller_for_gives_opt_to_move_its_controller() -> None:

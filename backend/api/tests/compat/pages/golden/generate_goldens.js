@@ -666,6 +666,10 @@ async function main () {
     averageSymptomRating: attempt(() => nullSurvey.averageSymptomRating)
   }
   write('fitForSurgery_getters.json', f4sGetters)
+
+  // 8. D-26 overflow (11-21): prove. pages() for its controller.
+  const PAPageController = require(path.join(pagesDir, 'prove', 'paPageController.js'))
+  write('pages_links_prove.json', new PAPageController(studyId).pages())
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })
