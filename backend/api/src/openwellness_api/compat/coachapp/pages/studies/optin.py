@@ -156,6 +156,21 @@ class OptinPageData(EvoPageData):
             rows.append(({**day_input, "startDate": start, "endDate": end}, day))
         return rows
 
+    def _fetch_daily_nutrition(self) -> None:
+        """``_fetchDailyNutrition`` (249-269): the window's foods and weights, and a chart row per day."""
+        self.fetch_user_settings()
+        self.fetch_conditions()
+        self.fetch_goals()
+        self.fetch_user_foods()
+        self.fetch_participant()
+        self.fetch_weights()
+        chart: list[OptinPageData] = []
+        for row_input, _day in self._day_rows(self.fetch_inputs()):
+            datum = type(self)(row_input)
+            chart.append(datum)
+            datum._fetch_daily_nutrition_charts_daily_data()
+        self.data_by_id["dailyNutritionChart"] = chart
+
     def _fetch_daily_summary(self) -> None:
         """``_fetchDailySummary`` (274-296): a nutrition and an activity row per day, then the parent."""
         nutrition: list[OptinPageData] = []
@@ -230,6 +245,53 @@ class OptinPageView(EvoPageView):
     """
 
     data: OptinPageData
+
+    def generate_daily_nutrition_details_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionDetailsTable`` (106-125): evo's without ``Starting Weight``.
+
+        ``latestWeight`` is the weight object (or -1), so the differences
+        read ``NaN`` whenever a weight exists.
+        """
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["Wt Goal", "Tot Wt Lost", "Wt Loss To Go", "Cal Goal", "Fat Goal"]),
+            TableRow(
+                [
+                    js_add(data.goal_weight, " lbs"),
+                    js_add(js_sub(data.latest_weight, data.start_weight), " lbs"),
+                    js_add(js_sub(data.latest_weight, data.goal_weight), " lbs"),
+                    js_add(data.goal_calories, " cals"),
+                    js_add(data.goal_fat, " g"),
+                ]
+            ),
+        ]
+        title = js_add(js_add(js_add(js_add("Week ", data.week), " Details ("), data.date_range()), ")")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_nutrition_meals_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionMealsTable`` (130-157): ``No Food``, or one row per food, no zone."""
+        data = self.data
+        foods = js_list(data.field("foods"))
+        rows: list[Any] = []
+        if len(foods) == 0:
+            rows.append(TableRow(["No Food", "", "", "", "", ""]))
+        else:
+            rows.append(TableHeader(["Day & Date", "Time", "Food", "Calories", "Fat Grams"]))
+            for food in foods:
+                eaten_at = js_prop(food, "eatenAt")
+                rows.append(
+                    TableRow(
+                        [
+                            data.format_date("dddd L", eaten_at),
+                            data.format_date("hh:mm a", eaten_at),
+                            js_prop(food, "name"),
+                            js_add(js_parse_int(js_prop(food, "calories")), " cal"),
+                            js_add(js_parse_int(js_prop(food, "fat")), " g"),
+                        ]
+                    )
+                )
+        title = js_add(js_add("Week ", data.week), " Meals by Day")
+        return Table(title, rows).generate_displayed()
 
     def generate_daily_summary_nutrition_table(self) -> dict[str, Any]:
         """``generateDailySummaryNutritionTable`` (279-303): evo's with ``Weight Type``."""
