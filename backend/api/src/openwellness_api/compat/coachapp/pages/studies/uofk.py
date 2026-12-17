@@ -117,6 +117,9 @@ _ACTIVITY: Final = "Activity"
 _SLEEP: Final = "Sleep"
 _STRESS: Final = "Stress"
 
+# ukPageView.js 597-608: a Session's sessionType -> its name.
+_SESSION_TYPES: Final[tuple[tuple[int, str], ...]] = ((0, "Relax"), (1, "Meditate"), (2, "Imagine"))
+
 
 # --------------------------------------------------------------------------- #
 # JavaScript helpers
@@ -764,6 +767,16 @@ class UOfKPageData(PageData):
         self.fetch_user_sleep()
         self.fetch_fitbit_sleep_sessions()
 
+    def _fetch_daily_stress(self) -> None:
+        """``_fetchDailyStress`` (628-645); its day loop builds no row."""
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_goals()
+        self.fetch_user_stress()
+        self.fetch_sessions()
+
+
 # --------------------------------------------------------------------------- #
 # UKPageView (ukPageView.js)
 # --------------------------------------------------------------------------- #
@@ -920,6 +933,16 @@ class UOfKPageView(PageView):
         content.extend(self.generate_tabbed_controls(_SLEEP))
         content.append(self.generate_daily_sleep_details_table())
         content.append(self.generate_daily_sleep_sessions_table())
+        self.content = content
+        return self.content
+
+    def _generate_daily_stress(self) -> list[Any]:
+        """``_generateDailyStress`` (85-97)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_STRESS))
+        content.append(self.generate_daily_stress_details_table())
+        content.append(self.generate_daily_stress_sessions_table())
+        content.append(self.generate_daily_relax_ex_sessions_table())
         self.content = content
         return self.content
 
@@ -1173,6 +1196,72 @@ class UOfKPageView(PageView):
                         )
                     )
         return Table(self._titled("Sessions"), rows).generate_displayed()
+
+    # STRESS
+
+    def generate_daily_stress_details_table(self) -> dict[str, Any]:
+        """``generateDailyStressDetailsTable`` (535-554)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["Relax. Ex. Goal", "Stress Goal", "Min Stress", "Max Stress", "Avg Stress"]),
+            TableRow(
+                [
+                    data.fetch_goal_for("relaxation"),
+                    data.fetch_goal_for("stress"),
+                    data.min_stress,
+                    data.max_stress,
+                    data.avg_stress,
+                ]
+            ),
+        ]
+        return Table(self._titled("Details"), rows).generate_displayed()
+
+    def generate_daily_stress_sessions_table(self) -> dict[str, Any]:
+        """``generateDailyStressSessionsTable`` (556-578): a row per rating, ``LT`` of ``createdAt`` (local)."""
+        data = self.data
+        rows: list[Any] = [TableHeader(["Date", "Time", "Rating"])]
+        stress = data.field("user_stress")
+        if js_strict_eq(js_prop(stress, "length"), 0):
+            rows.append(TableRow(["No Stress Data", "", "", ""]))
+        else:
+            for record in js_list(stress):
+                rows.append(
+                    TableRow(
+                        [
+                            js_prop(record, "stressDate"),
+                            data.format_date("LT", js_prop(record, "createdAt")),
+                            js_prop(record, "rating"),
+                        ]
+                    )
+                )
+        return Table(self._titled("Session Ratings"), rows).generate_displayed()
+
+    def generate_daily_relax_ex_sessions_table(self) -> dict[str, Any]:
+        """``generateDailyRelaxExSessionsTable`` (580-619): the sessions holding a ``sessionType`` key.
+
+        Types 0, 1 and 2 are Relax, Meditate and Imagine; any other is ``-``.
+        With sessions but none typed, the table has its header only.
+        """
+        data = self.data
+        rows: list[Any] = [TableHeader(["Date & Time", "Name", "Duration"])]
+        sessions = data.field("sessions")
+        if js_strict_eq(js_prop(sessions, "length"), 0):
+            rows.append(TableRow(["No Stress Managment Data", "", "", ""]))
+        else:
+            for session in js_list(sessions):
+                if _has_key(session, "sessionType"):
+                    kind = js_prop(session, "sessionType")
+                    name = next((label for value, label in _SESSION_TYPES if js_strict_eq(kind, value)), "-")
+                    rows.append(
+                        TableRow(
+                            [
+                                data.format_date("LT", js_div(js_prop(session, "timeStartInMS"), 1000)),
+                                name,
+                                data.convert_to_duration(js_div(js_prop(session, "durationInMS"), 1000)),
+                            ]
+                        )
+                    )
+        return Table(self._titled("All Sessions"), rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
         """``generateTabbedControls`` (656-659) over uOfK's ``DailyControl`` (676-754)."""

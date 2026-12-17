@@ -1,0 +1,170 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Condition",
+          "Incentive Earned"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "U100",
+          "CV",
+          10
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Sleep",
+    "_links": [
+      {
+        "rel": "Sleep",
+        "action": "GET",
+        "href": "/pages/dailySleep?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Stress",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyStress?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Relax. Ex. Goal",
+          "Stress Goal",
+          "Min Stress",
+          "Max Stress",
+          "Avg Stress"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          3,
+          4,
+          3,
+          6,
+          5
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Session Ratings (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Time",
+          "Rating"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-03",
+          "8:00 PM",
+          3
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-06",
+          "9:15 PM",
+          6
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 All Sessions (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date & Time",
+          "Name",
+          "Duration"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "9:00 PM",
+          "Relax",
+          "10 mins 5 secs"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "7:30 AM",
+          "Imagine",
+          "15 mins 0 secs"
+        ]
+      }
+    ]
+  }
+]
