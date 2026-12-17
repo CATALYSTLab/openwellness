@@ -44,6 +44,8 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `fitForSurgery_getters.json` (11-16) | The Moment-free `fitForSurgeryPageData` getters (`fitForSurgeryPageData.js:36-361`: the `maPageData` ones, `isSelfSelected`, `stepsBasedOn`, `stepsGoalOn`, `symptomRatingOn`, `goalTypeOn`, `numSurveys`, `averageSymptomRating`, `averageDailySteps`, `combinedSteps`) over four fixed sets with no activity (`f4sCases`: empty, full, seven days, odd values) and a `null` survey. `daysGoalMet` and `dateRangeArr` always call Moment and are tested by hand in `test_pages_slot3.py`. |
 | `pages_links_prove.json` (11-21) | `new PAPageController(id).pages()` (`pageController.js:107-122`) over `paPageData`'s `pageIDs` (section 8). |
 | `prove_getters.json` (11-21) | The Moment-free `paPageData` getters (`paPageData.js:28-280`: `calories`, `fat`, `protein`, `condition`, `group`, `goalHighIntensity`, `goalLowIntensity`, `highIntensityMinutes`, `lowIntensityMinutes`, `numSessions`, `shouldCall`, `totalConfirmedMinutes`, `totalConfirmedSteps`, `totalMinutes`, `totalSteps`, `wave`, `weight`, `weightType`, `weightDelta`, and the base `goalMinutes` and `fetchGoalFor`) over five fixed sets (`paCases`: empty, full, string values, unknown values, surveys never fetched). A survey is a plain object holding `highIntensityMins`; the `PASessionSurvey` getters are tested by hand in `test_pages_prove.py`. A thrown error is recorded as its class name. |
+| `pages_links_uOfK.json` (11-22) | `new UKPageController(id).pages()` (`pageController.js:107-122`) over `ukPageData`'s `pageIDs` (section 9). |
+| `uOfK_getters.json` (11-22) | The Moment-free `ukPageData` getters and helpers (`ukPageData.js:36-399`: `totalcalories`, `totalfat`, `totalsatfat`, `weight`, `weightDelta`, `condition`, `group`, `daysLogged`, `lowfruit`, `highfruit`, `avgfruit`, `avgFoodLogged`, `totalInactiveMinutes`, `inactiveHigh`, `inactiveLow`, `lowsleep`, `highsleep`, `avgsleep`, `totalsleep`, `totalManage`, `inactivePercentGoals`, `inacvtiveAverage`, `totalfvCredit`, `avgStress`, `minStress`, `maxStress`, and `fetchGoalFor`, `minsToString`, `convertToDuration`) over four fixed sets (`ukCases`: empty, full, string and null values, unknown values). A thrown error is recorded as its class name. |
 
 ## Derived by hand
 
@@ -645,3 +647,47 @@ kg Thu 12-05 (`92.5 * 2.2046` = 203.9255 lbs).
 Not ported: `paData.js` and the eight row classes (`paSession*`,
 `paFood*`, `paDailyActivity*`, `paDailyNutrition*`). Nothing in frame's
 pages path requires them (only one another), so no page id reaches them.
+
+## D-26 overflow: uOfK (11-22)
+
+`api/server/models/pages/uOfK/` (`ukPageController.js`, `ukPageData.js`,
+`ukPageView.js`). Zone, UserSettings start (Mon 2019-11-25) and the window
+are as for the slots: weekly `2019-12-02` to `2019-12-15`, daily pages
+`2019-12-02` to `2019-12-08`. Fixture `seed_uofk` in `test_pages_uofk.py`:
+U100, `tz` `America/New_York`. Conditions (`appGroup`, `weightDelta`): week
+2 (1, -1.5), week 3 (2, -2.25), week 4 (2, 0.5) by default, so the latest
+condition of either window is `CV` (2). Goals: Mon 12-02 09:00 (`activity`
+`"150"`, F&V 5, sleep 420, relaxation 3, inactive 600, stress 4, reward
+10) and Tue 12-10 09:00 (`"180"`, 6, 450, 4, 550, 3, reward `null`).
+Foods (`FOODS`, F&V credit): Oatmeal Tue 12-03 12:30 (4), Salad Thu 12-05
+08:15 (5), Apple Sun 12-08 23:59:59, the first week's last second (6),
+Pasta Wed 12-11 19:00 (1), Banana Fri 12-13 10:00 (2). Fitbit records
+(`FITBIT`, sedentary, lightly, fairly, very): fr1 Tue 12-03 (600, 100, 20,
+10), fr2 Thu 12-05 (500, 50, 30, 20), fr3 Tue 12-10 (700, 60, 25, 15).
+Activities (`ACTIVITIES`, MET, MVPA): act1 Wed 12-04 07:00 (4, 30), act2
+Sat 12-07 10:00 (2, 15), act3 Tue 12-10 18:00 (3.5, 45). Outside: Cake,
+fr4 and act4 at the window's end + 1, and Soup, another owner's, inside
+the window.
+
+- `uOfK_weekly.json` (the tracer, derived by hand before the port ran).
+  `_fetchWeekly` (`ukPageData.js` 427-447) makes a row per iso week: Mon
+  12-02 to Sun 12-08 23:59:59 and Mon 12-09 to Sun 12-15 23:59:59. The
+  participant table (`ukPageView.js` 115-132): `CV`, so no Start
+  Intervention button; Incentive Earned is the latest goal's
+  `rewardEarned`, and the whole window's latest goal (Tue 12-10) has
+  `null`, so `-`. The CV columns (139-184), each row (191-226):
+  - week 2: logged 4 (`combinedActivity`: fr1, fr2, act1, act2); F&V low 4
+    and high 6 (Apple at the row's last second is in); MVPA 30 + 50
+    (Fitbit fairly + very) + 30 (act1; act2's MET 2 is under 3) = 110;
+    goal `parseInt("150")`; inactive high `floor(600 / 130)` = 4 and
+    `floor(500 / 100)` = 5, so 5; inactive low 0 (frame's min starts at 0).
+  - week 3: logged 2 (fr3, act3); F&V 1 and 2; MVPA 40 + 45 = 85; goal
+    `parseInt("180")`; inactive high `floor(700 / 100)` = 7; low 0.
+  - Cake, fr4, act4 and Soup appear nowhere. Each row links `dailySummary`
+    over its own week.
+
+  The golden is tied to the seeded window by two tests: one asserts every
+  row behind the totals lies inside the window (the outside rows at its
+  end + 1) and that each week's cells equal the totals of the seeded rows
+  in that week, all non-zero; the other seeds the same rows two weeks
+  later and gets a different body with every total 0.

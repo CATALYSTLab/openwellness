@@ -40,6 +40,7 @@ from .studies.slot2_a import FITTOTHRIVEMIND_KEY, FitToThriveMindPageController
 from .studies.slot2_b import MY_ACTIVITY_KEY, MyActivityPageController
 from .studies.slot3_a import OPT_TO_MOVE_KEY, OptToMovePageController
 from .studies.slot3_b import FIT_FOR_SURGERY_KEY, FitForSurgeryPageController
+from .studies.uofk import UOfKPageController
 
 __all__ = ["PORTED", "STUDY_KEYS", "clear_cache", "controller_for", "study_ids"]
 
@@ -76,6 +77,8 @@ PORTED[OPT_TO_MOVE_KEY] = OptToMovePageController
 PORTED[FIT_FOR_SURGERY_KEY] = FitForSurgeryPageController
 # D-26 overflow (11-21): studies/prove.py (its PROVE_KEY is "prove").
 PORTED["prove"] = ProvePageController
+# D-26 overflow (11-22): studies/uofk.py (its UOFK_KEY is "uOfK").
+PORTED["uOfK"] = UOfKPageController
 
 
 @functools.cache
