@@ -41,6 +41,8 @@ What every study PageData and PageView does the same way lives here:
   defines with its own tabs;
 * JavaScript arithmetic on page values: :func:`js_sub`, :func:`js_div`,
   :func:`js_round`, :func:`js_number`, :func:`js_floor`, :func:`js_mod`;
+* :func:`js_in`: ``key in value`` (moved here from :mod:`.slot1_b` in 11-24,
+  which smarter calls too);
 * :func:`add_minutes`: ``moment.add(n, 'minutes')`` (moved here from
   :mod:`.uofk` in 11-23, which wells calls too).
 """
@@ -67,6 +69,7 @@ __all__ = [
     "daily_controls",
     "js_div",
     "js_floor",
+    "js_in",
     "js_list",
     "js_mod",
     "js_number",
@@ -114,6 +117,19 @@ def js_strict_eq(left: Any, right: Any) -> bool:
     if left is None or left is MISSING or right is None or right is MISSING:
         return left is right
     return left is right
+
+
+def js_in(key: str, value: Any) -> bool:
+    """JavaScript's ``key in value``: ``TypeError`` unless ``value`` is an object.
+
+    Moved here from :mod:`.slot1_b` in 11-24 (stellar's ``condition(type)``
+    and smarter's ``appGroup()`` both test ``key in latestCondition``).
+    """
+    if isinstance(value, dict):
+        return key in value or key in getattr(value, "js_getters", {})
+    if isinstance(value, list):
+        return key == "length" or (key.isdigit() and int(key) < len(value))
+    raise TypeError(f"Cannot use 'in' operator to search for '{key}'")
 
 
 def js_list(value: Any) -> list[Any]:

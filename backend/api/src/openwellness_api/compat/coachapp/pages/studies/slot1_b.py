@@ -89,6 +89,7 @@ from . import (
     call_page_method,
     daily_controls,
     js_div,
+    js_in,
     js_list,
     js_number,
     js_round,
@@ -156,15 +157,6 @@ def cigarettes_between(deps: CompatDeps, owner: Any, start: Any, end: Any) -> li
     """``Cigarette.fetch(owner, start, end)`` (``stellar/cigarette.js`` 32-35): raw rows."""
     params = {"owner": js_string_key(owner), "start": start, "end": end}
     return n1ql_rows(deps, "N1QL_CIGARETTES", N1QL_CIGARETTES, params)
-
-
-def _js_in(key: str, value: Any) -> bool:
-    """JavaScript's ``key in value``: ``TypeError`` unless ``value`` is an object."""
-    if isinstance(value, dict):
-        return key in value or key in getattr(value, "js_getters", {})
-    if isinstance(value, list):
-        return key == "length" or (key.isdigit() and int(key) < len(value))
-    raise TypeError(f"Cannot use 'in' operator to search for '{key}'")
 
 
 def _js_values(value: Any) -> list[Any]:
@@ -310,7 +302,7 @@ class StellarPageData(PageData):
         if js_truthy(latest):
             for wanted, key in _CONDITION_KEYS:
                 if js_strict_eq(type_, wanted):
-                    if _js_in(key, latest):
+                    if js_in(key, latest):
                         return js_prop(latest, key)
                     break
         elif latest is None:
