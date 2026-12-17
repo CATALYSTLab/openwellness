@@ -153,6 +153,19 @@ SURVEYS: tuple[tuple[str, str, int, int, int, int], ...] = (
 
 WELLS_NAPS_PID = "5dd0c0ffee0000000000c005"
 WELLS_NO_PARTICIPANT_PID = "5dd0c0ffee0000000000c006"
+# The participants page (now's iso week, Mon 2026-11-30 to Sun 2026-12-06).
+WELLS_ROSTER_PID = "5dd0c0ffee0000000000c007"  # W200: settings from Mon 2026-11-09, week 4
+WELLS_ROSTER_NEW_PID = "5dd0c0ffee0000000000c008"  # W201: settings from this Monday, week 1
+WELLS_OTHER_STUDY_PID = "5dd0c0ffee0000000000c009"  # X900, uOfK (T-11-71)
+OTHER_STUDY_ID = "5e18d28056983e03dfa15307"  # uOfKId in tests/compat/pages/conftest.py
+ROSTER_START = int(datetime(2026, 11, 9, tzinfo=ZONE).timestamp())
+ROSTER_NEW_START = int(datetime(2026, 11, 30, tzinfo=ZONE).timestamp())
+# W200's conditions: (week, appGroup). The page's window is weeks 4 to 5
+# (UserSettings.calculateWeekNumber of Mon 11-30 00:00 and Sun 12-06
+# 23:59:59.999); week 5's appGroup 2 is the latest. Weeks 3 and 6 lie just
+# outside it and must not count.
+ROSTER_CONDITIONS: tuple[tuple[int, int], ...] = ((4, 1), (5, 2))
+ROSTER_CONDITIONS_OUTSIDE: tuple[tuple[int, int], ...] = ((3, 3), (6, 0))
 
 
 @pytest.fixture(autouse=True)
@@ -399,6 +412,28 @@ def seed_wells_naps(db: Any, bucket: FakeBucket, cluster: FakeCluster) -> None:
         bucket, cluster, WELLS_NAPS_PID, f"nap-{WELLS_NAPS_PID}", ymd(1), 0,
         isMainSleep=False, startTime="2019-12-03T13:00:00.000", timeInBed=60, minutesAsleep=50,
     )
+
+
+def seed_roster(db: Any, bucket: FakeBucket, cluster: FakeCluster, *, shift_weeks: int = 0) -> None:
+    """The participants page: W200 and W201 in wells, golden/README.md.
+
+    ``shift_weeks`` moves W200's conditions by that many weeks.
+    """
+    coach = ObjectId()
+    db["admins"].insert_one({"_id": coach, "name": {"first": "Ada", "last": "Lovelace"}})
+    seed_study_participant(db, WELLS_ROSTER_PID, participantNumber="W200", assignedCoachId=coach)
+    seed_settings(cluster, WELLS_ROSTER_PID, ROSTER_START, ROSTER_START)
+    for week, group in (*ROSTER_CONDITIONS, *ROSTER_CONDITIONS_OUTSIDE):
+        seed_condition(bucket, WELLS_ROSTER_PID, week + shift_weeks, appGroup=group)
+    seed_study_participant(db, WELLS_ROSTER_NEW_PID, participantNumber="W201")
+    seed_settings(cluster, WELLS_ROSTER_NEW_PID, ROSTER_NEW_START, ROSTER_NEW_START)
+
+
+def seed_other_study(db: Any, bucket: FakeBucket, cluster: FakeCluster) -> None:
+    """X900: a uOfK participant with settings and a condition in the window (T-11-71)."""
+    seed_study_participant(db, WELLS_OTHER_STUDY_PID, OTHER_STUDY_ID, participantNumber="X900")
+    seed_settings(cluster, WELLS_OTHER_STUDY_PID, ROSTER_START, ROSTER_START)
+    seed_condition(bucket, WELLS_OTHER_STUDY_PID, 4, appGroup=1)
 
 
 # --------------------------------------------------------------------------- #
@@ -904,6 +939,8 @@ READ_ONLY_PAGES: list[tuple[str, str]] = [
     ("dailyActivity", f"owner={WELLS_PID}&{WEEK_1}"),
     ("dailyNutrition", f"owner={WELLS_PID}&{WEEK_1}"),
     ("dailySleep", f"owner={WELLS_PID}&{WEEK_1}"),
+    ("info", f"owner={WELLS_PID}"),
+    ("participants", f"studyId={WELLS_ID}"),
 ]
 
 
@@ -914,6 +951,7 @@ def test_wells_page_reads_only_read(
     # and the Mongo collections are unchanged (the auth session aside).
     bucket, cluster = couch
     seed_wells(frame_db, bucket, cluster)
+    seed_roster(frame_db, bucket, cluster)
     headers = {"Authorization": frame_seed.root_session()}
     before = {name: list(frame_db[name].find()) for name in frame_db.list_collection_names()}
 
@@ -925,3 +963,193 @@ def test_wells_page_reads_only_read(
     assert all(statement.lstrip().upper().startswith("SELECT") for statement, _ in cluster.calls)
     after = {name: list(frame_db[name].find()) for name in frame_db.list_collection_names()}
     assert {k: v for k, v in after.items() if k != "sessions"} == {k: v for k, v in before.items() if k != "sessions"}
+
+
+
+# --------------------------------------------------------------------------- #
+# info
+# --------------------------------------------------------------------------- #
+
+
+def test_wells_info_answers_frames_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_wells(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "info", f"owner={WELLS_PID}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("wells_info.json")
+
+
+def test_wells_info_with_no_user_or_coach_is_d12s_page_view_400(
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    # pageView.js 128-170 reads user.location and coach.name: W101 has neither.
+    _, cluster = couch
+    seed_wells_empty(frame_db, cluster)
+
+    resp = get_page(client, frame_seed, "info", f"owner={WELLS_EMPTY_PID}")
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_view error=TypeError record={WELLS_ID}"
+    ]
+
+
+# --------------------------------------------------------------------------- #
+# participants
+# --------------------------------------------------------------------------- #
+
+
+def test_wells_participants_answers_frames_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_roster(frame_db, bucket, cluster)
+    seed_other_study(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "participants", f"studyId={WELLS_ID}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("wells_participants.json")
+
+
+def test_wells_participants_lists_only_the_requested_study(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # T-11-71: another study's participant (X900, uOfK) is never listed.
+    bucket, cluster = couch
+    seed_roster(frame_db, bucket, cluster)
+    seed_other_study(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "participants", f"studyId={WELLS_ID}")
+
+    assert resp.status_code == 200, resp.text
+    numbers = [row["content"][0] for row in resp.json()[0]["content"][1:]]
+    assert numbers == ["W200", "W201"]
+    assert WELLS_OTHER_STUDY_PID not in resp.text
+    assert "X900" not in resp.text
+
+
+def test_wells_participants_for_a_study_with_none_answers_frames_empty_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_other_study(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, "participants", f"studyId={WELLS_ID}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("wells_participants_empty.json")
+
+
+def _settings_week(start: datetime, compare: datetime) -> int:
+    """UserSettings.calculateWeekNumber (user-settings.js 64-78), independently of the port."""
+    days = int((compare - start).total_seconds() // DAY)
+    divided = math.floor(days / 7 + 0.5)
+    if compare.isoweekday() == 7 and days % 7 == 0:
+        return divided
+    return divided + 1
+
+
+def _roster_cells() -> dict[str, Any]:
+    """W200's cells from the seed constants (wellsPageData.js 61-83, 199-206, 848-877)."""
+    now = fixed_clock().astimezone(ZONE)
+    monday = datetime.combine(now.date() - timedelta(days=now.isoweekday() - 1), datetime.min.time(), ZONE)
+    sunday_end = monday + timedelta(days=7) - timedelta(milliseconds=1)
+    start = datetime.fromtimestamp(ROSTER_START, ZONE)
+    week = math.floor((monday - start) / timedelta(weeks=1)) + 1
+    first, last = _settings_week(start, monday), _settings_week(start, sunday_end)
+    inside = [(w, group) for w, group in ROSTER_CONDITIONS if first <= w <= last]
+    latest_group = max(inside)[1] if inside else None
+    labels = {0: "Screening", 1: "Lifestyle", 2: "Lifestyle + Sleep Ex.", 3: "Failed/Ineligible"}
+    return {
+        "monday": monday,
+        "window": (first, last),
+        "week": week,
+        "condition": labels[latest_group] if latest_group is not None else "No Condition",
+    }
+
+
+def test_wells_participants_golden_covers_the_seeded_window() -> None:
+    # 1. The rows behind W200's cells lie inside the page's window (now's iso
+    #    week, weeks 4 to 5); the rows that must not count lie just outside it.
+    cells = _roster_cells()
+    assert cells["monday"] == datetime(2026, 11, 30, tzinfo=ZONE)
+    assert cells["window"] == (4, 5)
+    first, last = cells["window"]
+    assert all(first <= week <= last for week, _ in ROSTER_CONDITIONS)
+    assert [week for week, _ in ROSTER_CONDITIONS_OUTSIDE] == [first - 1, last + 1]
+    # 2. The golden's cells are what those rows give: week 4 from the
+    #    settings, the latest condition in the window (week 5, appGroup 2).
+    assert (cells["week"], cells["condition"]) == (4, "Lifestyle + Sleep Ex.")
+    row = golden("wells_participants.json")[0]["content"][1]["content"]
+    assert row == ["W200", "Lovelace, Ada", cells["week"], cells["condition"]]
+
+
+def test_wells_participants_with_the_seed_moved_out_of_the_window_differs(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # W200's conditions three weeks later (7, 8 and 6, 9): none is in weeks 4 to 5.
+    bucket, cluster = couch
+    seed_roster(frame_db, bucket, cluster, shift_weeks=3)
+
+    resp = get_page(client, frame_seed, "participants", f"studyId={WELLS_ID}")
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body != golden("wells_participants.json")
+    row = body[0]["content"][1]["content"]
+    assert row == ["W200", "Lovelace, Ada", 4, "No Condition"]
+
+
+@pytest.mark.parametrize(("page_id", "query"), [("info", f"owner={WELLS_PID}"), ("participants", f"studyId={WELLS_ID}")])
+def test_wells_a_failing_settings_read_is_d12s_400_with_one_line(
+    page_id: str,
+    query: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    from openwellness_api.compat.coachapp.pages import couch as couch_reads
+
+    bucket, cluster = couch
+    seed_wells(frame_db, bucket, cluster)
+    seed_roster(frame_db, bucket, cluster)
+    original = cluster.query
+
+    def failing(statement: str, options: Any = None) -> Any:
+        if 'type="UserSettings"' in statement:
+            raise RuntimeError(SECRET)
+        return original(statement, options)
+
+    cluster.query = failing  # type: ignore[method-assign]
+    assert 'type="UserSettings"' in couch_reads.N1QL_USER_SETTINGS
+
+    resp = get_page(client, frame_seed, page_id, query)
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_data error=ReadFailed record={WELLS_ID}"
+    ]
+    assert SECRET not in resp.text
+
+
+def test_wells_has_a_golden_for_each_page_id() -> None:
+    from openwellness_api.compat.coachapp.pages.studies.wells import WellsPageData
+
+    page_ids = list(WellsPageData({}).page_ids)
+    named = {path.stem.removeprefix("wells_") for path in GOLDEN.glob("wells_*.json")}
+    variants = {name for name in named if name.endswith(("_empty", "_screening"))} | {"getters"}
+    assert sorted(named - variants) == sorted(page_ids)
+    assert len(named - variants) == len(page_ids) == 7
