@@ -68,12 +68,17 @@ from ..controller import PageController
 from ..link import Link
 from ..moment import add_days, end_of_isoweek, start_of_isoweek
 from ..page_data import js_prop
-from . import js_in, js_strict_eq
+from . import daily_controls, js_in, js_strict_eq
 from .slot1_b import StellarPageData, StellarPageView
 
 __all__ = ["SMARTER_KEY", "SmarterPageController", "SmarterPageData", "SmarterPageView"]
 
 SMARTER_KEY: Final = "smarter"
+
+# smarterPageView.js 556-571: DailyControl.types, in orderedTypes order.
+_SUMMARY: Final = "Summary"
+_ACTIVITY: Final = "Activity"
+_NUTRITION: Final = "Nutrition"
 
 # smarterPageData.js 152-165: appGroup -> label.
 _APP_GROUPS: Final[tuple[tuple[int, str], ...]] = (
@@ -151,7 +156,21 @@ class SmarterPageData(StellarPageData):
 
 
 class SmarterPageView(StellarPageView):
-    """``smarterPageView`` (``smarterPageView.js``): stellar's with smarter's changes."""
+    """``smarterPageView`` (``smarterPageView.js``): stellar's with smarter's changes.
+
+    Changed: no ``dailySmoking`` page and no Averages table on ``weekly``;
+    the participant information table (179-203), the conditions table
+    (100-123), the weekly table's ``Activity Goal`` header (220), the
+    nutrition details without the protein goal (369-382), the week number in
+    the nutrition and weight titles (``calculateWeekNumber()`` for
+    ``data.week``) and three tabs (549-619). Inherited unchanged, compared
+    line by line with stellar's text: ``generateParticipants`` (132-162), the
+    paging (164-172), ``generateWeekRowFrom`` (238-260), the daily summary
+    table (264-294), the activity tables (298-362), the meals table
+    (387-426), the weight tables (430-500) and the info and participant-list
+    pages (76-95). The meals and weight-log tables read ``participant.tz``
+    per row where stellar reads it once; the bodies are the same.
+    """
 
     data: SmarterPageData
 
@@ -216,6 +235,16 @@ class SmarterPageView(StellarPageView):
         for datum in self.data.data_by_id["weekly"]:
             rows.append(self.generate_week_row_from(datum))
         return Table("Weekly Breakdown", rows).generate_displayed()
+
+    def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
+        """``generateTabbedControls`` (530-533) over smarter's ``DailyControl`` (549-619)."""
+        data = self.data
+        tabs = (
+            (_SUMMARY, data.daily_summary_page_id),
+            (_ACTIVITY, data.daily_activity_page_id),
+            (_NUTRITION, data.daily_nutrition_page_id),
+        )
+        return daily_controls(data, current, tabs)
 
 
 class SmarterPageController(PageController):
