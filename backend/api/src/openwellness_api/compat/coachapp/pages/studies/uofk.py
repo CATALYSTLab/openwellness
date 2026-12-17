@@ -195,6 +195,30 @@ def _is_member_of(admin: Any, group: str) -> bool:
     return isinstance(groups, dict) and group in groups
 
 
+def _add_minutes(moment: datetime | None, minutes: Any) -> datetime | None:
+    """``moment.add(minutes, 'minutes')`` (moment 2.30): an absolute shift on the Moment's zone.
+
+    ``createDuration`` takes ``+minutes`` and the Duration reads
+    ``minute || 0``, so a value whose number is ``NaN`` (``undefined``, a
+    non-numeric string) adds nothing and ``null`` adds 0; an infinite one
+    makes the date invalid (``None``). ``setTime`` truncates the sum.
+    """
+    if moment is None:
+        return None
+    number = js_to_number(minutes)
+    if math.isnan(number):
+        return moment
+    if math.isinf(number):
+        return None
+    instant = moment.astimezone(UTC)
+    epoch_ms = (instant - _EPOCH) // timedelta(milliseconds=1)
+    total = math.trunc(epoch_ms + number * 60000)
+    return (_EPOCH + timedelta(milliseconds=total)).astimezone(moment.tzinfo)
+
+
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+
+
 # --------------------------------------------------------------------------- #
 # UKPageData (ukPageData.js)
 # --------------------------------------------------------------------------- #
@@ -730,6 +754,16 @@ class UOfKPageData(PageData):
         """``_fetchDailyActivityChartsData`` (588-593)."""
         self.fetch_fitbit_records()
 
+    def _fetch_daily_sleep(self) -> None:
+        """``_fetchDailySleep`` (595-618); its day loop builds no row (commented out in frame)."""
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_goals()
+        self.fetch_fitbit_records()
+        self.fetch_user_sleep()
+        self.fetch_fitbit_sleep_sessions()
+
 # --------------------------------------------------------------------------- #
 # UKPageView (ukPageView.js)
 # --------------------------------------------------------------------------- #
@@ -877,6 +911,15 @@ class UOfKPageView(PageView):
         content.extend(self.generate_tabbed_controls(_ACTIVITY))
         content.append(self.generate_daily_activity_details_table())
         content.append(self.generate_daily_activity_sessions_table())
+        self.content = content
+        return self.content
+
+    def _generate_daily_sleep(self) -> list[Any]:
+        """``_generateDailySleep`` (72-82)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_SLEEP))
+        content.append(self.generate_daily_sleep_details_table())
+        content.append(self.generate_daily_sleep_sessions_table())
         self.content = content
         return self.content
 
@@ -1064,6 +1107,72 @@ class UOfKPageView(PageView):
                     )
                 )
         return Table(self._titled("Details"), rows).generate_displayed()
+
+    # SLEEP
+
+    def generate_daily_sleep_details_table(self) -> dict[str, Any]:
+        """``generateDailySleepDetailsTable`` (462-479)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["Sleep Goal", "Sleep Average"]),
+            TableRow([data.fetch_goal_for("sleep"), data.avgsleep]),
+        ]
+        return Table(self._titled("Details"), rows).generate_displayed()
+
+    def generate_daily_sleep_sessions_table(self) -> dict[str, Any]:
+        """``generateDailySleepSessionsTable`` (481-532): manual rows in the participant's zone (UTC if none).
+
+        A FitbitSleep's end is ``Moment(startTime).add(timeInBed,
+        'minutes')``; any other type has no row. ``No Sleep Data`` has four
+        cells under six headers.
+        """
+        data = self.data
+        rows: list[Any] = [TableHeader(["Date", "Time", "Duration", "Mins Awake", "Mins To Sleep", "Type"])]
+        sleeps = data.combined_sleep
+        if len(sleeps) == 0:
+            rows.append(TableRow(["No Sleep Data", "", "", ""]))
+        else:
+            for sleep in sleeps:
+                kind = js_prop(sleep, "type")
+                if js_strict_eq(kind, "UserSleep"):
+                    tz = participant_tz(data)
+                    zone = tz if js_truthy(tz) else "UTC"
+                    in_bed = js_prop(sleep, "inBedTime")
+                    out_of_bed = js_prop(sleep, "outOfBedTime")
+                    start = js_add(format_moment(in_zone(from_unix(in_bed, utc=True), zone), "hh:mm a"), " - ")
+                    end = format_moment(in_zone(from_unix(out_of_bed, utc=True), zone), "hh:mm a")
+                    diff = js_div(js_sub(out_of_bed, in_bed), 60)
+                    rows.append(
+                        TableRow(
+                            [
+                                js_prop(sleep, "sleepDate"),
+                                js_add(start, end),
+                                data.mins_to_string(diff),
+                                data.mins_to_string(js_prop(sleep, "minutesAwoken")),
+                                data.mins_to_string(js_prop(sleep, "minutesToSleep")),
+                                "Manual",
+                            ]
+                        )
+                    )
+                elif js_strict_eq(kind, "FitbitSleep"):
+                    start_time = js_prop(sleep, "startTime")
+                    start = js_add(data.format_time("hh:mm a", start_time), " - ")
+                    end = format_moment(
+                        _add_minutes(from_value(start_time), js_prop(sleep, "timeInBed")), "hh:mm a"
+                    )
+                    rows.append(
+                        TableRow(
+                            [
+                                js_prop(sleep, "dateOfSleep"),
+                                js_add(start, end),
+                                data.mins_to_string(js_prop(sleep, "minutesAsleep")),
+                                data.mins_to_string(js_prop(sleep, "minutesAwake")),
+                                data.mins_to_string(js_prop(sleep, "minutesToFallAsleep")),
+                                "Fitbit",
+                            ]
+                        )
+                    )
+        return Table(self._titled("Sessions"), rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
         """``generateTabbedControls`` (656-659) over uOfK's ``DailyControl`` (676-754)."""

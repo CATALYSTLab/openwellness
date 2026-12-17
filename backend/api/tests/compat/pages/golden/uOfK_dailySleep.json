@@ -1,0 +1,143 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Condition",
+          "Incentive Earned"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "U100",
+          "CV",
+          10
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Sleep",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailySleep?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Stress",
+    "_links": [
+      {
+        "rel": "Stress",
+        "action": "GET",
+        "href": "/pages/dailyStress?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Sleep Goal",
+          "Sleep Average"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          420,
+          "7h 27 m"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Sessions (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Time",
+          "Duration",
+          "Mins Awake",
+          "Mins To Sleep",
+          "Type"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-03",
+          "11:30 pm - 07:15 am",
+          "7h 45m",
+          "0h 12m",
+          "0h 20m",
+          "Manual"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-05",
+          "11:10 pm - 07:10 am",
+          "7h 10m",
+          "0h 35m",
+          "0h 15m",
+          "Fitbit"
+        ]
+      }
+    ]
+  }
+]
