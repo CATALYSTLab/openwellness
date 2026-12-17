@@ -517,6 +517,38 @@ class ProvePageData(PageData):
             inputs.append({**day_input, "startDate": start, "endDate": end})
         return inputs
 
+    def _fetch_daily_activity(self) -> None:
+        """``_fetchDailyActivity`` (334-356): the window's reads, then a chart row per session survey.
+
+        Each chart row is ``Moment.unix(survey.createdAt)`` to
+        ``Moment.unix(survey.confirmedEndSessionTimestamp)``, which the
+        constructor moves to the end of that day, so its Actigraph read runs
+        from the session's start to the end of its confirmed-end day.
+        """
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_goals()
+        self.fetch_actigraph_records()
+        self.fetch_session_surveys()
+        self.fetch_daily_states()
+        session_input = self.fetch_inputs()
+        chart: list[ProvePageData] = []
+        for survey in js_list(self.field("surveys")):
+            session_input = {
+                **session_input,
+                "startDate": from_unix(js_prop(survey, "createdAt")),
+                "endDate": from_unix(js_prop(survey, "confirmedEndSessionTimestamp")),
+            }
+            datum = type(self)(session_input)
+            chart.append(datum)
+            datum._fetch_daily_activity_charts_data()
+        self.data_by_id["dailyActivityChart"] = chart
+
+    def _fetch_daily_activity_charts_data(self) -> None:
+        """``_fetchDailyActivityChartsData`` (439-443)."""
+        self.fetch_actigraph_records()
+
     def _fetch_daily_nutrition(self) -> None:
         """``_fetchDailyNutrition`` (361-382): the window's reads, then a chart row per day."""
         self.fetch_user_settings()
@@ -607,6 +639,90 @@ class ProvePageView(PageView):
             self.generate_weekly_information_table(),
         ]
         return self.content
+
+    def _generate_daily_activity(self) -> list[Any]:
+        """``_generateDailyActivity`` (44-56): the charts stay one nested array (``concat`` flattens one level)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_ACTIVITY))
+        content.extend(
+            [
+                self.generate_daily_activity_details_table(),
+                self.generate_daily_activity_sessions_table(),
+                self.generate_daily_activity_charts(),
+            ]
+        )
+        self.content = content
+        return self.content
+
+    def generate_daily_activity_charts(self) -> list[dict[str, Any]]:
+        """``generateDailyActivityCharts`` (129-144): a chart per session, titled with its start date."""
+        data = self.data
+        charts: list[dict[str, Any]] = []
+        for datum in data.data_by_id["dailyActivityChart"]:
+            content: list[Any] = [
+                ChartGoalLine("High", [data.goal_high_intensity]),
+                ChartGoalLine("Low", [data.goal_low_intensity]),
+            ]
+            content.extend(self.generate_chart_data_from(datum.field("a_records")))
+            chart = Chart(datum.formatted_start_date, content, Chart.types["actigraph"])
+            charts.append(chart.generate_displayed())
+        return charts
+
+    def generate_daily_activity_details_table(self) -> dict[str, Any]:
+        """``generateDailyActivityDetailsTable`` (149-170)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(
+                [
+                    "Low Intensity Threshold",
+                    "Minutes @ Low",
+                    "High Intensity Threshold",
+                    "Minutes @ High",
+                    "Goal",
+                    "Logged Minutes",
+                ]
+            ),
+            TableRow(
+                [
+                    data.goal_low_intensity,
+                    data.low_intensity_minutes,
+                    data.goal_high_intensity,
+                    data.high_intensity_minutes,
+                    data.goal_minutes,
+                    data.total_confirmed_minutes,
+                ]
+            ),
+        ]
+        title = js_add(js_add(js_add(js_add("Week ", data.week), " Details ("), data.date_range()), ")")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_activity_sessions_table(self) -> dict[str, Any]:
+        """``generateDailyActivitySessionsTable`` (175-205): ``No Sessions``, or one row per session survey."""
+        data = self.data
+        surveys = data.field("surveys")
+        rows: list[Any] = []
+        if js_strict_eq(js_prop(surveys, "length"), 0):
+            rows.append(TableRow(["No Sessions", "", "", "", "", ""]))
+        else:
+            rows.append(TableHeader(["Date", "Time", "Minutes @ Low", "Minutes @ High", "LoggedMinutes"]))
+            for survey in js_list(surveys):
+                created = js_prop(survey, "createdAt")
+                date = data.format_date("M/D/YYYY", created)
+                start = data.format_date("hh:mm a", created)
+                end = data.format_date("hh:mm a", js_prop(survey, "confirmedEndSessionTimestamp"))
+                rows.append(
+                    TableRow(
+                        [
+                            date,
+                            f"{start} - {end}",
+                            js_prop(survey, "lowIntensityMins"),
+                            js_prop(survey, "highIntensityMins"),
+                            js_prop(survey, "minutesWalkingSession"),
+                        ]
+                    )
+                )
+        title = js_add(js_add("Week ", data.week), " Sessions")
+        return Table(title, rows).generate_displayed()
 
     def _generate_daily_nutrition(self) -> list[Any]:
         """``_generateDailyNutrition`` (72-90): each table and chart is an object, so ``concat`` appends it."""

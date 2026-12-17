@@ -872,12 +872,17 @@ def test_prove_page_reads_only_read(
     # and the Mongo collections are unchanged.
     bucket, cluster = couch
     seed_prove(frame_db, bucket, cluster)
+    # Log in once, before the snapshot (the test's own session documents).
+    headers = {"Authorization": frame_seed.root_session()}
     before = {name: list(frame_db[name].find()) for name in frame_db.list_collection_names()}
 
     for page_id, query in (("weekly", TWO_WEEKS), ("dailySummary", WEEK_1), ("dailyNutrition", WEEK_1), ("dailyActivity", WEEK_1)):
-        assert get_page(client, frame_seed, page_id, f"owner={PROVE_PID}&{query}").status_code == 200
+        resp = client.get(f"/api/pages/{page_id}?owner={PROVE_PID}&{query}", headers=headers)
+        assert resp.status_code == 200
 
     assert cluster.calls
     assert all(statement.lstrip().upper().startswith("SELECT") for statement, _ in cluster.calls)
     after = {name: list(frame_db[name].find()) for name in frame_db.list_collection_names()}
+    # The route's auth touches the frame session's lastActive (as frame's
+    # does); every other collection is unchanged.
     assert {k: v for k, v in after.items() if k != "sessions"} == {k: v for k, v in before.items() if k != "sessions"}

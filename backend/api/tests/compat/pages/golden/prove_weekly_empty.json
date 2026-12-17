@@ -1,0 +1,97 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "Button",
+        "title": "Start Intervention",
+        "_links": [
+          {
+            "rel": "startIntervention",
+            "action": "GET",
+            "href": "device",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Condition",
+          "Call?"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "P101",
+          "Unknown",
+          "ERROR"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly Breakdown",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week Num",
+          "Date Range",
+          "Total Logged",
+          "Low Min.",
+          "High Min.",
+          "Goal",
+          "Steps",
+          "Weight Delta"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "no condition",
+          "12/2/2019 - 12/8/2019",
+          0,
+          0,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a003&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "no condition",
+          "12/9/2019 - 12/15/2019",
+          0,
+          0,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a003&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  }
+]

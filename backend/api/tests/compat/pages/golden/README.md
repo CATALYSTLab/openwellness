@@ -43,6 +43,7 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `optToMove_getters.json` (11-16) | The Moment-free `optToMovePageData` getters and helpers (`optToMovePageData.js:63-310`: `latestCondition`, `condition`, `shortCondition`, `wave`, `buddygroup`, `ecoachgroup`, `fetchfitbitHRmins`, `weight`, `weightDelta`, `lastWeeksfitbitSteps`, `lastWeeksfitbitHRmins`, `percentGoalComplete`, `lastMessageTs`, `calculateWeekNumber`) over four fixed sets (`o2mCases`: empty, full, no PA Mind, no `spring`). A thrown error is recorded as its class name. |
 | `fitForSurgery_getters.json` (11-16) | The Moment-free `fitForSurgeryPageData` getters (`fitForSurgeryPageData.js:36-361`: the `maPageData` ones, `isSelfSelected`, `stepsBasedOn`, `stepsGoalOn`, `symptomRatingOn`, `goalTypeOn`, `numSurveys`, `averageSymptomRating`, `averageDailySteps`, `combinedSteps`) over four fixed sets with no activity (`f4sCases`: empty, full, seven days, odd values) and a `null` survey. `daysGoalMet` and `dateRangeArr` always call Moment and are tested by hand in `test_pages_slot3.py`. |
 | `pages_links_prove.json` (11-21) | `new PAPageController(id).pages()` (`pageController.js:107-122`) over `paPageData`'s `pageIDs` (section 8). |
+| `prove_getters.json` (11-21) | The Moment-free `paPageData` getters (`paPageData.js:28-280`: `calories`, `fat`, `protein`, `condition`, `group`, `goalHighIntensity`, `goalLowIntensity`, `highIntensityMinutes`, `lowIntensityMinutes`, `numSessions`, `shouldCall`, `totalConfirmedMinutes`, `totalConfirmedSteps`, `totalMinutes`, `totalSteps`, `wave`, `weight`, `weightType`, `weightDelta`, and the base `goalMinutes` and `fetchGoalFor`) over five fixed sets (`paCases`: empty, full, string values, unknown values, surveys never fetched). A survey is a plain object holding `highIntensityMins`; the `PASessionSurvey` getters are tested by hand in `test_pages_prove.py`. A thrown error is recorded as its class name. |
 
 ## Derived by hand
 
@@ -597,3 +598,50 @@ a4 Mon 12-16 00:00 (999) is outside.
   and that each week's cells equal the totals of the seeded rows in that
   week, all non-zero; the other seeds the same rows two weeks later and
   gets a different body with every total 0.
+
+The other page goldens were rendered through the port, then checked by
+hand, cell by cell, against `paPageData.js`, `paPageView.js` and the
+fixture (as slots 2 and 3). The daily window Mon 12-02 to Sun 12-08 covers
+condition weeks 2 and 3, so `week` is 2, the latest condition is week 3
+(`Exercise`), and the goal is Mon 12-02's (thresholds 100 and 40, weight
+195, calories 1600, fat 55, protein 80). `Call?` is the 12-05 state, `No`.
+The participant table on the daily pages has no button (`false, false`).
+The daily pages also see the foods Oatmeal Tue 12-03 12:30 (300.7 cal, 10 g
+fat, 12.5 g protein) and Salad Thu 12-05 08:15 (250, 10.6, 8); Pasta Wed
+12-11 is outside. Weights: a manual 205.5 Tue 12-03 07:00 and an Aria 92.5
+kg Thu 12-05 (`92.5 * 2.2046` = 203.9255 lbs).
+
+- `prove_dailySummary.json` (`paPageData.js` 387-410, `paPageView.js`
+  58-70, 316-400): a nutrition and an activity row per day of
+  `datesByDay`. Nutrition: `weight + ' lbs' + weightType`, so `0 lbs` with
+  no weight, `205.5 lbs (Manual)` on 12-03 and `203.9255 lbs (Aria)` on
+  12-05; `parseInt` calories, fat and protein. Activity: s1 on 12-03 (1, 25,
+  12, 40, 3200) and s2 on 12-08 (1, 20, 5, 30, 2500), s2 at the day's
+  last second. Then a `24 Hour Actigraph` chart per day (a1 and a2 on
+  12-03 at `07:05 am` and `07:06 am`, intensities 2 and 1), with the
+  parent's goal lines. `[].concat([...], tabs, [a, b, charts])` flattens
+  one level, so the seven charts are one nested array.
+- `prove_dailyNutrition.json` (361-382; 72-90, 210-302): the details row
+  subtracts from `latestWeight`, the weight object, so `NaN lbs` twice;
+  meals `dddd L` and `hh:mm a`. Each chart appends (an object). Averages
+  `parseInt(550 / 7)` = 78 cals, `parseInt(20 / 7)` = 2 grams of fat and
+  of protein; the weight chart has no average and its subtitle is
+  `Current Weight - 203.9255`, the parent's last weight.
+- `prove_dailyActivity.json` (334-356; 44-56, 129-205): details `[40, 45,
+  100, 17, 150, 70]`; sessions s1 `07:00 am - 07:40 am` and s2 `11:20 pm -
+  11:59 pm` with the `lowIntensityMins`/`highIntensityMins` getters. A
+  chart per session survey, titled with its start date: frame builds each
+  row from `Moment.unix(createdAt)` to `Moment.unix(confirmedEnd)`, which
+  the constructor moves to `endOf('day')`, so s1's chart reads a1 and a2
+  and s2's (23:20 to 23:59:59) reads none. Nested as on `dailySummary`.
+- `_empty` for each page id (`seed_prove_empty`, P101: settings only):
+  `Unknown`, `ERROR` (no DailyState), `week` `no condition`, goals 0 and
+  `goalMinutes` -1. `weekly_empty`: `group` 0, so the `Start Intervention`
+  button (`device`, 430-434) and no Add Goal; two rows of 0. `dailyNutrition_empty`:
+  `0 lbs`, `0 lbs` (-1 - -1), `-1 lbs` (-1 - 0), `No Food`, averages 0.
+  `dailyActivity_empty`: `No Sessions` and an empty chart array.
+  `dailySummary_empty`: seven rows of 0.
+
+Not ported: `paData.js` and the eight row classes (`paSession*`,
+`paFood*`, `paDailyActivity*`, `paDailyNutrition*`). Nothing in frame's
+pages path requires them (only one another), so no page id reaches them.
