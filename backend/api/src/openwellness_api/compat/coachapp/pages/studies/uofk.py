@@ -686,6 +686,31 @@ class UOfKPageData(PageData):
         self.fetch_fitbit_sleep_sessions()
         self.fetch_sessions()
 
+    def _fetch_daily_nutrition(self) -> None:
+        """``_fetchDailyNutrition`` (529-550): settings, the window's reads, then a chart row per day.
+
+        The chart rows (``dailyNutritionChart``) are read and never shown.
+        ``fetchUserFoods`` runs before ``fetchParticipant`` (frame's array
+        order), so it takes the ``unix()`` branch.
+        """
+        self.fetch_user_settings()
+        self.fetch_conditions()
+        self.fetch_goals()
+        self.fetch_user_foods()
+        self.fetch_participant()
+        self.fetch_weights()
+        chart: list[UOfKPageData] = []
+        for day_input in self._day_inputs():
+            row = type(self)(day_input)
+            chart.append(row)
+            row._fetch_daily_nutrition_charts_daily_data()
+        self.data_by_id["dailyNutritionChart"] = chart
+
+    def _fetch_daily_nutrition_charts_daily_data(self) -> None:
+        """``_fetchDailyNutritionChartsDailyData`` (552-557)."""
+        self.fetch_user_foods()
+        self.fetch_weights()
+
 # --------------------------------------------------------------------------- #
 # UKPageView (ukPageView.js)
 # --------------------------------------------------------------------------- #
@@ -818,6 +843,20 @@ class UOfKPageView(PageView):
         self.content = content
         return self.content
 
+    def _generate_daily_nutrition(self) -> list[Any]:
+        """``_generateDailyNutrition`` (47-57)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_NUTRITION))
+        content.append(self.generate_daily_nutrition_details_table())
+        content.append(self.generate_daily_nutrition_meals_table())
+        self.content = content
+        return self.content
+
+    def _titled(self, middle: str) -> str:
+        """```Week ${week} <middle> (${dateRange()})```."""
+        data = self.data
+        return js_add(js_add(js_add(js_add(js_add("Week ", data.week), " "), middle), " ("), js_add(data.date_range(), ")"))
+
     # SUMMARY
 
     def generate_daily_summary_table(self) -> dict[str, Any]:
@@ -896,6 +935,55 @@ class UOfKPageView(PageView):
                     )
                 )
         title = js_add(js_add("Week ", data.week), " - Day by Day Summary")
+        return Table(title, rows).generate_displayed()
+
+    # NUTRITION
+
+    def generate_daily_nutrition_details_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionDetailsTable`` (329-345)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["F&V Goal", "F&V Avg", "Log Avg"]),
+            TableRow([data.fetch_goal_for("fv"), data.avgfruit, data.avg_food_logged]),
+        ]
+        return Table(self._titled("Details"), rows).generate_displayed()
+
+    def generate_daily_nutrition_meals_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionMealsTable`` (350-387): ``No Food``, or a row per food.
+
+        With a truthy ``participant.tz`` the day and time are
+        ``Moment.unix(eatenAt).tz(tz)``; otherwise ``formatDate`` (local).
+        """
+        data = self.data
+        foods = data.field("foods")
+        rows: list[Any] = []
+        if js_strict_eq(js_prop(foods, "length"), 0):
+            rows.append(TableRow(["No Food", "", "", "", "", ""]))
+        else:
+            rows.append(TableHeader(["Day & Date", "Time", "Food", "Calories", "Fat Grams", "F&V"]))
+            for food in js_list(foods):
+                eaten_at = js_prop(food, "eatenAt")
+                tz = participant_tz(data)
+                if js_truthy(tz):
+                    moment = in_zone(from_unix(eaten_at), tz)
+                    eaten_date = format_moment(moment, "dddd L")
+                    eaten_time = format_moment(moment, "hh:mm a")
+                else:
+                    eaten_date = data.format_date("dddd L", eaten_at)
+                    eaten_time = data.format_date("hh:mm a", eaten_at)
+                rows.append(
+                    TableRow(
+                        [
+                            eaten_date,
+                            eaten_time,
+                            js_prop(food, "name"),
+                            js_add(js_string(js_parse_int(js_prop(food, "calories"))), " cal"),
+                            js_add(js_string(js_parse_int(js_prop(food, "fat"))), " g"),
+                            js_prop(food, "fvCredit"),
+                        ]
+                    )
+                )
+        title = js_add(js_add("Week ", data.week), " Meals by Day")
         return Table(title, rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
