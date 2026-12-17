@@ -52,6 +52,12 @@ The study page controllers ported for `GET /api/pages/{pageId}`, each in
 - `fitForSurgery` (11-16; `pages/studies/slot3_b.py`): `weekly`,
   `dailySummary`. Its PageView also maps `participants`, which frame's
   PageData never fetches, so that page answers D-12's 400 on both sides.
+- `prove` (11-21, D-26 overflow; `pages/studies/prove.py`, frame
+  `api/server/models/pages/prove/`): `weekly`, `dailySummary`,
+  `dailyNutrition`, `dailyActivity`. Its own read is
+  `PASessionSurvey.fetchByConfirmedEndAndMinutes`, a view read
+  (`session_surveys_between`); frame's `paData.js` and row classes are
+  unreachable from the pages and are not ported.
 
 Every other study key gets frame's base `PageController`, whose pages are
 empty.
