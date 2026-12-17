@@ -146,6 +146,39 @@ class OptinPageData(EvoPageData):
 
     # ---------------------------------------------------------- page fetches
 
+    def _day_rows(self, day_input: dict[str, Any]) -> list[tuple[dict[str, Any], str]]:
+        """``Moment(strDate).startOf('day')`` to ``endOf('day')`` for each day of ``datesByDay``."""
+        rows: list[tuple[dict[str, Any], str]] = []
+        for day in self.dates_by_day:
+            moment = from_value(day)
+            start = None if moment is None else start_of_day(moment)
+            end = None if moment is None else end_of_day(moment)
+            rows.append(({**day_input, "startDate": start, "endDate": end}, day))
+        return rows
+
+    def _fetch_daily_summary(self) -> None:
+        """``_fetchDailySummary`` (274-296): a nutrition and an activity row per day, then the parent."""
+        nutrition: list[OptinPageData] = []
+        activity: list[OptinPageData] = []
+        for row_input, _day in self._day_rows(self.fetch_inputs()):
+            nutrition_row = type(self)(row_input)
+            nutrition.append(nutrition_row)
+            nutrition_row._fetch_daily_summary_nutrition_row()
+            activity_row = type(self)(row_input)
+            activity.append(activity_row)
+            activity_row._fetch_daily_summary_activity_row()
+        self.data_by_id["dailyNutrition"] = nutrition
+        self.data_by_id["dailyActivity"] = activity
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_goals()
+
+    def _fetch_daily_summary_activity_row(self) -> None:
+        """``_fetchDailySummaryActivityRow`` (343-348)."""
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+
     def _fetch_weekly(self) -> None:
         """``_fetchWeekly`` (301-321): one row per iso week, ``while (curDate < end)``.
 
@@ -197,6 +230,48 @@ class OptinPageView(EvoPageView):
     """
 
     data: OptinPageData
+
+    def generate_daily_summary_nutrition_table(self) -> dict[str, Any]:
+        """``generateDailySummaryNutritionTable`` (279-303): evo's with ``Weight Type``."""
+        rows: list[Any] = [TableHeader(["Date", "Weight", "Weight Type", "Calories", "Fat"])]
+        for datum in self.data.data_by_id["dailyNutrition"]:
+            rows.append(
+                TableRow(
+                    [
+                        datum.formatted_start_date,
+                        datum.weight,
+                        datum.weight_type,
+                        datum.calories,
+                        js_add(datum.fat, " g"),
+                    ]
+                )
+            )
+        title = js_add(js_add("Week ", self.data.week), " - Day by Day Nutrition Summary")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_summary_activity_table(self) -> dict[str, Any]:
+        """``generateDailySummaryActivityTable`` (309-332).
+
+        Frame's header names ``Manual Mins`` then ``Fitbit Mins`` and its
+        cells give the Fitbit minutes then the manual ones; kept.
+        """
+        rows: list[Any] = [
+            TableHeader(["Date", "Total MVPA Mins", "Manual Mins", "Fitbit Mins", "Fitbit Steps"])
+        ]
+        for datum in self.data.data_by_id["dailyActivity"]:
+            rows.append(
+                TableRow(
+                    [
+                        datum.formatted_start_date,
+                        datum.total_mvpa_minutes,
+                        datum.fitbit_mvpa_minutes,
+                        datum.manual_mvpa_minutes,
+                        datum.fitbit_steps,
+                    ]
+                )
+            )
+        title = js_add(js_add("Week ", self.data.week), " - Day by Day Activity Summary")
+        return Table(title, rows).generate_displayed()
 
     def generate_week_row_from(self, data: EvoPageData) -> TableRow:
         """``generateWeekRowFrom`` (406-425): evo's with ``totalMVPAMinutes`` for the PA minutes."""
