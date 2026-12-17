@@ -260,6 +260,27 @@ class FitForTreatmentPageData(FitForSurgeryPageData):
 
     # ---------------------------------------------------------- page fetches
 
+    def _fetch_weekly(self) -> None:
+        """``_fetchWeekly`` (465-487): a row per iso week, each holding the parent's settings."""
+        self.fetch_coach()
+        self.fetch_conditions()
+        self.fetch_user()
+        self.fetch_fitbit()
+        start_date = self._moment("start_date")
+        end_date = self._moment("end_date")
+        current = None if start_date is None else start_of_isoweek(start_date)
+        end = None if end_date is None else end_of_isoweek(end_date)
+        weekly: list[FitForTreatmentPageData] = []
+        while current is not None and end is not None and current < end:
+            row = self._row(current, end_of_isoweek(current), self.owner)
+            assert isinstance(row, FitForTreatmentPageData)
+            row.settings = self.field("settings")
+            weekly.append(row)
+            current = add_days(current, 7)
+        self.data_by_id[self.weekly_page_id] = weekly
+        for row in weekly:
+            row._fetch_week_row()
+
     def _fetch_participants(self) -> None:
         """``_fetchParticipants`` (566-583): a row per participant of the page, over this iso week."""
         self.fetch_participants_paged()
@@ -315,6 +336,16 @@ class FitForTreatmentPageView(FitForSurgeryPageView):
     def _generate_participant_list(self) -> list[Any]:
         """``_generateParticipantList`` (36-43)."""
         self.content = [self.generate_participants(), self.generate_paging_pages(), self.generate_paging_items()]
+        return self.content
+
+    def _generate_weekly(self) -> list[Any]:
+        """``_generateWeekly`` (44-50)."""
+        self.content = [
+            self._generate_participant_information_table(),
+            self._generate_weekly_table(),
+            self._generate_weekly_chart("Physical Activity", "FITBIT MVPA PER WEEK", "fitbitMVPAMinutes"),
+            self._generate_weekly_chart("Steps", "TOTAL STEPS PER WEEK", "totalSteps"),
+        ]
         return self.content
 
     # ---------------------------------------------------------------- helpers
@@ -377,6 +408,35 @@ class FitForTreatmentPageView(FitForSurgeryPageView):
     def generate_paging_items(self) -> dict[str, Any]:
         """``generatePagingItems`` (110-113)."""
         return self._paging("items", Paging.types["items"])
+
+    def _generate_participant_information_table(self) -> dict[str, Any]:
+        """``_generateParticipantInformationTable`` (134-160)."""
+        d = self.data
+        rows: list[Any] = [
+            TableHeader(["Participant Number", "Coach", "Site", "App", "Emr", "Coaching", "Partner", "Fitbit Status"]),
+            TableRow(
+                [
+                    d.participant_num,
+                    d.coach_last_first_name,
+                    d.location,
+                    d.condition("appGroup"),
+                    d.condition("hasEmr"),
+                    d.condition("coaching"),
+                    d.condition("hasPartner"),
+                    d.fitbit_status,
+                ]
+            ),
+        ]
+        return Table("Participant Information", rows).generate_displayed()
+
+    def _generate_weekly_chart(self, title: str, subtitle: str, metric: str) -> dict[str, Any]:
+        """``_generateWeeklyChart`` (196-214): a point per week labelled by its ``calculatedweek``."""
+        comparedate = js_prop(self.data.field("settings"), "startDate")
+        points = [
+            (d.calculatedweek(comparedate), getattr(d, _METRICS[metric]))
+            for d in js_list(self.data.data_by_id.get("weekly", MISSING))
+        ]
+        return self._chart(title, subtitle, metric == "fitbitMVPAMinutes", points)
 
 class FitForTreatmentPageController(PageController):
     """``fitForTreatmentPageController`` (``fitForTreatmentPageController.js``)."""
