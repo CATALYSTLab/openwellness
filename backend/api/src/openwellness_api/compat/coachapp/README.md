@@ -69,6 +69,14 @@ The study page controllers ported for `GET /api/pages/{pageId}`, each in
   `dailySummary`, `info`. It builds on fitForSurgery's PageData and view;
   the condition read is slot 2's `N1QL_CONDITIONS_FOR_PARTICIPANT`, and the
   participants page lists only the route's study.
+- `wells` (11-23, D-26 overflow; `pages/studies/wells.py` and
+  `pages/studies/wells_view.py`, frame `api/server/models/pages/wells/`):
+  `weekly`, `dailySummary`, `dailyActivity`, `dailyNutrition`,
+  `dailySleep`, `info`, `participants`. Its own reads add no statement:
+  the weekly and sleep goals are slot 1's `N1QL_GOALS_BY_TYPE`, and
+  `fetchWeights` overrides the base reader with `all_weights` (every weight
+  of the window). Of each chart-data method frame defines twice, only the
+  later definition is ported.
 
 Every other study key gets frame's base `PageController`, whose pages are
 empty.
