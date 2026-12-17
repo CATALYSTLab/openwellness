@@ -25,6 +25,7 @@ from ..components import (
     ChartGoalLine,
     ChartOptions,
     ChartSubtitle,
+    Paging,
     Table,
     TableHeader,
     TableRow,
@@ -210,6 +211,51 @@ class WellsPageView(PageView):
         """``_generateParticipantInfo`` (112-121): the base participant and Fitbit tables."""
         self.content = [self.generate_participant_info(), self.generate_fitbit_info()]
         return self.content
+
+    def _generate_participant_list(self) -> list[Any]:
+        """``_generateParticipantList`` (123-130)."""
+        self.content = [self.generate_participants(), self.generate_paging_pages(), self.generate_paging_items()]
+        return self.content
+
+    # ---------------------------------------------------------- participants
+
+    def generate_participants(self) -> dict[str, Any]:
+        """``generateParticipants`` (162-188): a row per participant, linking its goals list.
+
+        There is no ``No participants`` row: an empty page has the header alone.
+        """
+        rows: list[Any] = [TableHeader(["ID Number", "Coach", "Week", "Condition"])]
+        for p_data in js_list(self.data.field("participant_data")):
+            href = js_add(
+                js_add("/dashboard/participant/", js_prop(p_data.field("participant"), "couchId")), "/goals/list"
+            )
+            rows.append(
+                TableRow(
+                    [
+                        p_data.participant_num,
+                        p_data.coach_last_first_name,
+                        p_data.calculate_week_number(),
+                        p_data.app_group(),
+                    ],
+                    [Link("participant", "GET", href)],
+                )
+            )
+        # frame also sets this.content to the table; _generateParticipantList
+        # replaces it at once.
+        return Table("Select Participant", rows).generate_displayed()
+
+    def _paging(self, name: str, paging_type: str) -> dict[str, Any]:
+        """``new Paging(this._data.<name>, type)``; ``undefined`` takes the default ``null``."""
+        content = self.data.field(name)
+        return Paging(None if content is MISSING else content, paging_type).generate_displayed()
+
+    def generate_paging_pages(self) -> dict[str, Any]:
+        """``generatePagingPages`` (190-193)."""
+        return self._paging("pages", Paging.types["pages"])
+
+    def generate_paging_items(self) -> dict[str, Any]:
+        """``generatePagingItems`` (195-198)."""
+        return self._paging("items", Paging.types["items"])
 
     # ------------------------------------------------------- shared tables
 

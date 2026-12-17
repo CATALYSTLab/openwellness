@@ -997,3 +997,28 @@ created 12-04 02:00Z; 3, 2, 4) and sv2 (2019-12-06, created 12-07 03:30Z;
   (`settings.startDate` in UTC, `L`), the user's `timeCreated`, no Google or
   device id (`null`), `America/New_York`. Fitbit Details: `True (Google
   Health)`, `Dec 4th 5:00 AM`, `Google Health`, with `googleHealthLinked`.
+- `wells_participants.json` (`seed_roster`, `seed_other_study`; rendered
+  through the port, checked by hand): `_fetchParticipants`
+  (`wellsPageData.js` 848-865) pages the study's participants (`_id`
+  order) and reads each over now's iso week, Mon 2026-11-30 to Sun
+  2026-12-06 (the fixed clock is Fri 12-04). `generateParticipants`
+  (`wellsPageView.js` 162-188), `Select Participant`:
+  - W200: `Lovelace, Ada`; week 4 (`calculateWeekNumber`: settings from Mon
+    2026-11-09, three whole weeks before Mon 11-30, plus 1); the conditions
+    read are weeks 4 to 5 (`UserSettings.calculateWeekNumber` of Mon 11-30
+    00:00 and Sun 12-06 23:59:59.999), so the latest is week 5's appGroup
+    2, `Lifestyle + Sleep Ex.`; weeks 3 (appGroup 3) and 6 (appGroup 0) lie
+    just outside and do not count;
+  - W201: `Unknown` (no coach), week 1 (settings from this Monday), `No
+    Condition`;
+  - X900 (uOfK) is absent. Each row links
+    `/dashboard/participant/<couchId>/goals/list`. Paging: one page, items 1
+    to 2 of 2.
+
+  The golden is tied to the seeded window by two tests: one recomputes the
+  week and the window from the seed constants and the fixed clock, checks
+  W200's conditions lie inside it and the must-not-count ones just outside,
+  and compares the cells; the other seeds the conditions three weeks later
+  and gets `No Condition`.
+- `wells_participants_empty.json` (only X900, of another study): the header
+  alone (wells has no `No participants` row), one page, items 0 to 0 of 0.

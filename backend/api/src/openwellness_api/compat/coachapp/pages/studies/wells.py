@@ -212,6 +212,9 @@ class WellsPageData(PageData):
 
     # Set only by fetchAllSleepGoals (1203-1208).
     sleep_goals: Any
+    # Set by _fetchParticipants (848-865).
+    items: Any
+    pages: Any
 
     def __init__(self, page_input: dict[str, Any] | None = None) -> None:
         """The constructor (21-54)."""
@@ -736,6 +739,37 @@ class WellsPageData(PageData):
         self.fetch_goals()
         self.fetch_user_foods()
 
+
+    def _fetch_participants(self) -> None:
+        """``_fetchParticipants`` (848-865): a row per participant of the page, over now's iso week.
+
+        frame builds each row from ``{startDate, endDate, owner}`` alone (no
+        ``studyId``, no ``cbAdmin``: frame's models read through a global
+        bucket); here each row carries the parent's ``cbAdmin`` to read with.
+        """
+        self.fetch_participants_paged()
+        self.items = js_prop(self.participants_page, "items")
+        self.pages = js_prop(self.participants_page, "pages")
+        self.participant_data: list[WellsPageData] = []
+        now = moment_input(MISSING, self.cb_admin)
+        start = None if now is None else start_of_isoweek(now)
+        end = None if now is None else end_of_isoweek(now)
+        for participant in js_list(js_prop(self.participants_page, "data")):
+            row = self._row(
+                {"cbAdmin": self.cb_admin, "startDate": start, "endDate": end, "owner": js_prop(participant, "couchId")}
+            )
+            row.participant = participant
+            row._fetch_participant_row()
+            self.participant_data.append(row)
+
+    def _fetch_participant_row(self) -> None:
+        """``_fetchParticipantRow`` (867-877): settings, then the row week's reads."""
+        self.fetch_user_settings()
+        self.fetch_conditions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
 
     def _fetch_info(self) -> None:
         """``_fetchInfo`` (881-890)."""
