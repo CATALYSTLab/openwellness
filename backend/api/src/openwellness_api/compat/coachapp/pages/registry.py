@@ -33,6 +33,7 @@ from typing import Any, Final
 from ....event_handlers.legacy_studies import ENV_KEY, LegacyStudyConfigError, parse_study_specific
 from ...shared.errors import compat_logger
 from .controller import PageController
+from .studies.prove import ProvePageController
 from .studies.slot1_a import EVO_KEY, EvoPageController
 from .studies.slot1_b import STELLAR_KEY, StellarPageController
 from .studies.slot2_a import FITTOTHRIVEMIND_KEY, FitToThriveMindPageController
@@ -73,6 +74,8 @@ PORTED[MY_ACTIVITY_KEY] = MyActivityPageController
 # D-26 slot 3 (11-16): studies/slot3_a.py and studies/slot3_b.py.
 PORTED[OPT_TO_MOVE_KEY] = OptToMovePageController
 PORTED[FIT_FOR_SURGERY_KEY] = FitForSurgeryPageController
+# D-26 overflow (11-21): studies/prove.py (its PROVE_KEY is "prove").
+PORTED["prove"] = ProvePageController
 
 
 @functools.cache

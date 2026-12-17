@@ -42,6 +42,7 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `pages_links_optToMove.json`, `pages_links_fitForSurgery.json` (11-16) | `new <Study>PageController(id).pages()` (`pageController.js:107-122`) over each study's `pageIDs`. |
 | `optToMove_getters.json` (11-16) | The Moment-free `optToMovePageData` getters and helpers (`optToMovePageData.js:63-310`: `latestCondition`, `condition`, `shortCondition`, `wave`, `buddygroup`, `ecoachgroup`, `fetchfitbitHRmins`, `weight`, `weightDelta`, `lastWeeksfitbitSteps`, `lastWeeksfitbitHRmins`, `percentGoalComplete`, `lastMessageTs`, `calculateWeekNumber`) over four fixed sets (`o2mCases`: empty, full, no PA Mind, no `spring`). A thrown error is recorded as its class name. |
 | `fitForSurgery_getters.json` (11-16) | The Moment-free `fitForSurgeryPageData` getters (`fitForSurgeryPageData.js:36-361`: the `maPageData` ones, `isSelfSelected`, `stepsBasedOn`, `stepsGoalOn`, `symptomRatingOn`, `goalTypeOn`, `numSurveys`, `averageSymptomRating`, `averageDailySteps`, `combinedSteps`) over four fixed sets with no activity (`f4sCases`: empty, full, seven days, odd values) and a `null` survey. `daysGoalMet` and `dateRangeArr` always call Moment and are tested by hand in `test_pages_slot3.py`. |
+| `pages_links_prove.json` (11-21) | `new PAPageController(id).pages()` (`pageController.js:107-122`) over `paPageData`'s `pageIDs` (section 8). |
 
 ## Derived by hand
 
@@ -549,3 +550,50 @@ steps) and Wed 12-11 18:00 (MET 2, MVPA 10, 800 steps). Surveys: 12-02
 - `_empty` (`seed_f4s_empty`, S101: settings only, dropped): `Unknown`
   coach and site, `0 over 0 days`, `0.0`. The chart labels and the daily
   title's week are `no condition`.
+
+## D-26 overflow: prove (11-21)
+
+`api/server/models/pages/prove/` (`paPageController.js`, `paPageData.js`,
+`paPageView.js`) and its model `couchbase/prove/paSessionSurvey.js`. Zone,
+UserSettings start (Mon 2019-11-25) and the window are as for the slots:
+weekly `2019-12-02` to `2019-12-15`, daily pages `2019-12-02` to
+`2019-12-08`. Fixture `seed_prove` in `test_pages_prove.py`: P100, start
+weight 210. Conditions (`appGroup`, `weightDelta`): week 2 (1, -1.5), week 3
+(1, -2.25), week 4 (2, 0.5). Goals: Mon 12-02 09:00 (`activity` `"150"`,
+`highIntensity` `"100"`, `lowIntensity` `"40"`) and Tue 12-10 09:00
+(`"180"`, `"110"`, `"45"`). DailyStates: 12-05 (no flag), 12-12
+(`inadequateMinutes`), 12-16 (no flag, past the window). Session surveys
+(`SURVEYS`, `confirmedEndSessionTimestamp` in the view key, minutes logged,
+high, low, steps): s1 Tue 12-03 07:40 (40, 12, 25, 3200); s2 Sun 12-08
+23:59:59, the first week's last second (30, 5, 20, 2500); s3 Wed 12-11 18:45
+(45, 15, 28, 4100); s4 Fri 12-13 07:30 (-5, `"7"`, -1, none). Outside: s5
+confirmed Mon 12-16 00:00 (the window's end + 1), and s6, another owner's,
+inside the window. Actigraph records (`ACTIGRAPH`, start, steps, intensity):
+a1 Tue 12-03 07:05 (120, 2), a2 07:06 (95, 1), a3 Wed 12-11 18:10 (150, 3);
+a4 Mon 12-16 00:00 (999) is outside.
+
+- `prove_weekly.json` (the tracer, derived by hand before the port ran).
+  `_fetchWeekly` (`paPageData.js` 415-435) makes a row per iso week while
+  `curDate < endOf('isoWeek')`: Mon 12-02 to Sun 12-08 23:59:59 and Mon
+  12-09 to Sun 12-15 23:59:59. The participant table (`paPageView.js`
+  407-424): the latest condition of the whole window is week 4, `appGroup`
+  2, so `Exercise + Nutrition` and the `Add Goal` button (`goals/add`,
+  98-107), no Start Intervention; `Call?` is the last DailyState in
+  `2019-12-02` to `2019-12-15` (12-12, `inadequateMinutes`), `Yes`
+  (174-188). Week rows (477-495):
+  - week 2: conditions 2 and 3 (`calculateWeekNumber` of the row's
+    bounds), so `week` 2 (the first) and `weightDelta` -2.25 (the latest,
+    273-280); logged 40 + 30 = 70, low 25 + 20 = 45, high 12 + 5 = 17
+    (s2 at the row's last second is in: the end key is inclusive); goal
+    `parseInt('150')`; Actigraph steps 120 + 95 = 215.
+  - week 3: conditions 3 and 4, so 3 and 0.5; logged 45 + 0 = 45 (s4's -5
+    counts 0, 194-205), low 28 (s4's -1 fails `>= 0`, 135-146), high 15 + 0
+    = 15 (s4's `"7"` is 0 through the `highIntensityMins` getter,
+    `paSessionSurvey.js` 45-48); goal `parseInt('180')`; steps 150.
+  - s5, a4 and s6 appear nowhere.
+
+  The golden is tied to the seeded window by two tests: one asserts every
+  row behind the totals lies inside the window (s5 and a4 at its end + 1)
+  and that each week's cells equal the totals of the seeded rows in that
+  week, all non-zero; the other seeds the same rows two weeks later and
+  gets a different body with every total 0.
