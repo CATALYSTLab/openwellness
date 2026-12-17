@@ -999,9 +999,71 @@ async function main () {
   }
   write('wells_getters.json', wellsGetters)
 
-  // 12. D-26 overflow (11-24): smarter. pages() for its controller.
+  // 12. D-26 overflow (11-24): smarter. pages() for its controller and the
+  //     Moment-free smarterPageData getters over fixed fetched objects, as
+  //     section 5 does for stellar (smarter is stellar's copy). No case sets
+  //     settings, so calculateWeekNumber returns "error" before any Moment.
   const SmarterPageController = require(path.join(pagesDir, 'smarter', 'smarterPageController.js'))
+  const SmarterPageData = require(path.join(pagesDir, 'smarter', 'smarterPageData.js'))
   write('pages_links_smarter.json', new SmarterPageController(studyId).pages())
+
+  const smarterCases = {
+    empty: { conditions: [], foods: [], weights: [], goals: [], fitbitRecords: [], activities: [] },
+    full: {
+      conditions: [{ week: 2, appGroup: 0 }, { week: 3, appGroup: 2, mealReplacements: 1 }],
+      foods: [{ calories: 300.7, fat: 10, protein: 20.5, satFat: 3 }, { calories: 200, fat: 5.5, protein: 0, satFat: 0 }],
+      weights: [{ weight: 182.4 }, { weight: 180.1 }],
+      participant: { startWeight: 175 },
+      goals: [{ activity: '60' }, { activity: '150' }],
+      fitbitRecords: [{ fairlyActiveMinutes: 10, veryActiveMinutes: 5, steps: 4000 }],
+      activities: [{ met: 4, mvpa: 20, steps: 100 }, { met: 2, mvpa: 30 }],
+      fitbit: { provider: 'googleHealth', googleHealthReason: 'Google Health sync stale', missingScopes: '', devices: [] }
+    },
+    groups: {
+      conditions: [{ appGroup: 1 }, { appGroup: 3 }, { appGroup: 4 }],
+      foods: [{ calories: '5', fat: 1, protein: 2, satFat: 1 }],
+      weights: [],
+      participant: { startWeight: 0 },
+      goals: [{ activity: '0' }],
+      fitbitRecords: [],
+      activities: [{ met: 3, mvpa: 12 }],
+      fitbit: { devices: [], missingScopes: [] }
+    },
+    unknownGroup: {
+      conditions: [{ appGroup: '2' }],
+      foods: [{}],
+      weights: [{ weight: 'x' }],
+      participant: null,
+      goals: [{}],
+      fitbitRecords: [{ fairlyActiveMinutes: 1, veryActiveMinutes: 1 }],
+      activities: [],
+      fitbit: { provider: 'googleHealth', missingScopes: '', devices: [], lastSyncAt: null }
+    },
+    missingGroup: {
+      conditions: [{ week: 2, mealReplacements: 1 }], foods: [], weights: [], goals: [], fitbitRecords: [], activities: []
+    },
+    nullCondition: { conditions: [null], foods: [], weights: [], goals: [], fitbitRecords: [], activities: [] }
+  }
+  const smarterGetters = {}
+  for (const [name, fetched] of Object.entries(smarterCases)) {
+    const d = new SmarterPageData({})
+    Object.assign(d, fetched)
+    smarterGetters[name] = {
+      totalcalories: d.totalcalories,
+      totalfat: d.totalfat,
+      totalProtein: d.totalProtein,
+      totalsatfat: d.totalsatfat,
+      weight: d.weight,
+      weightDelta: d.weightDelta,
+      appGroup: d.appGroup(),
+      calculateWeekNumber: d.calculateWeekNumber(),
+      percentGoalComplete: d.percentGoalComplete,
+      fitbitStatus: attempt(() => d.fitbitStatus),
+      goalFor: d.fetchGoalFor('calories'),
+      daysLogged: d.daysLogged
+    }
+  }
+  write('smarter_getters.json', smarterGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

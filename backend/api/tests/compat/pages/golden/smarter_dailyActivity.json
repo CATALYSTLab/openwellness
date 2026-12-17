@@ -1,0 +1,146 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Coach",
+          "Condition",
+          "Meal Replacements",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "M100",
+          "Hopper, Grace",
+          "DPP",
+          "True",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee00000000001a01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee00000000001a01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee00000000001a01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Activity Summary (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit Mins",
+          "Manual Mins",
+          "MVPA Total",
+          "Activity Goal",
+          "% Goal Met"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          35,
+          30,
+          65,
+          150,
+          "43 %"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Activity Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Type",
+          "Date",
+          "Steps",
+          "MVPA",
+          "Actvity Name"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Fitbit",
+          "2019-12-03",
+          4000,
+          null,
+          "-"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Manual",
+          "2019-12-04",
+          3000,
+          30,
+          "Walking"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Fitbit",
+          "2019-12-05",
+          6500,
+          null,
+          "-"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Manual",
+          "2019-12-07",
+          null,
+          15,
+          "Yoga"
+        ]
+      }
+    ]
+  }
+]

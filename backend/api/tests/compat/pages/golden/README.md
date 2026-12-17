@@ -51,6 +51,7 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `pages_links_wells.json` (11-23) | `new WellsPageController(id).pages()` (`pageController.js:107-122`) over `wellsPageData`'s `pageIDs` (section 11). |
 | `wells_getters.json` (11-23) | The `wellsPageData` getters and helpers (`wellsPageData.js:61-842`: `appGroup`, `calories`, `fat`, `totalcalories`, `totalfat`, `weight`, `goalWeight`, `calculateWeekNumber`, `fetchGoalFor`, `surveyMetric`, the four-way `successStat`, `efficiencyStat`, `timeinbedStat`, `timeasleepStat` and `wasoStat`, `numSessions`, `inbedtimeforday`, `successforday`, `asleepforday`, `convertToHoursandMins`, and `weightDate` and `surveyDate` with no records) over seven fixed sets (`wellsCases`: empty, full, naps only, odd values, a condition with no `appGroup`, a `null` condition, a screening condition). `avgTime`, `minTime`, `maxTime` and the dated getters call Moment on records and are covered by the page goldens. A thrown error is recorded as its class name. |
 | `pages_links_smarter.json` (11-24) | `new smarterPageController(id).pages()` (`pageController.js:107-122`) over `smarterPageData`'s `pageIDs` (section 12). |
+| `smarter_getters.json` (11-24) | The `smarterPageData` getters and helpers (`smarterPageData.js:59-257`: `totalcalories`, `totalfat`, `totalProtein`, `totalsatfat` (defined twice, 98-109 and 111-122, the same body; the later wins), `weight`, `weightDelta`, `appGroup()`, `calculateWeekNumber` with no settings, `percentGoalComplete`, `fitbitStatus`, `fetchGoalFor('calories')` and `daysLogged`) over six fixed sets (`smarterCases`, section 12: empty, full, the other app groups, a string `appGroup`, a condition with no `appGroup`, a `null` condition). A thrown error is recorded as its class name. |
 
 ## Derived by hand
 
@@ -1094,3 +1095,77 @@ or its 00:00), g3 one second past week 3's last UTC day (Tue 12-17
   and that the must-not-count rows sit exactly one past the window or belong
   to another owner; the other seeds the same rows two weeks later and gets
   `NaN`, 0, -1, `-`, 0 in both rows.
+
+The other goldens were rendered through the port with a temporary test (not
+committed) and then checked by hand against the frame lines below.
+
+- `smarter_weekly_empty.json`: M101 (`seed_smarter_empty`, settings only).
+  No condition, so the participant table (179-203) prints `No Condition`
+  (`appGroup()`, `c === null`) and `mr` stays `""`; no button. Each row: no
+  weights, so `(undefined - undefined).toFixed(4)` is `NaN`; MVPA 0; no goal,
+  so `goalMinutes` is -1 and `percentGoalComplete` (252-257) `-`; steps 0.
+- `smarter_weekly_runin.json`: M102 (`seed_smarter_runin`), a week 2
+  condition with `appGroup` 0 and no meal replacements: the Start
+  Intervention button (`hasStartButt && c.appGroup === 0`, 187-189), `Run
+  In`, `False`. The rows are as for the empty body.
+- `smarter_dailySummary.json` (`_fetchDailySummary`, 359-378; rows
+  `_fetchDailySummaryRow`, 386-397, one per day of `datesByDay`, each
+  `startOf('day')` to `endOf('day')`): the participant table with Google
+  Health status, the three tabs (`DailyControl`, 551-571), then `Week 2 - Day by Day
+  Summary` (264-294): per day the latest weight (`null` with none, from the
+  `undefined` property), `totalcalories`, `totalsatfat g`, `totalfat g`,
+  `totalProtein g` (each `parseInt` of the sum), `totalMVPAMinutes` and
+  `fitbitSteps`. 12/3: 205.5, Oatmeal 300 / 2 / 10 / 12, fr1 15 MVPA and
+  4000 steps; 12/4: act1 30 MVPA, steps from Fitbit only so 0; 12/5: Salad
+  250 / 0 / 10 / 8, fr2 20 and 6500; 12/6: 204; 12/7: Yoga is MET 2, so 0.
+- `smarter_dailyActivity.json` (`_fetchDailyActivity`, 404-427): `Week 2
+  Activity Summary` (298-318): Fitbit 15 + 20 = 35, manual 30 (MET >= 3),
+  total 65, goal 150 (g1), `43 %`; `Week 2 Activity Details` (323-362), the
+  combined activity in date order: `Fitbit` rows print `fitbitDate`, steps
+  and the record's `mvpaMinutes` (`null`, the property is not on the record)
+  and `-`; `Manual` rows print `Moment.unix(date).format('YYYY-MM-DD')`,
+  steps (`null` for Yoga), `mvpa` (15 for Yoga, the raw value) and the name.
+- `smarter_dailyNutrition.json` (`_fetchDailyNutrition`, 441-462; no
+  `fetchFitbit`, so `No Fitbit credentials`): `Week 2 Details` with only `Cal
+  Goal` and `Fat Goal` (369-382): `1800 cals`, `60 g`; `Week 2 Meals by Day`
+  (387-426), six columns, `dddd L` and `hh:mm a` in the process zone,
+  `parseInt` of calories, fat and protein; the weight details (430-464):
+  start 210, latest 204, change -6, goal 195, 9 to go; the weights logged
+  table (466-500): two manual weights, `dddd L hh:mm a`.
+- `smarter_dailyNutrition_tz.json`: the same seed for a participant with
+  `tz` `Asia/Tokyo`: the meal and weight times print in that zone (405-413,
+  483-489): Oatmeal Tue 12:30 CST is `Wednesday 12/04/2019 03:30 am`; the
+  reads keep the process zone's window.
+- `smarter_dailySummary_empty.json`, `smarter_dailyActivity_empty.json`,
+  `smarter_dailyNutrition_empty.json`: M101. Seven zero rows; a 0 / 0 / 0 /
+  -1 / `-` summary and the four-cell `No Activity Data` row (335-337);
+  `0 cals`, `0 g`, the six-cell `No Food` row (391-393), `-1 lbs` start,
+  `No weights this week`, `0 lbs` goal and the one-cell `No weights Logged
+  this week` row.
+- `smarter_info.json` (`_fetchInfo`, 322-331): the base participant info
+  table; `Participant Current Conditions` (100-123): `fetchConditions` reads
+  the weeks of the default window (now's iso week, week 367 for a 2019
+  start), which holds none of M100's conditions, so `No Condition`; the
+  meal replacements cell is the literal `"True"` (frame prints it whatever
+  the condition holds; `test_smarter_info_meal_replacements_is_always_true`
+  pins it). Then the base Fitbit details.
+- `smarter_participants.json` (`_fetchParticipants`, 263-278; rows
+  `_fetchParticipantRow`, 280-289, each `Moment().startOf('isoWeek')` to
+  `endOf('isoWeek')`; table `generateParticipants`, 132-162). Fixture
+  `seed_roster`: M200, coach Ada Lovelace, settings from Mon 2026-11-09;
+  Fitbit records rf1 Mon 11-30 (3000, 10, 5) and rf2 Sun 12-06 (2000, 5, 5);
+  activities ra1 Wed 12-02 07:00 (MET 4, 20) and ra2 at the week's last
+  second (MET 3, 10). Outside: rf3 Sun 11-29 and rf4 Mon 12-07, ra3 one
+  second before the week and ra4 one second after it. M201: no coach,
+  settings from Mon 11-30. `seed_other_study`: X900 in uOfK with a record in
+  the week, never listed (T-11-73). Rows: `M200`, `Lovelace, Ada`, week
+  `floor((11-30 - 11-09) / 1 week) + 1` = 4, MVPA 15 + 10 + 20 + 10 = 55,
+  steps 5000, `No Fitbit credentials`, linking
+  `/dashboard/participant/<pid>/goals/list`; `M201`, `Unknown`, 1, 0, 0.
+  smarter never sets `pages` or `items`, so both Paging items carry only
+  their type. Two tests tie it to the window as for the weekly golden: one
+  recomputes week, MVPA and steps from the constants and checks the outside
+  rows sit one day or one second past either edge; the other moves M200's
+  rows two weeks later and gets 4, 0, 0.
+- `smarter_participants_empty.json`: only X900 seeded: the header alone and
+  the two Paging items.

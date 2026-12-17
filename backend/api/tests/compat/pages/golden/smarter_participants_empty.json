@@ -1,0 +1,27 @@
+[
+  {
+    "type": "Table",
+    "title": "Select Participant",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "ID#",
+          "Coach",
+          "Week",
+          "MVPA Mins",
+          "Steps",
+          "Fitbit Status"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Paging",
+    "pagingType": "Pages"
+  },
+  {
+    "type": "Paging",
+    "pagingType": "Items"
+  }
+]

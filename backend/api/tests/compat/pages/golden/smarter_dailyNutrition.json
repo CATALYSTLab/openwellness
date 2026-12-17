@@ -1,0 +1,179 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Coach",
+          "Condition",
+          "Meal Replacements",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "M100",
+          "Hopper, Grace",
+          "DPP",
+          "True",
+          "No Fitbit credentials"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee00000000001a01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee00000000001a01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee00000000001a01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Cal Goal",
+          "Fat Goal"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "1800 cals",
+          "60 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Meals by Day",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Day & Date",
+          "Time",
+          "Food",
+          "Calories",
+          "Fat Grams",
+          "Protein"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Tuesday 12/03/2019",
+          "12:30 pm",
+          "Oatmeal",
+          "300 cal",
+          "10 g",
+          "12 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Thursday 12/05/2019",
+          "08:15 am",
+          "Salad",
+          "250 cal",
+          "10 g",
+          "8 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Starting Weight",
+          "Latest Weight",
+          "Total Wt Change",
+          "Wt Goal",
+          "Wt Loss To Go"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "210 lbs",
+          "204 lbs",
+          "-6 lbs",
+          "195 lbs",
+          "9 lbs"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Weights Logged - 2 weights logged this week",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Type",
+          "Weight",
+          "Logged at Time"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Manual",
+          "205.5 lbs",
+          "Tuesday 12/03/2019 07:00 am"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Manual",
+          "204 lbs",
+          "Friday 12/06/2019 07:30 am"
+        ]
+      }
+    ]
+  }
+]
