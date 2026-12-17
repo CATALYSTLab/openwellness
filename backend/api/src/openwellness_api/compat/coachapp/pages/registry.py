@@ -33,6 +33,7 @@ from typing import Any, Final
 from ....event_handlers.legacy_studies import ENV_KEY, LegacyStudyConfigError, parse_study_specific
 from ...shared.errors import compat_logger
 from .controller import PageController
+from .studies.fit_for_treatment import FitForTreatmentPageController
 from .studies.prove import ProvePageController
 from .studies.slot1_a import EVO_KEY, EvoPageController
 from .studies.slot1_b import STELLAR_KEY, StellarPageController
@@ -79,6 +80,8 @@ PORTED[FIT_FOR_SURGERY_KEY] = FitForSurgeryPageController
 PORTED["prove"] = ProvePageController
 # D-26 overflow (11-22): studies/uofk.py (its UOFK_KEY is "uOfK").
 PORTED["uOfK"] = UOfKPageController
+# D-26 overflow (11-22): studies/fit_for_treatment.py.
+PORTED["fitForTreatment"] = FitForTreatmentPageController
 
 
 @functools.cache

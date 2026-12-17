@@ -1,0 +1,49 @@
+[
+  {
+    "type": "Table",
+    "title": "Select Participant",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Week",
+          "Inactive?",
+          "Todays Steps",
+          "21 Day Avg. Steps",
+          "21 Day Proportion Over 5000",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "No participants to display"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Paging",
+    "content": {
+      "total": 1,
+      "current": 1,
+      "prev": 0,
+      "hasPrev": false,
+      "next": 2,
+      "hasNext": false
+    },
+    "pagingType": "Pages"
+  },
+  {
+    "type": "Paging",
+    "content": {
+      "limit": 20,
+      "begin": 0,
+      "end": 0,
+      "total": 0
+    },
+    "pagingType": "Items"
+  }
+]
