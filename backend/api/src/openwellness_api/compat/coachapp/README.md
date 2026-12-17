@@ -58,6 +58,17 @@ The study page controllers ported for `GET /api/pages/{pageId}`, each in
   `PASessionSurvey.fetchByConfirmedEndAndMinutes`, a view read
   (`session_surveys_between`); frame's `paData.js` and row classes are
   unreachable from the pages and are not ported.
+- `uOfK` (11-22, D-26 overflow; `pages/studies/uofk.py`, frame
+  `api/server/models/pages/uOfK/`): `weekly`, `dailySummary`,
+  `dailyNutrition`, `dailyActivity`, `dailySleep`, `dailyStress`, `info`.
+  Every read is a base reader; the summary page's columns follow the
+  participant's group, then the admin's `mbcAssessor` group.
+- `fitForTreatment` (11-22, D-26 overflow;
+  `pages/studies/fit_for_treatment.py`, frame
+  `api/server/models/pages/fitForTreatment/`): `participants`, `weekly`,
+  `dailySummary`, `info`. It builds on fitForSurgery's PageData and view;
+  the condition read is slot 2's `N1QL_CONDITIONS_FOR_PARTICIPANT`, and the
+  participants page lists only the route's study.
 
 Every other study key gets frame's base `PageController`, whose pages are
 empty.
