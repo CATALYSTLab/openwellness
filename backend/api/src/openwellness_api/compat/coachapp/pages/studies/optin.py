@@ -1,0 +1,228 @@
+"""optin: frame's OPTIN (mPower2) study page controller (D-26 overflow, 11-24).
+
+Frame (``api`` @ ``59dc146``), ``api/server/models/pages/optin/``, keyed by
+``STUDY_SPECIFIC.mPower2Id`` (``pageController.js`` 27-80 over ``config.js``
+112-129; the legacy ``mPowerId`` key has no controller and gets the base):
+
+* ``opPageController.js`` (17 lines): namespace ``op``, relHref
+  ``/rels/optin/rel``, :class:`OptinPageData` and :class:`OptinPageView`;
+* ``opPageData.js`` (374 lines): the constructor (9-24), the getters
+  (30-183), ``fetchInputs``/``_validateInputFor``/``fetchFor`` (185-216) and
+  the per-page fetches (223-371);
+* ``opPageView.js`` (505 lines): one generator per page id and the
+  ``DailyControl`` tabs (Summary, Nutrition, Activity).
+
+Page ids (``pageIDs``, in frame's order): ``weekly``, ``dailySummary``,
+``dailyNutrition``, ``dailyActivity``.
+
+optin is frame's copy of evo (``api/server/models/pages/evo/``) with named
+changes: ``diff -w`` of the PageData files changes 190 lines and of the
+PageView files 126. So :class:`OptinPageData` and :class:`OptinPageView`
+subclass :mod:`.slot1_a`'s :class:`~.slot1_a.EvoPageData` and
+:class:`~.slot1_a.EvoPageView` and override only what frame's copy changed.
+Every optin fetch that builds rows is overridden here, and builds them as
+``type(self)``.
+
+What optin changes (PageData):
+
+* ``condition`` (58-74): no ``appGroup`` 2 label (frame comments it out);
+* ``condition``, ``group`` (81-87), ``coaching`` (138-145),
+  ``mealReplacements`` (151-158) and ``notificationGroup`` (164-171) read
+  ``this.conditions.slice(-1).pop()``, which throws ``TypeError`` before any
+  condition is fetched (evo's ``latestCondition`` answers ``null``);
+* ``formattedStartDate`` (105-107): no participant-zone branch;
+* ``weightType`` (125-131): the last weight's ``weightType``, else ``'-'``;
+* no ``fetchGoals`` of its own: the base ``fetchGoals`` (``pageData.js``
+  691-698, unix bounds, no participant zone);
+* no participant zone anywhere in the page fetches, and Fitbit records read
+  alongside the activities: ``_fetchDailyActivity`` (223-244) with local-day
+  chart rows (325-330), ``_fetchDailyNutrition`` (249-269) with its chart
+  rows (332-337), ``_fetchDailySummary`` (274-296) with its activity
+  (343-348) and nutrition (350-355) rows, ``_fetchWeekly`` (301-321,
+  ``while (curDate < end)``) and ``_fetchWeekRow`` (361-371).
+
+optin's ``week`` (42-51) restates the base's (``pageData.js`` 386-394) and is
+inherited. ``calories``, ``fat``, ``weight`` and ``weightDelta`` are evo's
+text.
+
+frame starts each page's reads together (``Promise.all``) and the rows' reads
+alongside the parent's; here they run in code order, so the step a failure
+names is the first failing read in that order. Every read only reads.
+
+optin runs no N1QL of its own: its reads are the base readers
+(:class:`..page_data.PageData`).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Final
+
+from ....shared.joi import MISSING
+from ...summary import js_add
+from ..components import Table, TableHeader, TableRow, js_truthy
+from ..controller import PageController
+from ..link import Link
+from ..moment import (
+    add_days,
+    end_of_day,
+    end_of_isoweek,
+    format_moment,
+    from_unix,
+    from_value,
+    start_of_day,
+    start_of_isoweek,
+)
+from ..page_data import PageData, js_parse_int, js_prop
+from . import js_list, js_strict_eq, js_sub
+from .slot1_a import EvoPageData, EvoPageView
+
+__all__ = ["OPTIN_KEY", "OptinPageController", "OptinPageData", "OptinPageView"]
+
+OPTIN_KEY: Final = "optin"
+
+# opPageData.js 62-70: appGroup -> condition label (2 is commented out).
+_CONDITIONS: Final[tuple[tuple[int, str], ...]] = (
+    (0, "Run In 0"),
+    (1, "App 1"),
+    (3, "Failed Run In 3"),
+)
+
+
+class OptinPageData(EvoPageData):
+    """``OPPageData`` (``opPageData.js``): evo's with optin's changes."""
+
+    # ----------------------------------------------------------------- getters
+
+    def _last_condition(self) -> Any:
+        """``this.conditions.slice(-1).pop()``: ``undefined`` for none; unfetched throws."""
+        conditions = self.field("conditions")
+        if not isinstance(conditions, list):
+            raise TypeError("Cannot read properties of undefined (reading 'slice')")
+        return conditions[-1] if conditions else MISSING
+
+    @property
+    def condition(self) -> str:
+        """``condition`` (58-74): the last condition's ``appGroup`` label, else ``'Unknown'``."""
+        last = self._last_condition()
+        if js_truthy(last):
+            group = js_prop(last, "appGroup")
+            for value, label in _CONDITIONS:
+                if js_strict_eq(group, value):
+                    return label
+        return "Unknown"
+
+    @property
+    def group(self) -> Any:
+        """``group`` (81-87): the last condition's ``appGroup``, else 0."""
+        last = self._last_condition()
+        if js_truthy(last):
+            return js_prop(last, "appGroup")
+        return 0
+
+    def _latest(self, name: str) -> Any:
+        """``coaching``, ``mealReplacements``, ``notificationGroup`` (138-171)."""
+        last = self._last_condition()
+        if js_truthy(last):
+            return js_prop(last, name)
+        return "-"
+
+    @property
+    def formatted_start_date(self) -> str:
+        """``formattedStartDate`` (105-107)."""
+        return format_moment(self.field("start_date"), "M/D/YYYY")
+
+    @property
+    def weight_type(self) -> Any:
+        """``weightType`` (125-131): the last weight's ``weightType``, else ``'-'``."""
+        weights = js_list(self.field("weights"))
+        last = weights[-1] if weights else MISSING
+        if js_truthy(last):
+            return js_prop(last, "weightType")
+        return "-"
+
+    def fetch_goals(self) -> Any:
+        """The base ``fetchGoals`` (``pageData.js`` 691-698): optin defines none."""
+        return PageData.fetch_goals(self)
+
+    # ---------------------------------------------------------- page fetches
+
+    def _fetch_weekly(self) -> None:
+        """``_fetchWeekly`` (301-321): one row per iso week, ``while (curDate < end)``.
+
+        Each row runs from ``Moment(curDate)`` (an iso-week start) to its
+        ``endOf('isoWeek')``; then the parent reads the participant and the
+        conditions (which read the settings first).
+        """
+        start = self.start_date
+        end = self.end_date
+        start = None if start is None else start_of_isoweek(start)
+        end = None if end is None else end_of_isoweek(end)
+        week_input = self.fetch_inputs()
+        weekly: list[OptinPageData] = []
+        current = start
+        while current is not None and end is not None and current < end:
+            week_input = {**week_input, "startDate": current, "endDate": end_of_isoweek(current)}
+            row = type(self)(week_input)
+            weekly.append(row)
+            row._fetch_week_row()
+            current = add_days(current, 7)
+        self.data_by_id["weekly"] = weekly
+        self.fetch_participant()
+        self.fetch_conditions()
+
+    def _fetch_week_row(self) -> None:
+        """``_fetchWeekRow`` (361-371)."""
+        self.fetch_user_settings()
+        self.fetch_goals()
+        self.fetch_conditions()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        self.fetch_user_foods()
+
+
+class OptinPageView(EvoPageView):
+    """``OPPageView`` (``opPageView.js``): evo's with optin's changes.
+
+    Changed: the activity page's details table (200-239, Fitbit records and
+    activities in place of evo's manual-only table), the nutrition details
+    without ``Starting Weight`` (106-125), the meals table with no
+    participant zone and a lowercase ``hh:mm a`` (130-157), the summary
+    nutrition table's ``Weight Type`` (279-303), the summary activity table's
+    five columns (309-332) and the week row's ``totalMVPAMinutes`` (406-425).
+    Inherited unchanged, compared line by line with evo's text: the page
+    generators (36-99, the activity page aside), the nutrition charts
+    (172-194), the goals table (245-273), the participant table (339-352),
+    the Start Intervention button (358-362), the tabs (370-373, 433-503) and
+    the weekly table (379-399).
+    """
+
+    data: OptinPageData
+
+    def generate_week_row_from(self, data: EvoPageData) -> TableRow:
+        """``generateWeekRowFrom`` (406-425): evo's with ``totalMVPAMinutes`` for the PA minutes."""
+        pid = js_prop(self.data.field("participant"), "couchId")
+        start = format_moment(from_value(data.start_date), "YYYY-MM-DD")
+        end = format_moment(from_value(data.end_date), "YYYY-MM-DD")
+        page_id = self.data.daily_summary_page_id
+        href = js_add(f"/pages/{page_id}?owner=", pid) + f"&startDate={start}&endDate={end}"
+        displayed = [
+            data.week,
+            data.date_range(),
+            data.calories,
+            data.fat,
+            data.weight_delta,
+            data.total_mvpa_minutes,
+            data.coaching,
+            data.meal_replacements,
+            data.notification_group,
+        ]
+        return TableRow(displayed, [Link("dailySummary", "GET", href)])
+
+
+class OptinPageController(PageController):
+    """``OPPageController`` (``opPageController.js``)."""
+
+    namespace = "op"
+    rel_href = "/rels/optin/rel"
+    page_data_cls = OptinPageData
+    page_view_cls = OptinPageView

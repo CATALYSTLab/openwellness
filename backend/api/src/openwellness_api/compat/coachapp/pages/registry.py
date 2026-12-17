@@ -34,6 +34,7 @@ from ....event_handlers.legacy_studies import ENV_KEY, LegacyStudyConfigError, p
 from ...shared.errors import compat_logger
 from .controller import PageController
 from .studies.fit_for_treatment import FitForTreatmentPageController
+from .studies.optin import OptinPageController
 from .studies.prove import ProvePageController
 from .studies.slot1_a import EVO_KEY, EvoPageController
 from .studies.slot1_b import STELLAR_KEY, StellarPageController
@@ -88,6 +89,8 @@ PORTED["fitForTreatment"] = FitForTreatmentPageController
 PORTED["wells"] = WellsPageController
 # D-26 overflow (11-24): studies/smarter.py (its SMARTER_KEY is "smarter").
 PORTED["smarter"] = SmarterPageController
+# D-26 overflow (11-24): studies/optin.py (its OPTIN_KEY is "optin", keyed by mPower2Id).
+PORTED["optin"] = OptinPageController
 
 
 @functools.cache
