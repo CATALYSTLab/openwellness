@@ -77,9 +77,22 @@ The study page controllers ported for `GET /api/pages/{pageId}`, each in
   `fetchWeights` overrides the base reader with `all_weights` (every weight
   of the window). Of each chart-data method frame defines twice, only the
   later definition is ported.
+- `smarter` (11-24, D-26 overflow; `pages/studies/smarter.py`, frame
+  `api/server/models/pages/smarter/`): `weekly`, `dailySummary`,
+  `dailyActivity`, `dailyNutrition`, `info`, `participants`. smarter is
+  frame's copy of stellar, so it subclasses `slot1_b.py`'s classes and
+  overrides only frame's changes; its reads add no statement (the weekly
+  goals are slot 1's `N1QL_GOALS_BY_TYPE`).
+- `optin` (11-24, D-26 overflow; `pages/studies/optin.py`, frame
+  `api/server/models/pages/optin/`), on the `mPower2Id` key: `weekly`,
+  `dailySummary`, `dailyNutrition`, `dailyActivity`. optin is frame's copy
+  of evo, so it subclasses `slot1_a.py`'s classes; every read is a base
+  reader. A study on the legacy `mPowerId` key has no controller in frame
+  and gets the base.
 
-Every other study key gets frame's base `PageController`, whose pages are
-empty.
+`cpap` stays on the base controller (D-26 accept-base): it is the only
+study key with a frame controller that ow does not port. Every other study
+key gets frame's base `PageController`, whose pages are empty.
 
 ## Demolition trigger
 
