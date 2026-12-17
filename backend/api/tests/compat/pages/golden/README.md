@@ -46,6 +46,8 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `prove_getters.json` (11-21) | The Moment-free `paPageData` getters (`paPageData.js:28-280`: `calories`, `fat`, `protein`, `condition`, `group`, `goalHighIntensity`, `goalLowIntensity`, `highIntensityMinutes`, `lowIntensityMinutes`, `numSessions`, `shouldCall`, `totalConfirmedMinutes`, `totalConfirmedSteps`, `totalMinutes`, `totalSteps`, `wave`, `weight`, `weightType`, `weightDelta`, and the base `goalMinutes` and `fetchGoalFor`) over five fixed sets (`paCases`: empty, full, string values, unknown values, surveys never fetched). A survey is a plain object holding `highIntensityMins`; the `PASessionSurvey` getters are tested by hand in `test_pages_prove.py`. A thrown error is recorded as its class name. |
 | `pages_links_uOfK.json` (11-22) | `new UKPageController(id).pages()` (`pageController.js:107-122`) over `ukPageData`'s `pageIDs` (section 9). |
 | `uOfK_getters.json` (11-22) | The Moment-free `ukPageData` getters and helpers (`ukPageData.js:36-399`: `totalcalories`, `totalfat`, `totalsatfat`, `weight`, `weightDelta`, `condition`, `group`, `daysLogged`, `lowfruit`, `highfruit`, `avgfruit`, `avgFoodLogged`, `totalInactiveMinutes`, `inactiveHigh`, `inactiveLow`, `lowsleep`, `highsleep`, `avgsleep`, `totalsleep`, `totalManage`, `inactivePercentGoals`, `inacvtiveAverage`, `totalfvCredit`, `avgStress`, `minStress`, `maxStress`, and `fetchGoalFor`, `minsToString`, `convertToDuration`) over four fixed sets (`ukCases`: empty, full, string and null values, unknown values). A thrown error is recorded as its class name. |
+| `pages_links_fitForTreatment.json` (11-22) | `new fitForTreatmentPageController(id).pages()` (`pageController.js:107-122`) over its `pageIDs` (section 10). |
+| `fitForTreatment_getters.json` (11-22) | The Moment-free `fitForTreatmentPageData` getters (`isInactive`, `location`, `wave`, `percentGoalComplete`, `latestCondition`, `condition(type)`, `twentyoneDayAvgSteps`, `twentyoneDayProportion`, `fitbitStepsOnDay`, the survey and step getters, `numSurveys`, `averageSymptomRating`, `averageDailySteps`, `combinedSteps`, and `calculatedweek` with no settings) over five fixed sets (`fftCases`: empty, full, odd values, a row with no `spring`, falsy condition fields), conditions as raw rows newest first. `todaysSteps`, `daysGoalMet` and the other `calculatedweek` branch call Moment and are tested by hand in `test_pages_fit_for_treatment.py`. A thrown error is recorded as its class name. |
 
 ## Derived by hand
 
@@ -757,3 +759,77 @@ throws, a D-12 400 (`test_uofk_page_errors_are_d12s_400`).
 Not ported: nothing. `ukPageController.js`, `ukPageData.js` and
 `ukPageView.js` are uOfK's only files, and the pages path reaches all of
 them.
+
+## D-26 overflow: fitForTreatment (11-22)
+
+`api/server/models/pages/fitForTreatment/` (`fitForTreatmentPageController.js`,
+`fitForTreatmentPageData.js`, `fitForTreatmentPageView.js`). The goldens
+were rendered through the port, then checked by hand, cell by cell, against
+the two frame files and the fixtures (as prove). Two goldens are tied to
+their seeded windows by a coverage test and a moved-seed test each:
+`participants` (the first page id) and `weekly`.
+
+The participants page reads the last 21 days before the fixed clock (Fri
+2026-12-04 06:00 CST): Fitbit records dated `2026-11-13` to `2026-12-04`,
+activities from `unix()` of Fri 11-13 06:00 to now (583-597). Fixture
+`seed_roster` in `test_pages_fit_for_treatment.py`: T200 (settings start Mon
+2026-11-09, coach Ada Lovelace, Google Health) with records 11-13 (5000),
+11-20 (4000), 12-04 (6000), and activities at 11-13 06:00 exactly (1200
+steps) and 12-04 05:00 (1500); outside are records 11-12 and 12-05, and
+activities one second before the window and one after now. T201 (started
+Mon 11-30, dropped, no coach, no data). X900, a uOfK participant with a
+record today, is never listed (`fetch_participants_paged` reads the route's
+`studyId`).
+
+- `fitForTreatment_participants.json` (`fitForTreatmentPageView.js` 62-113):
+  T200: `calculatedweek` 4 (UTC iso weeks Mon 11-09 to Mon 11-30, plus 1,
+  419-430); `No`; today's steps 6000 + 1500 = 7500 (`combinedSteps` keyed
+  by `Moment.unix(act.date)`); `(5000 + 4000 + 6000 + 1200 + 1500) / 21` =
+  `842.86`; two records at 5000 or more, `2 of 21 : 0.10%`. T201: week 1,
+  `Yes`, `-`, 0, `0 of 21 : 0.00%`, `No Fitbit credentials`. Then the
+  `Pages` and `Items` paging objects.
+- `fitForTreatment_participants_empty.json`: a study with no participant,
+  `No participants to display` and the empty paging.
+
+The 2019 pages use fixture `seed_fft`: T100 over Mon 2019-12-02 to Sun
+2019-12-15, settings start Mon 2019-11-25. Conditions (raw rows, newest
+first): c2 Mon 12-02 (appGroup 0, coaching false, hasEmr true, hasPartner
+false) and c1 Mon 11-25 (1, true, false, 1); `latestCondition` is the LAST
+row, c1 (445-450), so App `True`, Emr `-`, Coaching `True`, Partner `True`.
+Goals at 09:00 (`steps`): 12-02 5000, 12-03 5500, 12-05 6000, 12-10 4000.
+Fitbit records (steps, fairly + very): 12-02 5200 (15), 12-03 3000 (0),
+12-05 6100 (30), 12-10 4500 (10). Activities (MET, MVPA, steps): Wed 12-04
+07:00 (4, 30, 2500), Tue 12-03 18:00 (2, 15, 2500), Wed 12-11 18:00 (2, 10,
+800). Surveys (rating, met, goalType, calculatedSteps): 12-02 (2, true, 2,
+4800), 12-05 (4, false, 1, 5500), 12-10 (5, false, 4, 4100). Outside: a
+goal, record, activity and survey on Mon 12-16.
+
+- `fitForTreatment_weekly.json` (465-487, 473-481; view 44-50, 162-214):
+  rows Mon 12-02 to Sun 12-08 and Mon 12-09 to Sun 12-15, each holding the
+  parent's settings. Week 2: `calculatedweek` 2; goals met on 12-02 (5200),
+  12-03 (3000 + 2500, the activity on its own day) and 12-05 (6100), so 3;
+  MVPA 15 + 30 (Fitbit) + 30 (the MET 4 activity) = 75; `19300 / 4` =
+  `4825 over 4 days` (Fitbit days 12-02, 12-03, 12-05 plus the activity
+  day 12-04); ratings 2 and 4, `3.00`. Week 3: 3; 12-10's 4500 meets 4000,
+  so 1; MVPA 10; `5300 / 2` = `2650 over 2 days`; `5.00`. The charts are
+  labelled by `calculatedweek`; the MVPA chart is the Fitbit minutes only
+  (45, 10), the steps chart `totalSteps` (19300, 5300).
+- `fitForTreatment_dailySummary.json` (489-505; view 51-58, 216-270): a
+  row per day sharing the parent's goals (12-02, 12-03, 12-05). 12-02:
+  `Y`, `+10%` (rating 2, met, type 2), `Y`, 5000, 5200, 5200, 0, 4800, 2.
+  12-03: the activity's 2500 is manual steps on 12-03, so 5500 meets 5500.
+  12-04: 2500 manual steps, no goal (`-`), so `N` (`2500 >= '-'` is
+  false). 12-05: `-20%` (rating 4, not met, type 1). Title `Week 2`.
+- `fitForTreatment_info.json` (552-561; view 27-35, 115-133): the base
+  participant and Fitbit tables around Condition Details.
+- `fitForTreatment_weekly_empty.json` and
+  `fitForTreatment_dailySummary_empty.json` (`seed_fft_empty`, T101:
+  settings only): `No Condition` four times, `Unknown` coach and site,
+  rows of 0, `0 over 0 days`, `0.0`, goals `-`.
+
+`info` has no `_empty` golden: with no user, `generateParticipantInfo`
+throws, a D-12 400. A participants row with no settings throws in the
+view (`pData.settings.startDate`), also a D-12 400.
+
+Not ported: nothing. The three files are fitForTreatment's only ones, and
+the pages path reaches all of them.

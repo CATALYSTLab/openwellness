@@ -300,6 +300,15 @@ class FitForTreatmentPageData(FitForSurgeryPageData):
             row._fetch_daily_row()
         self.data_by_id["dailyTable"] = daily
 
+    def _fetch_info(self) -> None:
+        """``_fetchInfo`` (552-561)."""
+        self.fetch_participant()
+        self.fetch_user_settings()
+        self.fetch_conditions()
+        self.fetch_user()
+        self.fetch_coach()
+        self.fetch_fitbit()
+
     def _fetch_participants(self) -> None:
         """``_fetchParticipants`` (566-583): a row per participant of the page, over this iso week."""
         self.fetch_participants_paged()
@@ -351,6 +360,11 @@ class FitForTreatmentPageView(FitForSurgeryPageView):
     }
 
     # ------------------------------------------------------------------ pages
+
+    def _generate_participant_info(self) -> list[Any]:
+        """``_generateParticipantInfo`` (27-35)."""
+        self.content = [self.generate_participant_info(), self.generate_condition_info(), self.generate_fitbit_info()]
+        return self.content
 
     def _generate_participant_list(self) -> list[Any]:
         """``_generateParticipantList`` (36-43)."""
@@ -427,6 +441,15 @@ class FitForTreatmentPageView(FitForSurgeryPageView):
     def generate_paging_items(self) -> dict[str, Any]:
         """``generatePagingItems`` (110-113)."""
         return self._paging("items", Paging.types["items"])
+
+    def generate_condition_info(self) -> dict[str, Any]:
+        """``generateConditionInfo`` (115-133)."""
+        d = self.data
+        rows: list[Any] = [
+            TableHeader(["App", "Emr", "Coaching", "Partner"]),
+            TableRow([d.condition("appGroup"), d.condition("hasEmr"), d.condition("coaching"), d.condition("hasPartner")]),
+        ]
+        return Table("Condition Details", rows).generate_displayed()
 
     def _generate_participant_information_table(self) -> dict[str, Any]:
         """``_generateParticipantInformationTable`` (134-160)."""
