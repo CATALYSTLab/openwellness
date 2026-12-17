@@ -18,7 +18,7 @@ The route follows Phase 10's enqueue-and-return rule (HOOK-01, D-02): it reads
 nothing from Mongo, writes nothing and fetches nothing itself. Order:
 
 1. constant-time ``Authorization`` check (else 401);
-2. bounded raw read (64 KiB, else 413), so a 413 proves the sender held the secret;
+2. bounded raw read (256 KiB, else 413), so a 413 proves the sender held the secret;
 3. the verification body (200);
 4. the signature over the exact raw bytes, in the threadpool (401 invalid,
    503 when the key is unavailable so Google retries);
@@ -67,7 +67,7 @@ logger = logging.getLogger(__name__)
 NOTIFICATIONS_PATH: Final = "/api/googleHealth/notifications"
 HANDLE_NOTIFICATION_TASK: Final = "googleHealth.handleNotification"
 SIGNATURE_HEADER: Final = "google-health-api-signature"
-MAX_BODY_BYTES: Final = 65536
+MAX_BODY_BYTES: Final = 262144
 MAX_ITEMS: Final = 100
 MAX_DATES_PER_ITEM: Final = 31
 
