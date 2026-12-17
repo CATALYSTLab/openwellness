@@ -1,0 +1,86 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Coach",
+          "Condition",
+          "Meal Replacements",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "M100",
+          "Hopper, Grace",
+          "DPP",
+          "True",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly Breakdown",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week #",
+          "Dates",
+          "Total Weight Delta",
+          "MVPA Total",
+          "Activity Goal",
+          "% Goal Met",
+          "Steps"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "12/2/2019 - 12/8/2019",
+          "-6.0000",
+          65,
+          150,
+          "43 %",
+          10500
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee00000000001a01&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          3,
+          "12/9/2019 - 12/15/2019",
+          "-7.7500",
+          70,
+          120,
+          "58 %",
+          5000
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee00000000001a01&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  }
+]

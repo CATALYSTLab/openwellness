@@ -50,6 +50,7 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `fitForTreatment_getters.json` (11-22) | The Moment-free `fitForTreatmentPageData` getters (`isInactive`, `location`, `wave`, `percentGoalComplete`, `latestCondition`, `condition(type)`, `twentyoneDayAvgSteps`, `twentyoneDayProportion`, `fitbitStepsOnDay`, the survey and step getters, `numSurveys`, `averageSymptomRating`, `averageDailySteps`, `combinedSteps`, and `calculatedweek` with no settings) over five fixed sets (`fftCases`: empty, full, odd values, a row with no `spring`, falsy condition fields), conditions as raw rows newest first. `todaysSteps`, `daysGoalMet` and the other `calculatedweek` branch call Moment and are tested by hand in `test_pages_fit_for_treatment.py`. A thrown error is recorded as its class name. |
 | `pages_links_wells.json` (11-23) | `new WellsPageController(id).pages()` (`pageController.js:107-122`) over `wellsPageData`'s `pageIDs` (section 11). |
 | `wells_getters.json` (11-23) | The `wellsPageData` getters and helpers (`wellsPageData.js:61-842`: `appGroup`, `calories`, `fat`, `totalcalories`, `totalfat`, `weight`, `goalWeight`, `calculateWeekNumber`, `fetchGoalFor`, `surveyMetric`, the four-way `successStat`, `efficiencyStat`, `timeinbedStat`, `timeasleepStat` and `wasoStat`, `numSessions`, `inbedtimeforday`, `successforday`, `asleepforday`, `convertToHoursandMins`, and `weightDate` and `surveyDate` with no records) over seven fixed sets (`wellsCases`: empty, full, naps only, odd values, a condition with no `appGroup`, a `null` condition, a screening condition). `avgTime`, `minTime`, `maxTime` and the dated getters call Moment on records and are covered by the page goldens. A thrown error is recorded as its class name. |
+| `pages_links_smarter.json` (11-24) | `new smarterPageController(id).pages()` (`pageController.js:107-122`) over `smarterPageData`'s `pageIDs` (section 12). |
 
 ## Derived by hand
 
@@ -1022,3 +1023,74 @@ created 12-04 02:00Z; 3, 2, 4) and sv2 (2019-12-06, created 12-07 03:30Z;
   and gets `No Condition`.
 - `wells_participants_empty.json` (only X900, of another study): the header
   alone (wells has no `No participants` row), one page, items 0 to 0 of 0.
+
+## D-26 overflow: smarter (11-24)
+
+`api/server/models/pages/smarter/` (`smarterPageController.js`,
+`smarterPageData.js`, `smarterPageView.js`), frame `api` @ `59dc146`.
+smarter is frame's copy of stellar with named changes (`diff -w`: 122
+changed lines in the PageData, 241 in the PageView; the closest other study
+changes 602 and 538), so `studies/smarter.py` subclasses `studies/slot1_b.py`'s
+stellar classes. Zone and windows as for the slots: weekly `2019-12-02` to
+`2019-12-15`, daily pages `2019-12-02` to `2019-12-08`. Fixture
+`seed_smarter` in `test_pages_smarter.py`: M100, coach Grace Hopper,
+`startWeight` 210, an active Google Health record synced an hour before the
+fixed clock. UserSettings `startDate` Mon 2019-11-25 00:00. Conditions
+(`appGroup`, `mealReplacements`): week 2 (0, 0), week 3 (2, 1), so the
+latest condition of either window is week 3: `DPP` (`appGroup()`,
+`smarterPageData.js` 148-172) with meal replacements. Fitbit records
+(`FITBIT`, steps, fairly, very): fr1 Tue 12-03 (4000, 10, 5), fr2 Thu 12-05
+(6500, 20, 0), fr3 Tue 12-10 (5000, 15, 10). Activities (`ACTIVITIES`, MET,
+MVPA): act1 Wed 12-04 07:00 (4, 30, Walking, 3000 steps), act2 Sat 12-07
+10:00 (2, 15, Yoga), act3 Tue 12-10 18:00 (3.5, 45, Running). Manual weights
+(`WEIGHTS`): Tue 12-03 07:00 205.5, Fri 12-06 07:30 204, Thu 12-12 07:00
+202.25. Weekly goals (`WEEKLY_GOALS`, kind 0, `startDate` = `createdAt`):
+g1 Tue 12-03 09:00 (activity `"150"`, 1800 cal, 60 g fat, 90 g protein,
+weight 195), g2 Wed 12-11 09:00 (`"120"`, 1700, 55, 85, 194). Foods: Oatmeal
+Tue 12-03 12:30 (300.7 cal, 10 g fat, 12.5 g protein, 2 g sat fat), Salad
+Thu 12-05 08:15 (250, 10.6, 8), Pasta Wed 12-11 19:00 (1000, 40, 30, 5).
+Outside: fr4, act4 and the 150 weight one past the window's end (Mon 12-16,
+or its 00:00), g3 one second past week 3's last UTC day (Tue 12-17
+00:00:00Z); fr5 and g4, another owner's, inside the window.
+
+- `smarter_weekly.json` (the tracer, derived by hand before the port ran).
+  `_fetchWeekly` (`smarterPageData.js` 296-320) runs from `startDate`'s iso
+  week `while (curDate < end)`, `end` the end of `endDate`'s iso week: rows
+  Mon 12-02 to Sun 12-08 23:59:59 and Mon 12-09 to Sun 12-15 23:59:59. The
+  parent reads the participant, conditions (weeks 2 to 4: w2, w3), coach and
+  Fitbit record, and none of stellar's Fitbit records, activities or
+  cigarettes (stellar 337-339). The participant table
+  (`smarterPageView.js` 179-203, `hasStartButt` true): the latest
+  condition's `appGroup` is 2, not 0, so no Start Intervention button; `M100`,
+  `Hopper, Grace`, `DPP`, `True` (`c.mealReplacements ? "True" : "False"`
+  with 1), the Google Health status `Data received Dec 4th 5:00 AM (Google
+  Health)`. The table has no Timezone column and the page no Averages table
+  (stellar's `generateAvgsTable`). Each row (`generateWeekRowFrom`,
+  238-260; header `Activity Goal`, 220):
+  - week: `calculateWeekNumber` (181-188), `floor((rowStart -
+    settings.startDate) / 1 week) + 1`: 2, then 3;
+  - `dateRange()`: `12/2/2019 - 12/8/2019`, `12/9/2019 - 12/15/2019`;
+  - weight delta (140-142): `(latestWeight.weight - startWeight).toFixed(4)`;
+    the row's weights are the base `fetchWeights` (latest per day): week 2
+    205.5 and 204, `(204 - 210)` = `-6.0000`; week 3 202.25, `-7.7500`;
+  - MVPA (`pageData.js` 206-223): Fitbit fairly + very plus the MET >= 3
+    activities: week 2 15 + 20 + 30 = 65 (Yoga, MET 2, not counted); week 3
+    25 + 45 = 70;
+  - Activity Goal (`goalMinutes`, `pageData.js` 241-247): `parseInt` of the
+    latest goal's `activity`. `fetchWeeklyGoals` (507-513) reads kind 0 over
+    the row's UTC days, `startDate.clone().utc().startOf('day')` to
+    `endDate.clone().utc().endOf('day')`: week 2 Mon 12-02 00:00:00Z to Mon
+    12-09 23:59:59Z holds g1 (Tue 12-03 15:00Z), so 150; week 3 Mon 12-09
+    00:00:00Z to Mon 12-16 23:59:59Z holds g2, so 120;
+  - % Goal Met (252-257): `((actual / goal) * 100).toFixed(0) + " %"`: 65 /
+    150 is 43.3, `43 %`; 70 / 120 is 58.3, `58 %`;
+  - Steps (`fitbitSteps`, `pageData.js` 183-189): 4000 + 6500 = 10500, then
+    5000;
+  - each row links `/pages/dailySummary?owner=<pid>&startDate=...&endDate=...`.
+
+  The golden is tied to the seeded window by two tests: one recomputes each
+  row's delta, MVPA, goal, percentage and steps from the seed constants
+  (without the port), checks every one is non-zero and equal to the golden,
+  and that the must-not-count rows sit exactly one past the window or belong
+  to another owner; the other seeds the same rows two weeks later and gets
+  `NaN`, 0, -1, `-`, 0 in both rows.

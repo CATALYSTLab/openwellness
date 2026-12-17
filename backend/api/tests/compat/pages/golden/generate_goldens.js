@@ -998,6 +998,10 @@ async function main () {
     wellsGetters[name] = got
   }
   write('wells_getters.json', wellsGetters)
+
+  // 12. D-26 overflow (11-24): smarter. pages() for its controller.
+  const SmarterPageController = require(path.join(pagesDir, 'smarter', 'smarterPageController.js'))
+  write('pages_links_smarter.json', new SmarterPageController(studyId).pages())
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

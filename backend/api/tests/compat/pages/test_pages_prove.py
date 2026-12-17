@@ -345,9 +345,9 @@ def seed_prove_empty(db: Any, cluster: FakeCluster) -> None:
 # --------------------------------------------------------------------------- #
 
 # The D-26 overflow keys later plans port (11-24); cpap is accept-base.
-# 11-22 ported uOfK and fitForTreatment, 11-23 wells; each plan drops its own
-# keys here.
-LATER_OVERFLOW = {"smarter", "optin"}
+# 11-22 ported uOfK and fitForTreatment, 11-23 wells, 11-24 smarter; each
+# plan drops its own keys here.
+LATER_OVERFLOW = {"optin"}
 
 
 def test_every_study_key_not_ported_gets_the_base_controller() -> None:
@@ -366,8 +366,8 @@ def test_every_study_key_not_ported_gets_the_base_controller() -> None:
 
 
 def test_prove_and_the_slot_keys_are_ported_and_nothing_else_is_assumed() -> None:
-    # The six slot keys, prove, the 11-22 keys and wells; the later overflow plans
-    # may add only their own keys, and cpap stays on the base (D-26).
+    # The six slot keys, prove, the 11-22 keys, wells and smarter; the later
+    # overflow plans may add only their own keys, and cpap stays on the base (D-26).
     from openwellness_api.compat.coachapp.pages import registry
 
     assert set(registry.PORTED) - LATER_OVERFLOW == {
@@ -381,6 +381,7 @@ def test_prove_and_the_slot_keys_are_ported_and_nothing_else_is_assumed() -> Non
         "uOfK",
         "fitForTreatment",
         "wells",
+        "smarter",
     }
     assert set(registry.PORTED) <= {name for name, _ in registry.STUDY_KEYS}
     unported = {name for name, _ in registry.STUDY_KEYS if name not in registry.PORTED}
