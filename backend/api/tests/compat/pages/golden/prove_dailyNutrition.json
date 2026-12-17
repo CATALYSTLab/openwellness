@@ -1,0 +1,463 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Condition",
+          "Call?"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "P100",
+          "Exercise",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Wt Goal",
+          "Tot Wt Lost",
+          "Wt Loss To Go",
+          "Cal Goal",
+          "Fat Goal",
+          "Protein Goal"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "195 lbs",
+          "NaN lbs",
+          "NaN lbs",
+          "1600 cals",
+          "55 g",
+          "80 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Meals by Day",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Day & Date",
+          "Time",
+          "Food",
+          "Calories",
+          "Fat Grams",
+          "Protein"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Tuesday 12/03/2019",
+          "12:30 pm",
+          "Oatmeal",
+          "300 cal",
+          "10 g",
+          "12 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Thursday 12/05/2019",
+          "08:15 am",
+          "Salad",
+          "250 cal",
+          "10 g",
+          "8 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Chart",
+    "title": "Calories",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "Week 2 Goal - 1600 cals"
+      },
+      {
+        "type": "ChartSubtitle",
+        "title": "Avg Calories - 78 cals"
+      },
+      {
+        "type": "ChartGoalLine",
+        "title": "Goal",
+        "content": [
+          1600,
+          1600,
+          1600,
+          1600,
+          1600,
+          1600,
+          1600
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          300
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          250
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          0
+        ]
+      }
+    ],
+    "chartType": "Line"
+  },
+  {
+    "type": "Chart",
+    "title": "Fat Grams",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "Week 2 Goal - 55 grams"
+      },
+      {
+        "type": "ChartSubtitle",
+        "title": "Avg Fat Grams - 2 grams"
+      },
+      {
+        "type": "ChartGoalLine",
+        "title": "Goal",
+        "content": [
+          55,
+          55,
+          55,
+          55,
+          55,
+          55,
+          55
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          10
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          10
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          0
+        ]
+      }
+    ],
+    "chartType": "Line"
+  },
+  {
+    "type": "Chart",
+    "title": "Protein Grams",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "Week 2 Goal - 80 grams"
+      },
+      {
+        "type": "ChartSubtitle",
+        "title": "Avg Protein Grams - 2 grams"
+      },
+      {
+        "type": "ChartGoalLine",
+        "title": "Goal",
+        "content": [
+          80,
+          80,
+          80,
+          80,
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          12
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          8
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          0
+        ]
+      }
+    ],
+    "chartType": "Line"
+  },
+  {
+    "type": "Chart",
+    "title": "Weight",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "Week 2 Goal - 195 lbs"
+      },
+      {
+        "type": "ChartSubtitle",
+        "title": "Current Weight - 203.9255"
+      },
+      {
+        "type": "ChartGoalLine",
+        "title": "Goal",
+        "content": [
+          195,
+          195,
+          195,
+          195,
+          195,
+          195,
+          195
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          205.5
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          203.9255
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          0
+        ]
+      }
+    ],
+    "chartType": "Line"
+  }
+]
