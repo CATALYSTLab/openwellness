@@ -923,6 +923,81 @@ async function main () {
     }
   }
   write('fitForTreatment_getters.json', fftGetters)
+
+  // 11. D-26 overflow (11-23): wells. pages() for its controller and the
+  //     Moment-free wellsPageData getters and helpers over fixed fetched
+  //     objects. No case sets settings, so calculateWeekNumber returns
+  //     "error" before any Moment. weightDate and surveyDate reach Moment
+  //     only when there is a weight or a survey, so only the empty case
+  //     calls them. avgTime, minTime and maxTime always call Moment and are
+  //     derived by hand (golden/README.md, wells_dailySleep.json).
+  const WellsPageController = require(path.join(pagesDir, 'wells', 'wellsPageController.js'))
+  const WellsPageData = require(path.join(pagesDir, 'wells', 'wellsPageData.js'))
+  write('pages_links_wells.json', new WellsPageController(studyId).pages())
+
+  const wellsCases = {
+    empty: { foods: [], weights: [], conditions: [], fitbitSleepSessions: [], goals: [], surveyResults: {} },
+    full: {
+      foods: [{ calories: 300.7, fat: 10 }, { calories: 250, fat: 10.6 }, { calories: 95, fat: 0.3 }],
+      weights: [{ weight: 200.5 }, { weight: 198.414 }],
+      conditions: [{ week: 2, appGroup: 1 }, { week: 3, appGroup: 2 }],
+      fitbitSleepSessions: [
+        { isMainSleep: true, timeInBed: 480, minutesAsleep: 440 },
+        { isMainSleep: true, timeInBed: 540, minutesAsleep: 500 },
+        { isMainSleep: false, timeInBed: 60, minutesAsleep: 45 }
+      ],
+      goals: [{ weight: 185, activity: '180' }],
+      surveyResults: {
+        '2019-12-03': { full: 3, hungry: 2, strong: 4 },
+        '2019-12-06': { full: 5, hungry: 1, strong: 2 }
+      }
+    },
+    napsOnly: {
+      foods: [{ calories: '12', fat: 'x' }],
+      weights: [{}],
+      conditions: [{ appGroup: 0 }],
+      fitbitSleepSessions: [{ isMainSleep: false, timeInBed: 60, minutesAsleep: 45 }],
+      goals: [{ weight: 0 }],
+      surveyResults: { a: {} }
+    },
+    odd: {
+      foods: [{ calories: 1 }],
+      weights: [{ weight: '190' }],
+      conditions: [{ appGroup: '1' }],
+      fitbitSleepSessions: [
+        { isMainSleep: true, timeInBed: 600, minutesAsleep: '500' },
+        { isMainSleep: 1, timeInBed: null, minutesAsleep: 0 }
+      ],
+      goals: {},
+      surveyResults: {}
+    },
+    missingGroup: { foods: [], weights: [], conditions: [{ week: 2 }], fitbitSleepSessions: [], goals: null, surveyResults: {} },
+    nullCondition: { foods: [], weights: [], conditions: [null], fitbitSleepSessions: [], goals: [], surveyResults: {} },
+    screening: { foods: [], weights: [], conditions: [{ appGroup: 3 }, { appGroup: 7 }], fitbitSleepSessions: [], goals: [], surveyResults: {} }
+  }
+  const wellsGetterNames = [
+    'calories', 'fat', 'totalcalories', 'totalfat', 'weight', 'goalWeight', 'numSessions',
+    'inbedtimeforday', 'successforday', 'asleepforday'
+  ]
+  const wellsStats = ['successStat', 'efficiencyStat', 'timeinbedStat', 'timeasleepStat', 'wasoStat']
+  const wellsGetters = {}
+  for (const [name, fetched] of Object.entries(wellsCases)) {
+    const d = new WellsPageData({})
+    Object.assign(d, fetched)
+    const got = { appGroup: attempt(() => d.appGroup()) }
+    for (const getter of wellsGetterNames) got[getter] = show(attempt(() => d[getter]))
+    for (const stat of wellsStats) got[stat] = ['Avg', 'Max', 'Min', 'x'].map((t) => show(attempt(() => d[stat](t))))
+    got.calculateWeekNumber = attempt(() => d.calculateWeekNumber())
+    got.goalFor = ['calories', 'fat', 'weight', 'sleep'].map((m) => attempt(() => d.fetchGoalFor(m)))
+    got.surveyMetric = ['full', 'hungry', 'strong', 'x'].map((t) => show(attempt(() => d.surveyMetric(t))))
+    if (name === 'empty') {
+      got.weightDate = d.weightDate('America/New_York')
+      got.surveyDate = d.surveyDate('America/New_York')
+    }
+    got.convertToHoursandMins = [480, 440, 0, 59, 61.5, -30, '125', NaN, Infinity].map((x) => d.convertToHoursandMins(x))
+    wellsGetters[name] = got
+  }
+  write('wells_getters.json', wellsGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

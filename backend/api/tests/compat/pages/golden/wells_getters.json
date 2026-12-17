@@ -1,0 +1,473 @@
+{
+  "empty": {
+    "appGroup": "No Condition",
+    "calories": 0,
+    "fat": 0,
+    "totalcalories": 0,
+    "totalfat": 0,
+    "weight": 0,
+    "goalWeight": null,
+    "numSessions": 0,
+    "inbedtimeforday": 0,
+    "successforday": 0,
+    "asleepforday": 0,
+    "successStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "efficiencyStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "timeinbedStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "timeasleepStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "wasoStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "calculateWeekNumber": "error",
+    "goalFor": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "surveyMetric": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "weightDate": "",
+    "surveyDate": "",
+    "convertToHoursandMins": [
+      "08:00",
+      "07:20",
+      "00:00",
+      "00:59",
+      "01:01.5",
+      "0-1:0-30",
+      "02:05",
+      "NaN:NaN",
+      "Infinity:NaN"
+    ]
+  },
+  "full": {
+    "appGroup": "Lifestyle + Sleep Ex.",
+    "calories": 645,
+    "fat": 20,
+    "totalcalories": 645,
+    "totalfat": 20,
+    "weight": 198.414,
+    "goalWeight": 185,
+    "numSessions": 2,
+    "inbedtimeforday": 1020,
+    "successforday": 100,
+    "asleepforday": 940,
+    "successStat": [
+      97,
+      100,
+      94,
+      "Err"
+    ],
+    "efficiencyStat": [
+      92,
+      93,
+      92,
+      "Err"
+    ],
+    "timeinbedStat": [
+      510,
+      540,
+      480,
+      "Err"
+    ],
+    "timeasleepStat": [
+      470,
+      500,
+      440,
+      "Err"
+    ],
+    "wasoStat": [
+      40,
+      40,
+      40,
+      "Err"
+    ],
+    "calculateWeekNumber": "error",
+    "goalFor": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "surveyMetric": [
+      3,
+      2,
+      4,
+      "Err"
+    ],
+    "convertToHoursandMins": [
+      "08:00",
+      "07:20",
+      "00:00",
+      "00:59",
+      "01:01.5",
+      "0-1:0-30",
+      "02:05",
+      "NaN:NaN",
+      "Infinity:NaN"
+    ]
+  },
+  "napsOnly": {
+    "appGroup": "Screening",
+    "calories": 12,
+    "fat": null,
+    "totalcalories": 12,
+    "totalfat": null,
+    "weight": "<undefined>",
+    "goalWeight": null,
+    "numSessions": 0,
+    "inbedtimeforday": 0,
+    "successforday": 0,
+    "asleepforday": 0,
+    "successStat": [
+      null,
+      0,
+      null,
+      "Err"
+    ],
+    "efficiencyStat": [
+      null,
+      null,
+      null,
+      "Err"
+    ],
+    "timeinbedStat": [
+      null,
+      null,
+      null,
+      "Err"
+    ],
+    "timeasleepStat": [
+      null,
+      null,
+      null,
+      "Err"
+    ],
+    "wasoStat": [
+      null,
+      null,
+      null,
+      "Err"
+    ],
+    "calculateWeekNumber": "error",
+    "goalFor": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "surveyMetric": [
+      "<undefined>",
+      "<undefined>",
+      "<undefined>",
+      "Err"
+    ],
+    "convertToHoursandMins": [
+      "08:00",
+      "07:20",
+      "00:00",
+      "00:59",
+      "01:01.5",
+      "0-1:0-30",
+      "02:05",
+      "NaN:NaN",
+      "Infinity:NaN"
+    ]
+  },
+  "odd": {
+    "appGroup": "?",
+    "calories": 1,
+    "fat": null,
+    "totalcalories": 1,
+    "totalfat": null,
+    "weight": "190",
+    "goalWeight": null,
+    "numSessions": 2,
+    "inbedtimeforday": 600,
+    "successforday": 100,
+    "asleepforday": "05000",
+    "successStat": [
+      50,
+      100,
+      0,
+      "Err"
+    ],
+    "efficiencyStat": [
+      null,
+      null,
+      null,
+      "Err"
+    ],
+    "timeinbedStat": [
+      300,
+      600,
+      0,
+      "Err"
+    ],
+    "timeasleepStat": [
+      2500,
+      500,
+      0,
+      "Err"
+    ],
+    "wasoStat": [
+      50,
+      100,
+      0,
+      "Err"
+    ],
+    "calculateWeekNumber": "error",
+    "goalFor": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "surveyMetric": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "convertToHoursandMins": [
+      "08:00",
+      "07:20",
+      "00:00",
+      "00:59",
+      "01:01.5",
+      "0-1:0-30",
+      "02:05",
+      "NaN:NaN",
+      "Infinity:NaN"
+    ]
+  },
+  "missingGroup": {
+    "appGroup": "Missing App Group",
+    "calories": 0,
+    "fat": 0,
+    "totalcalories": 0,
+    "totalfat": 0,
+    "weight": 0,
+    "goalWeight": null,
+    "numSessions": 0,
+    "inbedtimeforday": 0,
+    "successforday": 0,
+    "asleepforday": 0,
+    "successStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "efficiencyStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "timeinbedStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "timeasleepStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "wasoStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "calculateWeekNumber": "error",
+    "goalFor": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "surveyMetric": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "convertToHoursandMins": [
+      "08:00",
+      "07:20",
+      "00:00",
+      "00:59",
+      "01:01.5",
+      "0-1:0-30",
+      "02:05",
+      "NaN:NaN",
+      "Infinity:NaN"
+    ]
+  },
+  "nullCondition": {
+    "appGroup": "No Condition",
+    "calories": 0,
+    "fat": 0,
+    "totalcalories": 0,
+    "totalfat": 0,
+    "weight": 0,
+    "goalWeight": null,
+    "numSessions": 0,
+    "inbedtimeforday": 0,
+    "successforday": 0,
+    "asleepforday": 0,
+    "successStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "efficiencyStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "timeinbedStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "timeasleepStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "wasoStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "calculateWeekNumber": "error",
+    "goalFor": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "surveyMetric": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "convertToHoursandMins": [
+      "08:00",
+      "07:20",
+      "00:00",
+      "00:59",
+      "01:01.5",
+      "0-1:0-30",
+      "02:05",
+      "NaN:NaN",
+      "Infinity:NaN"
+    ]
+  },
+  "screening": {
+    "appGroup": "?",
+    "calories": 0,
+    "fat": 0,
+    "totalcalories": 0,
+    "totalfat": 0,
+    "weight": 0,
+    "goalWeight": null,
+    "numSessions": 0,
+    "inbedtimeforday": 0,
+    "successforday": 0,
+    "asleepforday": 0,
+    "successStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "efficiencyStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "timeinbedStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "timeasleepStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "wasoStat": [
+      "No Sessions",
+      "No Sessions",
+      "No Sessions",
+      "No Sessions"
+    ],
+    "calculateWeekNumber": "error",
+    "goalFor": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "surveyMetric": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "convertToHoursandMins": [
+      "08:00",
+      "07:20",
+      "00:00",
+      "00:59",
+      "01:01.5",
+      "0-1:0-30",
+      "02:05",
+      "NaN:NaN",
+      "Infinity:NaN"
+    ]
+  }
+}
