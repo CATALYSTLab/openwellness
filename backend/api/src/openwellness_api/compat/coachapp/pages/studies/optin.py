@@ -80,6 +80,9 @@ __all__ = ["OPTIN_KEY", "OptinPageController", "OptinPageData", "OptinPageView"]
 
 OPTIN_KEY: Final = "optin"
 
+# opPageView.js 440-446: DailyControl.types.activity.
+_ACTIVITY: Final = "Activity"
+
 # opPageData.js 62-70: appGroup -> condition label (2 is commented out).
 _CONDITIONS: Final[tuple[tuple[int, str], ...]] = (
     (0, "Run In 0"),
@@ -155,6 +158,29 @@ class OptinPageData(EvoPageData):
             end = None if moment is None else end_of_day(moment)
             rows.append(({**day_input, "startDate": start, "endDate": end}, day))
         return rows
+
+    def _fetch_daily_activity(self) -> None:
+        """``_fetchDailyActivity`` (223-244): the window's records and activities, and a chart row per day.
+
+        The chart rows are fetched but the optin view never renders them.
+        """
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_goals()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        chart: list[OptinPageData] = []
+        for row_input, _day in self._day_rows(self.fetch_inputs()):
+            datum = type(self)(row_input)
+            chart.append(datum)
+            datum._fetch_daily_activity_charts_data()
+        self.data_by_id["dailyActivityChart"] = chart
+
+    def _fetch_daily_activity_charts_data(self) -> None:
+        """``_fetchDailyActivityChartsData`` (325-330)."""
+        self.fetch_fitbit_records()
+        self.fetch_activities()
 
     def _fetch_daily_nutrition(self) -> None:
         """``_fetchDailyNutrition`` (249-269): the window's foods and weights, and a chart row per day."""
@@ -245,6 +271,49 @@ class OptinPageView(EvoPageView):
     """
 
     data: OptinPageData
+
+    def _generate_daily_activity(self) -> list[Any]:
+        """``_generateDailyActivity`` (44-54)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_ACTIVITY))
+        content.append(self.generate_daily_activity_details_table())
+        self.content = content
+        return self.content
+
+    def generate_daily_activity_details_table(self) -> dict[str, Any]:
+        """``generateDailyActivityDetailsTable`` (200-239): ``combinedActivity`` by date.
+
+        A Fitbit row has four cells (its ``mvpaMinutes`` getter does not
+        survive ``combinedActivity``'s spread, so it is ``undefined``); a
+        manual row five, its date ``YYYY-MM-DD`` on the process zone's clock.
+        """
+        data = self.data
+        rows: list[Any] = [TableHeader(["Date", "Steps", "MVPA Type", "MVPA Mins", "Type"])]
+        combined = data.combined_activity
+        if len(combined) == 0:
+            rows.append(TableRow(["No Activity Data", "", "", ""]))
+        else:
+            for item in combined:
+                if js_strict_eq(js_prop(item, "type"), "FitbitRecord"):
+                    rows.append(
+                        TableRow(
+                            [js_prop(item, "fitbitDate"), js_prop(item, "steps"), "Fitbit", js_prop(item, "mvpaMinutes")]
+                        )
+                    )
+                else:
+                    rows.append(
+                        TableRow(
+                            [
+                                format_moment(from_unix(js_prop(item, "date")), "YYYY-MM-DD"),
+                                js_prop(item, "steps"),
+                                "Manual",
+                                js_prop(item, "mvpa"),
+                                js_prop(item, "paName"),
+                            ]
+                        )
+                    )
+        title = js_add(js_add(js_add(js_add("Week ", data.week), " Details ("), data.date_range()), ")")
+        return Table(title, rows).generate_displayed()
 
     def generate_daily_nutrition_details_table(self) -> dict[str, Any]:
         """``generateDailyNutritionDetailsTable`` (106-125): evo's without ``Starting Weight``.
