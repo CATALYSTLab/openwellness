@@ -711,6 +711,25 @@ class UOfKPageData(PageData):
         self.fetch_user_foods()
         self.fetch_weights()
 
+    def _fetch_daily_activity(self) -> None:
+        """``_fetchDailyActivity`` (565-586): settings, the window's reads, then a chart row per day (never shown)."""
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_goals()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        chart: list[UOfKPageData] = []
+        for day_input in self._day_inputs():
+            row = type(self)(day_input)
+            chart.append(row)
+            row._fetch_daily_activity_charts_data()
+        self.data_by_id["dailyActivityChart"] = chart
+
+    def _fetch_daily_activity_charts_data(self) -> None:
+        """``_fetchDailyActivityChartsData`` (588-593)."""
+        self.fetch_fitbit_records()
+
 # --------------------------------------------------------------------------- #
 # UKPageView (ukPageView.js)
 # --------------------------------------------------------------------------- #
@@ -852,6 +871,15 @@ class UOfKPageView(PageView):
         self.content = content
         return self.content
 
+    def _generate_daily_activity(self) -> list[Any]:
+        """``_generateDailyActivity`` (59-70)."""
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_ACTIVITY))
+        content.append(self.generate_daily_activity_details_table())
+        content.append(self.generate_daily_activity_sessions_table())
+        self.content = content
+        return self.content
+
     def _titled(self, middle: str) -> str:
         """```Week ${week} <middle> (${dateRange()})```."""
         data = self.data
@@ -985,6 +1013,57 @@ class UOfKPageView(PageView):
                 )
         title = js_add(js_add("Week ", data.week), " Meals by Day")
         return Table(title, rows).generate_displayed()
+
+    # ACTIVITY
+
+    def generate_daily_activity_details_table(self) -> dict[str, Any]:
+        """``generateDailyActivityDetailsTable`` (391-409)."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["MVPA Goal", "MVPA Total", "Inactive % Goals", "Inactive Avg"]),
+            TableRow([data.goal_minutes, data.total_mvpa_minutes, data.inactive_percent_goals, data.inacvtive_average]),
+        ]
+        return Table(self._titled("Details"), rows).generate_displayed()
+
+    def generate_daily_activity_sessions_table(self) -> dict[str, Any]:
+        """``generateDailyActivitySessionsTable`` (414-458): the Fitbit rows, then the manual rows."""
+        data = self.data
+        rows: list[Any] = [TableHeader(["Date", "Inactive Mins", "MVPA Mins", "Active Mins", "Type"])]
+        records = data.field("fitbit_records")
+        activities = data.field("activities")
+        if js_strict_eq(js_prop(records, "length"), 0):
+            rows.append(TableRow(["No Fitbit Activity Data", "", "", "", ""]))
+        else:
+            for record in js_list(records):
+                fairly = js_prop(record, "fairlyActiveMinutes")
+                very = js_prop(record, "veryActiveMinutes")
+                rows.append(
+                    TableRow(
+                        [
+                            js_prop(record, "fitbitDate"),
+                            js_prop(record, "sedentaryMinutes"),
+                            js_add(fairly, very),
+                            js_add(js_add(js_prop(record, "lightlyActiveMinutes"), fairly), very),
+                            "Fitbit",
+                        ]
+                    )
+                )
+        if js_strict_eq(js_prop(activities, "length"), 0):
+            rows.append(TableRow(["No Manual Activity Data", "", "", "", ""]))
+        else:
+            for activity in js_list(activities):
+                rows.append(
+                    TableRow(
+                        [
+                            data.format_date("YYYY-MM-DD", js_prop(activity, "date")),
+                            "-",
+                            js_prop(activity, "mvpa"),
+                            "-",
+                            "Manual",
+                        ]
+                    )
+                )
+        return Table(self._titled("Details"), rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
         """``generateTabbedControls`` (656-659) over uOfK's ``DailyControl`` (676-754)."""
