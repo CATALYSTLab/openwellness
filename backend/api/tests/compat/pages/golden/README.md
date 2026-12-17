@@ -833,3 +833,62 @@ view (`pData.settings.startDate`), also a D-12 400.
 
 Not ported: nothing. The three files are fitForTreatment's only ones, and
 the pages path reaches all of them.
+
+## D-26 overflow: wells (11-23)
+
+`api/server/models/pages/wells/` (`wellsPageController.js`,
+`wellsPageData.js`, `wellsPageView.js`), frame `api` @ `59dc146`. wells is
+not a copy of a ported study (`diff -w` against every other study's
+PageData and PageView changes 940 to 1,520 lines), so it is ported from its
+own files. Zone and the window are as for the slots: weekly `2019-12-02` to
+`2019-12-15`, daily pages `2019-12-02` to `2019-12-08`. Fixture `seed_wells`
+in `test_pages_wells.py`: W100, `tz` `America/New_York`, coach Grace
+Hopper, `startWeight` 210, an active Google Health record synced an hour
+before the fixed clock. UserSettings: `startDate` Mon 2019-11-25 00:00,
+`runInStartDate` Mon 2019-12-02 00:00. Conditions (`appGroup`): week 2 (1),
+week 3 (2), so the latest condition of either window is `Lifestyle + Sleep
+Ex.` (`wellsPageData.js` 61-83). FitbitSleep sessions (`FITBIT_SLEEP`,
+`dateOfSleep`, main or nap, `timeInBed`, `minutesAsleep`): fs1 Tue 12-03
+(main, 480, 440), fs2 Thu 12-05 (main, 540, 500), fs3 Thu 12-05 (nap, 60,
+45), fs4 Tue 12-10 (main, 420, 390), fs5 Sat 12-14 (main, 450, 400). Foods
+(`FOODS`, calories): Oatmeal Tue 12-03 08:30 (300.7), Salad Thu 12-05 12:15
+(250), Apple Sun 12-08 23:59:59, the first week's last second (95), Pasta
+Wed 12-11 19:00 (1000), Banana Fri 12-13 10:00 (105). Fitbit records
+(`FITBIT`, steps, fairly, very): fr1 Tue 12-03 (5000, 20, 10), fr2 Thu 12-05
+(7000, 30, 20), fr3 Tue 12-10 (6000, 25, 15). Activities (`ACTIVITIES`,
+MET, MVPA): act1 Wed 12-04 07:00 (4, 30), act2 Sat 12-07 10:00 (2, 15),
+act3 Tue 12-10 18:00 (3.5, 45). Outside: fs6, Cake, fr4 and act4 one past
+the window's end (Mon 12-16, or its 00:00), and fs7 and Soup, another
+owner's, inside the window.
+
+- `wells_weekly.json` (the tracer, derived by hand before the port ran).
+  `_fetchWeekly` (`wellsPageData.js` 897-922) starts at
+  `Moment.unix(settings.runInStartDate).startOf('isoWeek')` (906), not at
+  `startDate`, and runs `while (curDate < end)` with `end` the end of
+  `endDate`'s iso week (907): rows Mon 12-02 to Sun 12-08 23:59:59 and Mon
+  12-09 to Sun 12-15 23:59:59. The participant table (`wellsPageView.js`
+  205-234, `hasStartButt` true): the latest condition's `appGroup` is 2, not
+  0, so no Start Intervention button; `Hopper, Grace`; the Google Health
+  status `Data received Dec 4th 5:00 AM (Google Health)`. Each row
+  (`generateWeekRowFrom`, 269-290):
+  - week: `calculateWeekNumber` (`wellsPageData.js` 199-206),
+    `floor((rowStart - settings.startDate) / 1 week) + 1`: 2, then 3;
+  - `dateRange()`: `12/2/2019 - 12/8/2019`, `12/9/2019 - 12/15/2019`;
+  - Avg Sleep Success % (`successStat('Avg')`, 284-297): each main sleep's
+    `min(round(timeInBed / 510 * 100), 100)`, summed, `parseInt`, over the
+    main sleeps. Week 2: fs1 94, fs2 106 capped to 100 (fs3 is a nap), 194 / 2
+    = 97. Week 3: fs4 82, fs5 88, 170 / 2 = 85;
+  - Calories (`calories`, 89-95): `parseInt` of the sum: 300.7 + 250 + 95 =
+    645.7, so 645 (Apple at the row's last second is in); 1000 + 105 = 1105;
+  - MVPA (`totalMVPAMinutes`, `pageData.js` 206-223): 30 + 50 (Fitbit
+    fairly + very) + 30 (act1; act2's MET 2 is under 3) = 110; 40 + 45 = 85;
+  - Steps (`fitbitSteps`, `pageData.js` 183-189): 5000 + 7000 = 12000; 6000;
+  - fs6, Cake, fr4, act4, fs7 and Soup appear nowhere. Each row links
+    `dailySummary` over its own week.
+
+  The golden is tied to the seeded window by two tests: one asserts every
+  row behind the totals lies inside the window (the outside rows one past
+  its end, or another owner's) and that each week's cells equal the totals
+  of the seeded rows in that week, all non-zero; the other seeds the same
+  rows two weeks later and gets a different body, every row `No Sessions`,
+  0, 0, 0.
