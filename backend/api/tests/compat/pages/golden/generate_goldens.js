@@ -745,6 +745,95 @@ async function main () {
     }
   }
   write('prove_getters.json', paGetters)
+
+  // 9. D-26 overflow (11-22): uOfK. pages() for its controller and the
+  //    Moment-free ukPageData getters and helpers over fixed fetched
+  //    objects, as section 8 does (formattedStartDate calls Moment and is
+  //    tested by hand).
+  const UKPageController = require(path.join(pagesDir, 'uOfK', 'ukPageController.js'))
+  const UKPageData = require(path.join(pagesDir, 'uOfK', 'ukPageData.js'))
+  write('pages_links_uOfK.json', new UKPageController(studyId).pages())
+
+  const ukCases = {
+    empty: {
+      foods: [], weights: [], conditions: [], fitbitRecords: [], activities: [],
+      userSleep: [], fitbitSleepSessions: [], sessions: [], userStress: [], goals: {}
+    },
+    full: {
+      foods: [
+        { calories: 300.7, fat: 10, satFat: 2, fvCredit: 4 },
+        { calories: 250, fat: 10.6, fvCredit: 5 },
+        { calories: 95, fat: 0.3, fvCredit: 6 }
+      ],
+      weights: [{ weight: 200 }, { weight: 198.5 }],
+      conditions: [{ week: 2, appGroup: 1, weightDelta: -1.5 }, { week: 3, appGroup: 2, weightDelta: -2.25 }],
+      fitbitRecords: [
+        { fitbitDate: '2019-12-03', sedentaryMinutes: 600, lightlyActiveMinutes: 100, fairlyActiveMinutes: 20, veryActiveMinutes: 10 },
+        { fitbitDate: '2019-12-05', sedentaryMinutes: 500, lightlyActiveMinutes: 50, fairlyActiveMinutes: 30, veryActiveMinutes: 20 }
+      ],
+      activities: [{ date: 1575464400, mvpa: 30, met: 4 }, { date: 1575734400, mvpa: 15, met: 2 }],
+      userSleep: [{ type: 'UserSleep', sleepDate: '2019-12-03', inBedTime: 1575347400, outOfBedTime: 1575375300 }],
+      fitbitSleepSessions: [{ type: 'FitbitSleep', dateOfSleep: '2019-12-05', minutesAsleep: 430 }],
+      sessions: [{ sessionType: 0 }, { sessionType: 2 }, { durationInMS: 1 }],
+      userStress: [{ rating: 3 }, { rating: 6 }],
+      goals: {
+        '2019-12-02': {
+          fruitVegCredit: 5, sleepMinutes: 420, relaxationExercises: 3, inactiveMinutes: 600, stressRating: 4, rewardEarned: 10
+        }
+      }
+    },
+    odd: {
+      foods: [{ calories: '12', fat: 'x', satFat: '1', fvCredit: '2' }, { calories: 3, fvCredit: null }],
+      weights: [{}],
+      conditions: [{ appGroup: 4, weightDelta: '1' }, { appGroup: 3 }],
+      fitbitRecords: [
+        { fitbitDate: '2019-12-03', sedentaryMinutes: 600, lightlyActiveMinutes: 0, fairlyActiveMinutes: 0, veryActiveMinutes: 0 }
+      ],
+      activities: [],
+      userSleep: [
+        { type: 'UserSleep', sleepDate: '2019-12-04', inBedTime: 1575440000, outOfBedTime: 1575463430 },
+        { type: 'Other', sleepDate: '2019-12-02' }
+      ],
+      fitbitSleepSessions: [{ type: 'FitbitSleep', dateOfSleep: '2019-12-05', minutesAsleep: '430' }],
+      sessions: [{ sessionType: null }],
+      userStress: [{ rating: '3' }, { rating: null }, {}],
+      goals: [{ rewardEarned: null }]
+    },
+    unknown: {
+      foods: [{ fvCredit: 7 }],
+      weights: [],
+      conditions: [{ appGroup: '1' }, { appGroup: 0 }],
+      fitbitRecords: [
+        { sedentaryMinutes: 10, lightlyActiveMinutes: 1, fairlyActiveMinutes: 1, veryActiveMinutes: 1 },
+        { sedentaryMinutes: 20, lightlyActiveMinutes: 1, fairlyActiveMinutes: 1, veryActiveMinutes: 1 }
+      ],
+      activities: [],
+      userSleep: [],
+      fitbitSleepSessions: [{ type: 'Other', dateOfSleep: '2019-12-05' }],
+      sessions: [],
+      userStress: [{ rating: 2 }],
+      goals: { a: {} }
+    }
+  }
+  const ukGetterNames = [
+    'totalcalories', 'totalfat', 'totalsatfat', 'weight', 'weightDelta', 'condition', 'group',
+    'daysLogged', 'lowfruit', 'highfruit', 'avgfruit', 'avgFoodLogged', 'totalInactiveMinutes',
+    'inactiveHigh', 'inactiveLow', 'lowsleep', 'highsleep', 'avgsleep', 'totalsleep', 'totalManage',
+    'inactivePercentGoals', 'inacvtiveAverage', 'totalfvCredit', 'avgStress', 'minStress', 'maxStress'
+  ]
+  const ukGetters = {}
+  for (const [name, fetched] of Object.entries(ukCases)) {
+    const d = new UKPageData({})
+    Object.assign(d, fetched)
+    const got = {}
+    for (const getter of ukGetterNames) got[getter] = attempt(() => d[getter])
+    got.goalFor = ['fv', 'sleep', 'relaxation', 'inactive', 'stress', 'incentive', 'calories']
+      .map((m) => attempt(() => d.fetchGoalFor(m)))
+    got.minsToString = [430, 465, 390.5, 0, -30, 59.99, '12'].map((x) => d.minsToString(x))
+    got.convertToDuration = [605, 900, 1201.5, 59.5, -61, 0].map((x) => d.convertToDuration(x))
+    ukGetters[name] = got
+  }
+  write('uOfK_getters.json', ukGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

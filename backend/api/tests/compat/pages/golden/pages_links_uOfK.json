@@ -1,0 +1,35 @@
+{
+  "_links": {
+    "self": {
+      "href": "/api/studies/{studyId}/pages"
+    },
+    "curies": [
+      {
+        "name": "uk",
+        "href": "/rels/uOfK/rel",
+        "templated": true
+      }
+    ],
+    "uk:weekly": {
+      "href": "/api/studies/{studyId}/pages/weekly"
+    },
+    "uk:dailySummary": {
+      "href": "/api/studies/{studyId}/pages/dailySummary"
+    },
+    "uk:dailyNutrition": {
+      "href": "/api/studies/{studyId}/pages/dailyNutrition"
+    },
+    "uk:dailyActivity": {
+      "href": "/api/studies/{studyId}/pages/dailyActivity"
+    },
+    "uk:dailySleep": {
+      "href": "/api/studies/{studyId}/pages/dailySleep"
+    },
+    "uk:dailyStress": {
+      "href": "/api/studies/{studyId}/pages/dailyStress"
+    },
+    "uk:info": {
+      "href": "/api/studies/{studyId}/pages/info"
+    }
+  }
+}
