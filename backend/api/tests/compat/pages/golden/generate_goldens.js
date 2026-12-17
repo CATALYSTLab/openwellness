@@ -667,9 +667,84 @@ async function main () {
   }
   write('fitForSurgery_getters.json', f4sGetters)
 
-  // 8. D-26 overflow (11-21): prove. pages() for its controller.
+  // 8. D-26 overflow (11-21): prove. pages() for its controller and the
+  //    Moment-free paPageData getters over fixed fetched objects, as
+  //    section 7 does. A survey here is a plain object holding
+  //    `highIntensityMins` (PASessionSurvey's getter lives in a stubbed
+  //    model; the port's getter is tested by hand).
   const PAPageController = require(path.join(pagesDir, 'prove', 'paPageController.js'))
+  const PAPageData = require(path.join(pagesDir, 'prove', 'paPageData.js'))
   write('pages_links_prove.json', new PAPageController(studyId).pages())
+
+  const paCases = {
+    empty: { conditions: [], goals: {}, foods: [], surveys: [], aRecords: [], dailyStates: [], weights: [] },
+    full: {
+      conditions: [
+        { week: 2, appGroup: 1, wave: 1, weightDelta: -1.5 },
+        { week: 3, appGroup: 2, wave: 2, weightDelta: -2.25 }
+      ],
+      goals: {
+        '2019-12-02': { activity: '150', highIntensity: '100', lowIntensity: '40', calories: 1600 },
+        '2019-12-10': { activity: '180', highIntensity: '110.7', lowIntensity: 45, calories: 1500 }
+      },
+      foods: [{ calories: 300.7, fat: 10, protein: 12.5 }, { calories: 250, fat: 10.6, protein: 8 }],
+      surveys: [
+        { minutesWalkingSession: 40, highIntensityMins: 12, lowIntensityMinutes: 25, steps: 3200 },
+        { minutesWalkingSession: -5, highIntensityMins: 0, lowIntensityMinutes: -1 }
+      ],
+      aRecords: [{ steps: 120 }, { steps: 95 }, {}],
+      dailyStates: [{ inadequateMinutes: true }, { noMinutes: false, noSessions: 0 }],
+      weights: [{ weight: 205.5, type: 'Weight' }, { weight: 203.9, type: 'FitbitWeight' }]
+    },
+    strings: {
+      conditions: [{ appGroup: 3, wave: '4', weightDelta: '1' }],
+      goals: { a: {} },
+      foods: [{ calories: '12', fat: 'x', protein: 1 }],
+      surveys: [{ minutesWalkingSession: '5', highIntensityMins: 3, lowIntensityMinutes: '4', steps: '7' }],
+      aRecords: [{ steps: '9' }],
+      dailyStates: [{ excessiveWeightLoss: 1 }],
+      weights: [{}]
+    },
+    unknown: {
+      conditions: [{ appGroup: 0 }, { appGroup: '1' }],
+      goals: [{ activity: 'x', highIntensity: null }],
+      foods: [],
+      surveys: [{ highIntensityMins: -2, lowIntensityMinutes: null, minutesWalkingSession: null }],
+      aRecords: [],
+      dailyStates: [null],
+      weights: [{ weight: 0, type: 'FitbitWeight' }]
+    },
+    unfetched: { conditions: [], goals: {}, foods: [], aRecords: [], weights: [] }
+  }
+  const paGetters = {}
+  for (const [name, fetched] of Object.entries(paCases)) {
+    const d = new PAPageData({})
+    Object.assign(d, fetched)
+    paGetters[name] = {
+      calories: attempt(() => d.calories),
+      fat: attempt(() => d.fat),
+      protein: attempt(() => d.protein),
+      condition: attempt(() => d.condition),
+      group: attempt(() => d.group),
+      goalHighIntensity: attempt(() => d.goalHighIntensity),
+      goalLowIntensity: attempt(() => d.goalLowIntensity),
+      goalMinutes: attempt(() => d.goalMinutes),
+      highIntensityMinutes: attempt(() => d.highIntensityMinutes),
+      lowIntensityMinutes: attempt(() => d.lowIntensityMinutes),
+      numSessions: attempt(() => d.numSessions),
+      shouldCall: attempt(() => d.shouldCall),
+      totalConfirmedMinutes: attempt(() => d.totalConfirmedMinutes),
+      totalConfirmedSteps: attempt(() => d.totalConfirmedSteps),
+      totalMinutes: attempt(() => d.totalMinutes),
+      totalSteps: attempt(() => d.totalSteps),
+      wave: attempt(() => d.wave),
+      weight: attempt(() => d.weight),
+      weightType: attempt(() => d.weightType),
+      weightDelta: attempt(() => d.weightDelta),
+      goalFor: attempt(() => d.fetchGoalFor('calories'))
+    }
+  }
+  write('prove_getters.json', paGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })
