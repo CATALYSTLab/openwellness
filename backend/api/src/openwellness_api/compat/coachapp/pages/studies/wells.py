@@ -41,6 +41,8 @@ names is the first failing read in that order. Every read only reads.
 from __future__ import annotations
 
 import math
+import re
+from datetime import datetime
 from typing import Any, Final
 
 from ....shared.joi import MISSING
@@ -52,20 +54,29 @@ from ..moment import (
     add_days,
     end_of_day,
     end_of_isoweek,
+    format_moment,
     from_unix,
     from_value,
+    in_zone,
     js_to_number,
+    parse_utc_ymdhms,
+    start_of_day,
     start_of_isoweek,
+    to_utc,
     value_of,
 )
-from ..page_data import PageData, js_parse_int, js_prop
+from ..page_data import PageData, js_keys, js_parse_int, js_prop
 from . import (
     PageInputError,
+    add_minutes,
     call_page_method,
     js_div,
+    js_floor,
     js_list,
+    js_mod,
     js_round,
     js_strict_eq,
+    js_sub,
     moment_input,
     page_method,
     sum_field,
@@ -116,6 +127,81 @@ def _js_max(*values: Any) -> int | float:
     return max(numbers, default=-math.inf)
 
 
+def _js_lt(left: Any, right: Any) -> bool:
+    """JavaScript's ``left < right`` for the numbers and strings a getter compares."""
+    if isinstance(left, str) and isinstance(right, str):
+        return left.encode("utf-16-be") < right.encode("utf-16-be")
+    a, b = _number(left), _number(right)
+    return not (math.isnan(a) or math.isnan(b)) and a < b
+
+
+def _js_ge(left: Any, right: Any) -> bool:
+    """JavaScript's ``left >= right`` for numbers (``false`` with ``NaN``)."""
+    a, b = _number(left), _number(right)
+    return not (math.isnan(a) or math.isnan(b)) and a >= b
+
+
+def _values(obj: Any) -> list[Any]:
+    """``Object.values(obj)``: ``TypeError`` on null or undefined."""
+    if obj is None or obj is MISSING:
+        raise TypeError("Cannot convert undefined or null to object")
+    if isinstance(obj, dict):
+        return [obj[key] for key in js_keys(obj)]
+    if isinstance(obj, list):
+        return list(obj)
+    if isinstance(obj, str):
+        return list(obj)
+    return []
+
+
+def _parse_hh(moment: datetime | None, token: str) -> int | float:
+    """``parseInt(m.format(token))``: ``NaN`` for an invalid Moment (``'Invalid date'``)."""
+    return js_parse_int(format_moment(moment, token))
+
+
+_DIGITS_RX: Final = re.compile(r"\d\d?")
+
+
+def _time_of_day(text: str) -> str:
+    """``Moment(text, 'HH:mm').format('h:mm A')`` (forgiving parse, local today).
+
+    Moment's forgiving parse takes the first one or two digits for ``HH``
+    and the next for ``mm`` wherever they are; an hour above 24 (24 only on
+    the hour), a minute above 59 or no hour at all is ``'Invalid date'``.
+    """
+    found = _DIGITS_RX.search(text)
+    if found is None:
+        return "Invalid date"
+    hour = int(found.group())
+    rest = text[found.end():]
+    minute_match = _DIGITS_RX.search(rest)
+    minute = int(minute_match.group()) if minute_match is not None else 0
+    if minute > 59 or hour > 24 or (hour == 24 and minute != 0):
+        return "Invalid date"
+    hour %= 24
+    shown = 12 if hour % 12 == 0 else hour % 12
+    return f"{shown}:{minute:02d} {'PM' if hour >= 12 else 'AM'}"
+
+
+def _on_epoch_day(moment: datetime | None) -> datetime | None:
+    """``moment.set({ year: 1970, month: 0, date: 1 })``: the wall time on 1970-01-01."""
+    if moment is None:
+        return None
+    wall = moment.replace(year=1970, month=1, day=1, tzinfo=None)
+    return wall.replace(tzinfo=moment.tzinfo)
+
+
+def _reduce(items: list[Any], keep_current: Any) -> Any:
+    """``items.reduce((acc, cur) => keep_current(acc, cur) ? cur : acc)`` with no initial value."""
+    if not items:
+        raise TypeError("Reduce of empty array with no initial value")
+    held = items[0]
+    for current in items[1:]:
+        if keep_current(held, current):
+            held = current
+    return held
+
+
 # --------------------------------------------------------------------------- #
 # wellsPageData (wellsPageData.js)
 # --------------------------------------------------------------------------- #
@@ -123,6 +209,9 @@ def _js_max(*values: Any) -> int | float:
 
 class WellsPageData(PageData):
     """``wellsPageData`` (``wellsPageData.js``)."""
+
+    # Set only by fetchAllSleepGoals (1203-1208).
+    sleep_goals: Any
 
     def __init__(self, page_input: dict[str, Any] | None = None) -> None:
         """The constructor (21-54)."""
@@ -187,6 +276,89 @@ class WellsPageData(PageData):
     def calories(self) -> int | float:
         """``calories`` (89-95): ``parseInt`` of the foods' calorie sum."""
         return js_parse_int(sum_field(self.field("foods"), "calories"))
+
+    @property
+    def fat(self) -> int | float:
+        """``fat`` (101-107): ``parseInt`` of the foods' fat sum."""
+        return js_parse_int(sum_field(self.field("foods"), "fat"))
+
+    @property
+    def totalcalories(self) -> int | float:
+        """``totalcalories`` (113-119): ``calories`` again."""
+        return js_parse_int(sum_field(self.field("foods"), "calories"))
+
+    @property
+    def totalfat(self) -> int | float:
+        """``totalfat`` (125-131): ``fat`` again."""
+        return js_parse_int(sum_field(self.field("foods"), "fat"))
+
+    @property
+    def weight(self) -> Any:
+        """``weight`` (167-173): the last weight's ``weight``, else 0."""
+        weights = self.field("weights")
+        if weights is None or weights is MISSING:
+            raise TypeError(f"Cannot read properties of {'null' if weights is None else 'undefined'} (reading 'slice')")
+        last = weights[-1] if isinstance(weights, list) and weights else MISSING
+        if js_truthy(last):
+            return js_prop(last, "weight")
+        return 0
+
+    @property
+    def goal_weight(self) -> Any:
+        """``goalWeight`` (183-189): the latest goal's truthy ``weight``, else ``null`` (not the base's 0)."""
+        goal = self.latest_goal
+        if js_truthy(goal) and js_truthy(js_prop(goal, "weight")):
+            return js_prop(goal, "weight")
+        return None
+
+    @property
+    def formatted_start_date(self) -> str:
+        """``formattedStartDate`` (212-214): ``startDate.format('M/D/YYYY')``."""
+        return format_moment(self._moment("start_date"), "M/D/YYYY")
+
+    def weight_date(self, ptz: Any = MISSING) -> str:
+        """``weightDate(ptz)`` (218-232): the earliest weight's time, ``''`` with none.
+
+        An Aria weight shows its ``time`` in UTC; any other its ``createdAt``
+        in ``ptz`` when truthy, else local.
+        """
+        weights = self.field("weights")
+        if weights is None or weights is MISSING:
+            raise TypeError(f"Cannot read properties of {'null' if weights is None else 'undefined'} (reading 'length')")
+        if isinstance(weights, list) and len(weights) == 0:
+            return ""
+        doc = self.earliest_weight
+        if js_strict_eq(js_prop(doc, "weightType"), "Aria"):
+            return format_moment(from_unix(js_prop(doc, "time"), utc=True), "hh:mm A")
+        moment = from_unix(js_prop(doc, "createdAt"))
+        if js_truthy(ptz):
+            moment = in_zone(moment, ptz)
+        return format_moment(moment, "hh:mm A")
+
+    def _first_survey(self) -> Any:
+        """``Object.values(this.surveyResults)[0]``, ``MISSING`` with none."""
+        surveys = _values(self.field("survey_results"))
+        return surveys[0] if surveys else MISSING
+
+    def survey_date(self, ptz: Any = MISSING) -> str:
+        """``surveyDate(ptz)`` (234-245): the first survey's ``createdAt`` (``ptz`` or local), ``''`` with none."""
+        survey = self._first_survey()
+        if survey is MISSING:
+            return ""
+        moment = from_unix(js_prop(survey, "createdAt"))
+        if js_truthy(ptz):
+            moment = in_zone(moment, ptz)
+        return format_moment(moment, "hh:mm A")
+
+    def survey_metric(self, type_: Any) -> Any:
+        """``surveyMetric(type)`` (247-264): the first survey's ``full``, ``hungry`` or ``strong``."""
+        survey = self._first_survey()
+        if survey is MISSING:
+            return ""
+        for name in ("full", "hungry", "strong"):
+            if js_strict_eq(type_, name):
+                return js_prop(survey, name)
+        return "Err"
 
     def calculate_week_number(self) -> Any:
         """``calculateWeekNumber()`` (199-206).
@@ -253,6 +425,184 @@ class WellsPageData(PageData):
             return low
         return "Err"
 
+    def _main_values(self, value_of_session: Any) -> list[Any]:
+        """``events.filter(event => event.isMainSleep).map(value_of_session)``."""
+        return [value_of_session(s) for s in self._main_sleeps()]
+
+    def _avg_of(self, value_of_session: Any) -> int | float:
+        """``parseInt(Math.round(parseInt(sum of main values, 0 for naps) / numSessions))``."""
+        total: Any = 0
+        for session in self._sleep_sessions():
+            value: Any = 0
+            if js_truthy(js_prop(session, "isMainSleep")):
+                value = value_of_session(session)
+            total = js_add(total, value)
+        return js_parse_int(js_round(js_div(js_parse_int(total), self.num_sessions)))
+
+    def _stat(self, type_: Any, value_of_session: Any) -> Any:
+        """The ``Avg``/``Max``/``Min`` shape shared by 327-485."""
+        if len(self._sleep_sessions()) == 0:
+            return "No Sessions"
+        if js_strict_eq(type_, "Avg"):
+            return self._avg_of(value_of_session)
+        if js_strict_eq(type_, "Max"):
+            return _js_max(*self._main_values(value_of_session))
+        if js_strict_eq(type_, "Min"):
+            return _js_min(*self._main_values(value_of_session))
+        return "Err"
+
+    @staticmethod
+    def _efficiency(session: Any) -> Any:
+        return js_div(js_prop(session, "minutesAsleep"), js_prop(session, "timeInBed")) * 100
+
+    def efficiency_stat(self, type_: Any) -> Any:
+        """``efficiencyStat(type)`` (327-366): asleep over in bed, as a percentage.
+
+        ``Avg`` sums the unrounded percentages; ``Max`` and ``Min`` round
+        each (``Min`` through ``toFixed(0)``, which ``Math.min`` reads back
+        as the same number).
+        """
+        if len(self._sleep_sessions()) != 0 and js_strict_eq(type_, "Avg"):
+            return self._avg_of(self._efficiency)
+        return self._stat(type_, lambda s: js_round(self._efficiency(s)))
+
+    def timeinbed_stat(self, type_: Any) -> Any:
+        """``timeinbedStat(type)`` (368-405): the main sleeps' ``timeInBed``."""
+        return self._stat(type_, lambda s: js_prop(s, "timeInBed"))
+
+    def timeasleep_stat(self, type_: Any) -> Any:
+        """``timeasleepStat(type)`` (407-444): the main sleeps' ``minutesAsleep``."""
+        return self._stat(type_, lambda s: js_prop(s, "minutesAsleep"))
+
+    def waso_stat(self, type_: Any) -> Any:
+        """``wasoStat(type)`` (446-485): ``timeInBed - minutesAsleep`` of the main sleeps."""
+        return self._stat(type_, lambda s: js_sub(js_prop(s, "timeInBed"), js_prop(s, "minutesAsleep")))
+
+    def avg_time(self, type_: Any) -> Any:
+        """``avgTime(type)`` (487-554): the main sleeps' mean bed (``start``) or wake (``end``) time.
+
+        Each time is read on UTC's wall clock from ``startTime`` (``end``
+        adds ``timeInBed`` minutes); hours before noon count as the next
+        day (+1440). An hour that is ``NaN`` (an unparsable ``startTime``)
+        adds 0. The floor of the mean, less 1440 when above it, is printed
+        through ``Moment('H:m', 'HH:mm').format('h:mm A')``.
+        """
+        if len(self._sleep_sessions()) == 0:
+            return "No Sessions"
+        if not (js_strict_eq(type_, "start") or js_strict_eq(type_, "end")):
+            return "Err"
+        total: Any = 0
+        for session in self._sleep_sessions():
+            value: Any = 0
+            if js_truthy(js_prop(session, "isMainSleep")):
+                moment = parse_utc_ymdhms(js_prop(session, "startTime"))
+                if js_strict_eq(type_, "end"):
+                    moment = add_minutes(moment, js_prop(session, "timeInBed"))
+                hours = _parse_hh(moment, "HH")
+                mins = _parse_hh(moment, "mm")
+                value = 0
+                if _js_ge(hours, 12):
+                    value = js_add(js_add(value, hours * 60), mins)
+                elif _js_lt(hours, 12):
+                    value = js_add(js_add(js_add(value, hours * 60), mins), 1440)
+            total = js_add(total, value)
+        totalmins: Any = js_parse_int(total)
+        totalmins = js_parse_int(js_floor(js_div(totalmins, self.num_sessions)))
+        if _js_lt(1440, totalmins):
+            totalmins = totalmins - 1440
+        hours = js_floor(js_div(totalmins, 60))
+        mins = js_mod(totalmins, 60)
+        return _time_of_day(js_add(js_add(hours, ":"), mins))
+
+    def _wall_times(self, end: bool) -> list[datetime | None]:
+        """Each main sleep's ``Moment(startTime)`` (plus ``timeInBed`` minutes for ``end``) on 1970-01-01."""
+        times: list[datetime | None] = []
+        for session in self._main_sleeps():
+            moment = from_value(js_prop(session, "startTime"))
+            if end:
+                moment = add_minutes(moment, js_prop(session, "timeInBed"))
+            times.append(_on_epoch_day(moment))
+        return times
+
+    def min_time(self, type_: Any) -> Any:
+        """``minTime(type)`` (556-588): the earliest bed time; for ``end``, the LAST main sleep's wake time.
+
+        ``end`` compares each wake time with ``earliest.endTime``, which is
+        ``undefined``, so ``isBefore`` compares with now: a valid 1970 time is
+        always before it, so each valid time replaces the one held. With no
+        main sleep, ``reduce`` throws ``TypeError``.
+        """
+        if len(self._sleep_sessions()) == 0:
+            return "No Sessions"
+        if js_strict_eq(type_, "start"):
+            held = _reduce(self._wall_times(False), lambda acc, cur: cur is not None and acc is not None and cur < acc)
+            return format_moment(held, "h:mm A")
+        if js_strict_eq(type_, "end"):
+            held = _reduce(self._wall_times(True), lambda acc, cur: cur is not None)
+            return format_moment(held, "h:mm A")
+        return "Err"
+
+    def max_time(self, type_: Any) -> Any:
+        """``maxTime(type)`` (590-622): the latest bed time; for ``end``, the FIRST main sleep's wake time.
+
+        ``end`` compares with ``latest.endTime`` (``undefined``, so now): no
+        1970 time is after it, so the first is kept.
+        """
+        if len(self._sleep_sessions()) == 0:
+            return "No Sessions"
+        if js_strict_eq(type_, "start"):
+            held = _reduce(self._wall_times(False), lambda acc, cur: cur is not None and acc is not None and cur > acc)
+            return format_moment(held, "h:mm A")
+        if js_strict_eq(type_, "end"):
+            held = _reduce(self._wall_times(True), lambda acc, cur: False)
+            return format_moment(held, "h:mm A")
+        return "Err"
+
+    def gettotaltime(self, doctype: Any) -> Any:
+        """``gettotaltime(doctype)`` (644-659): the main sleeps' ``timeInBed`` or ``minutesAsleep`` sum.
+
+        A ``null`` value is skipped; ``undefined`` is added (``NaN``).
+        """
+        fields = {"inbed": "timeInBed", "usagehours": "cpapUsed", "minutesAsleep": "minutesAsleep"}
+        total: Any = 0
+        for session in self._main_sleeps():
+            name = fields.get(doctype) if isinstance(doctype, str) else None
+            if name is None:
+                continue
+            value = js_prop(session, name)
+            if value is not None:
+                total = js_add(total, value)
+        return total
+
+    @property
+    def inbedtimeforday(self) -> Any:
+        """``inbedtimeforday`` (684-686)."""
+        return self.gettotaltime("inbed")
+
+    @property
+    def successforday(self) -> int | float:
+        """``successforday`` (688-691): ``Math.min(Math.round(inbed / 510 * 100), 100)``."""
+        return _js_min(js_round(js_div(self.gettotaltime("inbed"), 510) * 100), 100)
+
+    @property
+    def asleepforday(self) -> Any:
+        """``asleepforday`` (693-695)."""
+        return self.gettotaltime("minutesAsleep")
+
+    @staticmethod
+    def convert_to_hours_and_mins(time: Any) -> str:
+        """``convertToHoursandMins(time)`` (719-725): ``hh:mm``, each part zero-padded below 10."""
+        hours: Any = js_floor(js_div(time, 60))
+        mins: Any = js_mod(time, 60)
+        mins = js_add("0" if _js_lt(mins, 10) else "", mins)
+        hours = js_add("0" if _js_lt(hours, 10) else "", hours)
+        return js_add(js_add(hours, ":"), mins)
+
+    def fetch_goal_for(self, metric: Any) -> Any:
+        """``fetchGoalFor(metric)`` (831-842): ``'-'`` whatever the goal."""
+        _ = self.latest_goal
+        return "-"
+
     # ---------------------------------------------------------------- methods
 
     def fetch_inputs(self) -> dict[str, Any]:
@@ -307,6 +657,18 @@ class WellsPageData(PageData):
         end = unix_or_nan(None if end_date is None else end_of_day(end_date))
         self.goals = goals_by_type(self.cb_admin, self.field("owner"), 0, end, 0)
         return self.goals
+
+    def fetch_all_sleep_goals(self) -> Any:
+        """``fetchAllSleepGoals`` (1203-1208): ``Goal.fetchGoalByType(owner, 0, end, 1)``.
+
+        ``end`` is ``Moment(endDate).utc().endOf('day').unix()``, the end of
+        the UTC day: every sleep goal (``kind`` 1) starting by then,
+        ``createdAt`` ascending. Sets ``sleepGoals``.
+        """
+        end_date = self._moment("end_date")
+        end = unix_or_nan(None if end_date is None else end_of_day(to_utc(end_date)))
+        self.sleep_goals = goals_by_type(self.cb_admin, self.field("owner"), 0, end, 1)
+        return self.sleep_goals
 
     def fetch_weights(self) -> Any:
         """``fetchWeights`` (1214-1222): ``Participant.fetchAllWeight`` over unix bounds, ``[]`` when falsy.
@@ -373,6 +735,135 @@ class WellsPageData(PageData):
         self.fetch_weights()
         self.fetch_goals()
         self.fetch_user_foods()
+
+
+    def _day_inputs(self) -> list[dict[str, Any]]:
+        """One input per ``datesByDay`` day: ``Moment(day).startOf('day')`` to ``.endOf('day')``."""
+        day_input = self.fetch_inputs()
+        inputs: list[dict[str, Any]] = []
+        for day in self.dates_by_day:
+            moment = from_value(day)
+            start = None if moment is None else start_of_day(moment)
+            end = None if moment is None else end_of_day(moment)
+            inputs.append({**day_input, "startDate": start, "endDate": end})
+        return inputs
+
+    def _fetch_daily_summary(self) -> None:
+        """``_fetchDailySummary`` (952-972): a row per day of ``datesByDay``, then the parent's reads.
+
+        frame starts the rows' reads before awaiting ``fetchUserSettings``,
+        so they come first here.
+        """
+        summary: list[WellsPageData] = []
+        for day_input in self._day_inputs():
+            row = self._row(day_input)
+            summary.append(row)
+            row._fetch_daily_summary_row()
+        self.data_by_id["dailySummary"] = summary
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_all_weekly_goals()
+
+    def _fetch_daily_summary_row(self) -> None:
+        """``_fetchDailySummaryRow`` (980-997); ``fetchActivities`` is listed twice, and so read twice."""
+        self.fetch_weights()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        self.fetch_activities()
+        self.fetch_user_stress()
+        self.fetch_goals()
+        self.fetch_fitbit_sleep_sessions()
+        self.fetch_sessions()
+        self.fetch_user_foods()
+        self.fetch_survey_results()
+
+    def _fetch_daily_activity(self) -> None:
+        """``_fetchDailyActivity`` (1004-1029): settings, the window's reads, then a chart row per day (never shown).
+
+        ``fetchActivities`` is listed twice, and so read twice.
+        """
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_all_weekly_goals()
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+        self.fetch_activities()
+        chart: list[WellsPageData] = []
+        for day_input in self._day_inputs():
+            row = self._row(day_input)
+            chart.append(row)
+            row._fetch_daily_activity_charts_data()
+        self.data_by_id["dailyActivityChart"] = chart
+
+    def _fetch_daily_activity_charts_data(self) -> None:
+        """``_fetchDailyActivityChartsData``: the LATER definition (1113-1118), the one a class keeps.
+
+        frame defines it twice (1031-1037 and 1113-1118); a class body's
+        later method of the same name replaces the earlier, so only 1113 is
+        ported. The two differ only by a commented-out
+        ``fetchFitbitHeartRecords`` line, so both read FitbitRecords and
+        PhysicalActivities and nothing else.
+        """
+        self.fetch_fitbit_records()
+        self.fetch_activities()
+
+    def _fetch_daily_nutrition(self) -> None:
+        """``_fetchDailyNutrition`` (1044-1068): settings, the window's reads, then a chart row per day.
+
+        The chart rows (``dailyNutritionChart``) feed the three nutrition
+        charts, which the view evaluates and drops.
+        """
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_all_weekly_goals()
+        self.fetch_user_foods()
+        self.fetch_weights()
+        self.fetch_fitbit()
+        self.fetch_coach()
+        self.fetch_survey_results()
+        chart: list[WellsPageData] = []
+        for day_input in self._day_inputs():
+            row = self._row(day_input)
+            chart.append(row)
+            row._fetch_daily_nutrition_charts_daily_data()
+        self.data_by_id["dailyNutritionChart"] = chart
+
+    def _fetch_daily_nutrition_charts_daily_data(self) -> None:
+        """``_fetchDailyNutritionChartsDailyData``: the LATER definition (1120-1125), the one a class keeps.
+
+        frame defines it twice (1070-1075 and 1120-1125) with the same body;
+        only 1120 is ported. Reads UserFoods and the weights
+        (:meth:`fetch_weights`, wells' override).
+        """
+        self.fetch_user_foods()
+        self.fetch_weights()
+
+    def _fetch_daily_sleep(self) -> None:
+        """``_fetchDailySleep`` (1083-1106): settings, the window's reads, then a chart row per day."""
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_fitbit_sleep_sessions()
+        self.fetch_coach()
+        self.fetch_fitbit()
+        self.fetch_all_sleep_goals()
+        chart: list[WellsPageData] = []
+        for day_input in self._day_inputs():
+            row = self._row(day_input)
+            chart.append(row)
+            row._fetch_daily_sleep_charts_data()
+        self.data_by_id["dailySleepChart"] = chart
+
+    def _fetch_daily_sleep_charts_data(self) -> None:
+        """``_fetchDailySleepChartsData`` (1127-1131)."""
+        self.fetch_fitbit_sleep_sessions()
 
 
 class WellsPageController(PageController):

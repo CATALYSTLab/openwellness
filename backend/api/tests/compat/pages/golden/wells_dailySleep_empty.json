@@ -1,0 +1,422 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Condition",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "W101",
+          "Unknown",
+          "No Condition",
+          "No Fitbit credentials"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Sleep",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailySleep?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details - 0 Sleep Sessions",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Type",
+          "Start time",
+          "End time",
+          "Time In Bed",
+          "Time Asleep",
+          "WASO",
+          "Success %",
+          "Efficiency"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "No Sessions"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2  Sleep Sessions",
+    "content": [
+      {
+        "type": "TableRow",
+        "content": [
+          "No Fitbit Sleep Sessions Exists",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      }
+    ]
+  },
+  null,
+  {
+    "type": "Chart",
+    "title": "Time In Bed",
+    "content": [
+      {
+        "type": "ChartData",
+        "title": "Time In Bed",
+        "content": [
+          "12/2/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time In Bed",
+        "content": [
+          "12/3/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time In Bed",
+        "content": [
+          "12/4/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time In Bed",
+        "content": [
+          "12/5/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time In Bed",
+        "content": [
+          "12/6/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time In Bed",
+        "content": [
+          "12/7/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time In Bed",
+        "content": [
+          "12/8/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartGoalLine",
+        "title": "Goal",
+        "content": [
+          "480",
+          "480",
+          "480",
+          "480",
+          "480",
+          "480",
+          "480"
+        ]
+      },
+      {
+        "type": "ChartOptions",
+        "title": "Options",
+        "content": {
+          "responsive": true,
+          "scales": {
+            "xAxes": [
+              {
+                "gridLines": {
+                  "display": true
+                }
+              }
+            ],
+            "yAxes": [
+              {
+                "ticks": {
+                  "min": 0,
+                  "max": 600,
+                  "stepSize": 60,
+                  "callback": "unitToHours"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "chartType": "Bar"
+  },
+  {
+    "type": "Chart",
+    "title": "Success %",
+    "content": [
+      {
+        "type": "ChartData",
+        "title": "Success %",
+        "content": [
+          "12/2/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Success %",
+        "content": [
+          "12/3/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Success %",
+        "content": [
+          "12/4/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Success %",
+        "content": [
+          "12/5/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Success %",
+        "content": [
+          "12/6/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Success %",
+        "content": [
+          "12/7/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Success %",
+        "content": [
+          "12/8/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartGoalLine",
+        "title": "Goal",
+        "content": [
+          "100",
+          "100",
+          "100",
+          "100",
+          "100",
+          "100",
+          "100"
+        ]
+      },
+      {
+        "type": "ChartOptions",
+        "title": "Options",
+        "content": {
+          "responsive": true,
+          "scales": {
+            "xAxes": [
+              {
+                "gridLines": {
+                  "display": true
+                }
+              }
+            ],
+            "yAxes": [
+              {
+                "ticks": {
+                  "min": 0,
+                  "stepSize": 10,
+                  "suggestedMax": 100
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "chartType": "Line"
+  },
+  {
+    "type": "Chart",
+    "title": "Time Asleep",
+    "content": [
+      {
+        "type": "ChartData",
+        "title": "Time Asleep",
+        "content": [
+          "12/2/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time Asleep",
+        "content": [
+          "12/3/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time Asleep",
+        "content": [
+          "12/4/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time Asleep",
+        "content": [
+          "12/5/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time Asleep",
+        "content": [
+          "12/6/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time Asleep",
+        "content": [
+          "12/7/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Time Asleep",
+        "content": [
+          "12/8/2019",
+          0
+        ]
+      },
+      {
+        "type": "ChartGoalLine",
+        "title": "Goal",
+        "content": [
+          "480",
+          "480",
+          "480",
+          "480",
+          "480",
+          "480",
+          "480"
+        ]
+      },
+      {
+        "type": "ChartOptions",
+        "title": "Options",
+        "content": {
+          "responsive": true,
+          "scales": {
+            "xAxes": [
+              {
+                "gridLines": {
+                  "display": true
+                }
+              }
+            ],
+            "yAxes": [
+              {
+                "ticks": {
+                  "min": 0,
+                  "max": 600,
+                  "stepSize": 60,
+                  "callback": "unitToHours"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "chartType": "Bar"
+  }
+]

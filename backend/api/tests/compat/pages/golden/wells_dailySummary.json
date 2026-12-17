@@ -1,0 +1,216 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Condition",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "W100",
+          "Hopper, Grace",
+          "Lifestyle + Sleep Ex.",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Sleep",
+    "_links": [
+      {
+        "rel": "Sleep",
+        "action": "GET",
+        "href": "/pages/dailySleep?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 - Day by Day Summary",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Sleep Success %",
+          "Weight Time",
+          "Weight",
+          "VAS Time",
+          "VAS Full",
+          "VAS Hungry",
+          "VAS Desire",
+          "MVPA",
+          "Steps",
+          "Calories",
+          "Fat Grams"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/2/2019",
+          "No Sessions",
+          "",
+          null,
+          "",
+          "",
+          "",
+          "",
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/3/2019",
+          94,
+          "08:15 AM",
+          "200.50",
+          "09:00 PM",
+          3,
+          2,
+          4,
+          30,
+          5000,
+          300,
+          10
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/4/2019",
+          "No Sessions",
+          "",
+          null,
+          "",
+          "",
+          "",
+          "",
+          30,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/5/2019",
+          100,
+          "01:30 PM",
+          "198.41",
+          "",
+          "",
+          "",
+          "",
+          50,
+          7000,
+          250,
+          10
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/6/2019",
+          "No Sessions",
+          "",
+          null,
+          "10:30 PM",
+          5,
+          1,
+          2,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/7/2019",
+          "No Sessions",
+          "",
+          null,
+          "",
+          "",
+          "",
+          "",
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/8/2019",
+          "No Sessions",
+          "",
+          null,
+          "",
+          "",
+          "",
+          "",
+          0,
+          0,
+          95,
+          0
+        ]
+      }
+    ]
+  }
+]

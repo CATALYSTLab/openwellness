@@ -1,0 +1,148 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Condition",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "W100",
+          "Hopper, Grace",
+          "Lifestyle + Sleep Ex.",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Sleep",
+    "_links": [
+      {
+        "rel": "Sleep",
+        "action": "GET",
+        "href": "/pages/dailySleep?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2  Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Goal",
+          "Total MVPA Mins"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          180,
+          110
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2  Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Steps",
+          "MVPA Type",
+          "MVPA Mins",
+          "Type"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-03",
+          5000,
+          "Fitbit",
+          30
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-04",
+          1000,
+          "Manual",
+          30,
+          "Walking"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-05",
+          7000,
+          "Fitbit",
+          50
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-07",
+          2000,
+          "Manual",
+          15,
+          "Yoga"
+        ]
+      }
+    ]
+  }
+]

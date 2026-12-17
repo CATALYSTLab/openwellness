@@ -1,0 +1,219 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Condition",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "W100",
+          "Hopper, Grace",
+          "Lifestyle + Sleep Ex.",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Sleep",
+    "_links": [
+      {
+        "rel": "Sleep",
+        "action": "GET",
+        "href": "/pages/dailySleep?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Starting Weight",
+          "Latest Weight",
+          "Total Wt Change",
+          "Wt Goal",
+          "Wt Loss To Go",
+          "Cal Goal",
+          "Fat Goal"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "210 lbs",
+          "198.41 lbs",
+          "-11.59 lbs",
+          "185 lbs",
+          "13.41 lbs",
+          "1800 cals",
+          "60 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Weights Logged - 2 weights logged this week",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Type",
+          "Weight",
+          "Logged at Time",
+          "Created at Time"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Manual",
+          "200.50 lbs",
+          null,
+          "Tuesday 12/03/2019 08:15 AM"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Aria",
+          "198.41 lbs",
+          "Thursday 12/05/2019 01:30 PM",
+          "Thursday 12/05/2019 08:31 AM"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2  Meals by Day",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Day & Date",
+          "Time",
+          "Food",
+          "Calories",
+          "Fat Grams"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Tuesday 12/03/2019",
+          "09:30 AM",
+          "Oatmeal",
+          "300 cal",
+          "10"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Thursday 12/05/2019",
+          "01:15 PM",
+          "Salad",
+          "250 cal",
+          "10"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Monday 12/09/2019",
+          "12:59 AM",
+          "Apple",
+          "95 cal",
+          "0"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Survey Results - 2 Surveys this week",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Survey Date",
+          "Survey Created At",
+          "Full",
+          "Hungry",
+          "Desire"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-03",
+          "09:00 PM",
+          3,
+          2,
+          4
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-06",
+          "10:30 PM",
+          5,
+          1,
+          2
+        ]
+      }
+    ]
+  }
+]

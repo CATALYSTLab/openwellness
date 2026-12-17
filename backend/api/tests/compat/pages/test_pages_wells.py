@@ -774,7 +774,8 @@ def test_wells_goal_reads_include_the_goal_on_frames_end_bound(
     seed_typed_goal(cluster, WELLS_PID, "sl-past-end", 1, sleep_end + 1, 5)
     data = WellsPageData({"cbAdmin": deps, "owner": WELLS_PID, "startDate": "2019-12-02", "endDate": "2019-12-08"})
 
-    assert [g["id"] for g in data.fetch_all_weekly_goals()] == ["wk-at-start", "wk-at-end"]
+    # ORDER BY createdAt ASC: wk-at-end was created first (1), wk-at-start last (3).
+    assert [g["id"] for g in data.fetch_all_weekly_goals()] == ["wk-at-end", "wk-at-start"]
     assert data.goals is data.field("goals")
     assert [g["id"] for g in data.fetch_all_sleep_goals()] == ["sl-at-end"]
     assert data.sleep_goals is data.field("sleep_goals")

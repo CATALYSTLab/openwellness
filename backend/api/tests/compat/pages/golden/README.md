@@ -894,3 +894,98 @@ owner's, inside the window.
   of the seeded rows in that week, all non-zero; the other seeds the same
   rows two weeks later and gets a different body, every row `No Sessions`,
   0, 0, 0.
+
+The daily page goldens and the `_empty` and `_screening` variants were
+rendered through the port, then checked by hand, cell by cell, against the
+fixture and frame's source. The daily pages run over `2019-12-02` to
+`2019-12-08`, so their week is 2. Further fixture rows: weekly goals
+(`WEEKLY_GOALS`, kind 0; activity, weight, calories, fat): g1 Mon 11-25
+(150, 190, 2000, 70) and g2 Mon 12-02 (180, 185, 1800, 60), g2 the latest; sleep goals (`SLEEP_GOALS`, kind
+1, UTC instants): sg1 starting Wed 11-27 (sleep 22:00, wake 06:00) and sg2
+starting Wed 12-04 (22:30, 06:30); a manual weight w1 Tue 12-03 13:15Z
+(200.5 lbs); an Aria weight fw1 on 2019-12-05 at 13:30:00 (90 kg, 198.414
+lbs, created 12-05 13:31Z); VAS surveys sv1 (`surveyDate` 2019-12-03,
+created 12-04 02:00Z; 3, 2, 4) and sv2 (2019-12-06, created 12-07 03:30Z;
+5, 1, 2).
+
+- `wells_dailySummary.json`: the participant table with no button
+  (`generateParticipantInformationTable(false, false)`), the four tabs
+  (`DailyControl`, 1159-1233, Summary current), then `generateDailySummaryTable`
+  (294-341), titled `Week 2 - Day by Day Summary`, one row per day from a
+  child read over that day (`_fetchDailySummaryRow`, 980-997):
+  - 12/3: `successStat('Avg')` 94 (fs1); weight time `08:15 AM` (w1's
+    `createdAt` in `America/New_York`, since `participant.tz` is set) and
+    weight `200.50` (`roundIfDecimal`); VAS time `09:00 PM` (sv1's
+    `createdAt` in New York) with 3, 2, 4; MVPA 30 and steps 5000 (fr1);
+    calories 300 and fat 10 (Oatmeal, `parseInt` of 300.7 and 10);
+  - 12/4: MVPA 30 (act1, MET 4); everything else empty or 0;
+  - 12/5: success 100 (fs2 capped; fs3 is a nap, adding 0, and
+    `numSessions` counts main sleeps only); weight time `01:30 PM` (Aria: the
+    UTC `time`) and `198.41`; MVPA 50, steps 7000 (fr2); 250 and 10 (Salad);
+  - 12/6: only sv2: `10:30 PM`, 5, 1, 2;
+  - 12/8: Apple (eaten at the day's last second): 95 calories, fat 0;
+  - every day without a session shows `No Sessions`; without a weight `''`
+    and `undefined` (`null`); without a survey `''`.
+- `wells_dailyActivity.json`: `generateDailyActivitySummaryTable` (349-371):
+  goal 180 (`goalMinutes`, `parseInt(g2.activity)`) and MVPA 110 (30 + 50 +
+  30); `generateDailyActivityDetailsTable` (377-417): fr1 `2019-12-03` 5000
+  `Fitbit` 30, act1 `2019-12-04` 1000 `Manual` 30 `Walking`, fr2
+  `2019-12-05` 7000 `Fitbit` 50, act2 `2019-12-07` 2000 `Manual` 15 `Yoga`
+  (by `sortDate`); both titled `Week 2  Details (12/2/2019 - 12/8/2019)`
+  (two spaces, as frame writes it).
+- `wells_dailyNutrition.json`: four tables after the tabs, and no chart:
+  `_generateDailyNutrition` (72-90) closes `[].concat(...)` after the survey
+  table, so the three nutrition charts are comma operands, evaluated and
+  dropped. Details (424-468): start `210 lbs`, latest `198.41 lbs` (fw1, the
+  last by date), change `-11.59 lbs`, goal `185 lbs` (wells' `goalWeight`,
+  183-189), to go `13.41 lbs`, `1800 cals`, `60 g`. Weight logs (631-674),
+  `2 weights logged this week`: `Manual`, `200.50 lbs`, no logged time
+  (`undefined`, only an Aria weight has one), created `Tuesday 12/03/2019
+  08:15 AM` (New York); `Aria`, `198.41 lbs`, logged `Thursday 12/05/2019
+  01:30 PM` (UTC), created `Thursday 12/05/2019 08:31 AM` (New York). Meals
+  (473-509, `hh:mm A` in New York): Oatmeal `Tuesday 12/03/2019` `09:30 AM`
+  `300 cal` `10`; Salad `Thursday 12/05/2019` `01:15 PM` `250 cal` `10`;
+  Apple `Monday 12/09/2019` `12:59 AM` `95 cal` `0` (05:59:59Z is past
+  midnight in New York). Surveys (549-594): sv1 `2019-12-03` `09:00 PM` 3 2
+  4 and sv2 `2019-12-06` `10:30 PM` 5 1 2.
+- `wells_dailySleep.json`: the participant table with the `Add Sleep Goal`
+  button (`hasAddButt` true; 1128-1132), the tabs, then:
+  - Details (738-796), `Week 2 Details - 2 Sleep Sessions`. Minimum: bed
+    `10:30 PM` (fs1), wake `8:00 AM`: `minTime('end')` compares with
+    `earliest.endTime`, which is `undefined`, so `isBefore` compares with now
+    and the last main sleep (fs2, 23:00 + 540 min) wins; `08:00`, `07:20`,
+    WASO 40, `94 %`, efficiency 92. Maximum: bed `11:00 PM`, wake `6:30 AM`
+    (`maxTime('end')` keeps the first, fs1); `09:00`, `08:20`, 40, `100 %`,
+    93. Average: `avgTime` on UTC's wall clock, hours before noon + 1440:
+    bed (1350 + 1380) / 2 = 1365, `10:45 PM`; wake (1830 + 1920) / 2 = 1875,
+    less 1440 = 435, `7:15 AM`; `08:30`, `07:50`, 40, `97 %`, efficiency
+    `parseInt(91.67 + 92.59) / 2` rounded, 92.
+  - Sessions (680-736): fs1 `Main` `2019-12-03` `10:30 pm` `06:30 am`
+    `08:00` `07:20` 40, 94, `92`; fs2 `Main` `2019-12-05` `11:00 pm` `08:00
+    am` `09:00` `08:20` 40, 100, `93`; fs3 `Nap` `2019-12-05` `02:00 pm`
+    `03:00 pm` `01:00` `00:45` 15, `N/A`, `75`.
+  - Sleep goals (802-913), Monday to Sunday of `startDate`'s UTC iso week:
+    Monday and Tuesday carry sg1 forward (`22:00 PM`, `06:00 AM`,
+    `11/27/2019`: `HH:mm A` prints the 24-hour hour with a meridiem); sg2
+    starts Wednesday and carries to Sunday (`22:30 PM`, `06:30 AM`,
+    `12/4/2019`).
+  - Charts (928-1066), one point per day (`formattedStartDate`) from a child
+    read over that day: `Time In Bed` (bar, goal line of `'480'` strings) 0,
+    480, 0, 540, 0, 0, 0; `Success %` (line, goal `'100'`) 0, 94, 0, 100, 0,
+    0, 0; `Time Asleep` (bar, `'480'`) 0, 440, 0, 500, 0, 0, 0; each with
+    frame's options object.
+- `wells_<pageId>_empty.json` (W101: settings only; no coach, condition,
+  Google record, goal or data): `Unknown`, `No Condition`, `No Fitbit
+  credentials`, no button. Weekly: weeks 2 and 3, `No Sessions`, 0, 0, 0.
+  Summary: every day `No Sessions`, `''`, `null`, `''`, 0s. Activity: goal
+  -1 (`goalMinutes` with no goal), `No Activity Data` in both tables.
+  Nutrition: `-1 lbs` (no `startWeight`), `No weight logged this week`,
+  `null lbs` (wells' `goalWeight`), `0 cals`, `0 g`; `0 weights logged this
+  week`; `No Food` with no header row; `No Survey Results`. Sleep: `No
+  Sessions`, `No Fitbit Sleep Sessions Exists` (no header), `null` where the
+  goals table would be (`generateDailySleepGoalsTable` returns `undefined`
+  with no sleep goal), and the three charts at 0.
+- `wells_weekly_screening.json` (W102: settings and a week 2 condition with
+  `appGroup` 0): `Screening` and the `Start Intervention` button first
+  (`wellsPageView.js` 211-213; the Randomize branch at 215 tests the same
+  condition and is never reached); weeks 2 and 3 with no data.
