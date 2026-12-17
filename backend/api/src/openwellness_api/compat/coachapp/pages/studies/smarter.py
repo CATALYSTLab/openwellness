@@ -237,6 +237,24 @@ class SmarterPageView(StellarPageView):
             rows.append(self.generate_week_row_from(datum))
         return Table("Weekly Breakdown", rows).generate_displayed()
 
+    def generate_condition_info(self) -> dict[str, Any]:
+        """``generateConditionInfo`` (100-123): ``appGroup()`` and Meal Replacements.
+
+        ``mr`` is ``'No Condition'``, ``'True'`` or ``'False'``, each a
+        non-empty string, so the cell ``mr ? "True" : "False"`` is always
+        ``'True'``.
+        """
+        data = self.data
+        latest = data.latest_condition
+        meal_replacements: Any = "No Condition"
+        if js_truthy(latest):
+            meal_replacements = "True" if js_truthy(js_prop(latest, "mealReplacements")) else "False"
+        rows: list[Any] = [
+            TableHeader(["Condition", "Meal Replacements"]),
+            TableRow([data.app_group(), "True" if js_truthy(meal_replacements) else "False"]),
+        ]
+        return Table("Participant Current Conditions", rows).generate_displayed()
+
     def _week_label(self) -> Any:
         """smarter's nutrition and weight titles print ``data.calculateWeekNumber()`` (380, 424, 462, 498)."""
         return self.data.calculate_week_number()
