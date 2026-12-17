@@ -891,7 +891,7 @@ def test_uofk_page_reads_only_read(
 def test_add_minutes_follows_moments_add() -> None:
     # ukPageView.js 518: Moment(startTime).add(timeInBed, 'minutes'), moment 2.30.
     from openwellness_api.compat.coachapp.pages.moment import format_moment, from_value
-    from openwellness_api.compat.coachapp.pages.studies.uofk import _add_minutes
+    from openwellness_api.compat.coachapp.pages.studies import add_minutes as _add_minutes
     from openwellness_api.compat.shared.joi import MISSING
 
     start = from_value("2019-12-04T23:10:00.000")

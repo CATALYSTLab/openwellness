@@ -40,14 +40,16 @@ What every study PageData and PageView does the same way lives here:
 * :func:`daily_controls`: the ``DailyControl`` tab bar each study PageView
   defines with its own tabs;
 * JavaScript arithmetic on page values: :func:`js_sub`, :func:`js_div`,
-  :func:`js_round`, :func:`js_number`.
+  :func:`js_round`, :func:`js_number`, :func:`js_floor`, :func:`js_mod`;
+* :func:`add_minutes`: ``moment.add(n, 'minutes')`` (moved here from
+  :mod:`.uofk` in 11-23, which wells calls too).
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from ....shared.joi import MISSING
@@ -60,10 +62,13 @@ from ..page_data import js_prop
 __all__ = [
     "OBJECT_PROTOTYPE_KEYS",
     "PageInputError",
+    "add_minutes",
     "call_page_method",
     "daily_controls",
     "js_div",
+    "js_floor",
     "js_list",
+    "js_mod",
     "js_number",
     "js_round",
     "js_strict_eq",
@@ -201,6 +206,49 @@ def js_round(value: Any) -> int | float:
     if math.isnan(number) or math.isinf(number):
         return number
     return math.floor(number + 0.5)
+
+
+def js_floor(value: Any) -> int | float:
+    """``Math.floor``: ``NaN`` and infinities pass through."""
+    number = float(_num(value))
+    if math.isnan(number) or math.isinf(number):
+        return number
+    return math.floor(number)
+
+
+def js_mod(left: Any, right: Any) -> int | float:
+    """JavaScript's ``left % right`` (the sign of the dividend)."""
+    a, b = float(_num(left)), float(_num(right))
+    if math.isnan(a) or math.isnan(b) or math.isinf(a) or b == 0:
+        return math.nan
+    if math.isinf(b):
+        return a
+    result = math.fmod(a, b)
+    return int(result) if result.is_integer() and isinstance(left, int) and isinstance(right, int) else result
+
+
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def add_minutes(moment: datetime | None, minutes: Any) -> datetime | None:
+    """``moment.add(minutes, 'minutes')`` (moment 2.30): an absolute shift on the Moment's zone.
+
+    ``createDuration`` takes ``+minutes`` and the Duration reads
+    ``minute || 0``, so a value whose number is ``NaN`` (``undefined``, a
+    non-numeric string) adds nothing and ``null`` adds 0; an infinite one
+    makes the date invalid (``None``). ``setTime`` truncates the sum.
+    """
+    if moment is None:
+        return None
+    number = js_to_number(minutes)
+    if math.isnan(number):
+        return moment
+    if math.isinf(number):
+        return None
+    instant = moment.astimezone(UTC)
+    epoch_ms = (instant - _EPOCH) // timedelta(milliseconds=1)
+    total = math.trunc(epoch_ms + number * 60000)
+    return (_EPOCH + timedelta(milliseconds=total)).astimezone(moment.tzinfo)
 
 
 def daily_controls(

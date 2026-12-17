@@ -46,7 +46,6 @@ names is the first failing read in that order. Every read only reads.
 from __future__ import annotations
 
 import math
-from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar, Final
 
 from .....event_handlers.hapi import js_string
@@ -72,11 +71,14 @@ from ..moment import (
 from ..page_data import PageData, js_parse_int, js_prop
 from ..page_view import PageView
 from . import (
+    add_minutes,
     PageInputError,
     call_page_method,
     daily_controls,
     js_div,
+    js_floor,
     js_list,
+    js_mod,
     js_round,
     js_strict_eq,
     js_sub,
@@ -126,31 +128,6 @@ _SESSION_TYPES: Final[tuple[tuple[int, str], ...]] = ((0, "Relax"), (1, "Meditat
 # --------------------------------------------------------------------------- #
 
 
-def _number(value: Any) -> float:
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        return float(value)
-    return js_to_number(value)
-
-
-def _js_floor(value: Any) -> int | float:
-    """``Math.floor``: ``NaN`` and infinities pass through."""
-    number = _number(value)
-    if math.isnan(number) or math.isinf(number):
-        return number
-    return math.floor(number)
-
-
-def _js_mod(left: Any, right: Any) -> float:
-    """JavaScript's ``left % right`` (the sign of the dividend)."""
-    a, b = _number(left), _number(right)
-    if math.isnan(a) or math.isnan(b) or math.isinf(a) or b == 0:
-        return math.nan
-    if math.isinf(b):
-        return a
-    result = math.fmod(a, b)
-    return int(result) if result.is_integer() and isinstance(left, int) and isinstance(right, int) else result
-
-
 def _primitive(value: Any) -> Any:
     return js_string_key(value) if isinstance(value, (dict, list)) else value
 
@@ -196,30 +173,6 @@ def _is_member_of(admin: Any, group: str) -> bool:
     if groups is None or groups is MISSING:
         raise TypeError(f"Cannot read properties of {js_string(groups)} (reading 'hasOwnProperty')")
     return isinstance(groups, dict) and group in groups
-
-
-def _add_minutes(moment: datetime | None, minutes: Any) -> datetime | None:
-    """``moment.add(minutes, 'minutes')`` (moment 2.30): an absolute shift on the Moment's zone.
-
-    ``createDuration`` takes ``+minutes`` and the Duration reads
-    ``minute || 0``, so a value whose number is ``NaN`` (``undefined``, a
-    non-numeric string) adds nothing and ``null`` adds 0; an infinite one
-    makes the date invalid (``None``). ``setTime`` truncates the sum.
-    """
-    if moment is None:
-        return None
-    number = js_to_number(minutes)
-    if math.isnan(number):
-        return moment
-    if math.isinf(number):
-        return None
-    instant = moment.astimezone(UTC)
-    epoch_ms = (instant - _EPOCH) // timedelta(milliseconds=1)
-    total = math.trunc(epoch_ms + number * 60000)
-    return (_EPOCH + timedelta(milliseconds=total)).astimezone(moment.tzinfo)
-
-
-_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 
 
 # --------------------------------------------------------------------------- #
@@ -331,8 +284,8 @@ class UOfKPageData(PageData):
 
     def convert_to_duration(self, time: Any) -> str:
         """``convertToDuration(time)`` (149-153): seconds as ``'<m> mins <s> secs'``."""
-        mins = js_round(_js_floor(js_div(time, 60)))
-        secs = js_round(_js_mod(time, 60))
+        mins = js_round(js_floor(js_div(time, 60)))
+        secs = js_round(js_mod(time, 60))
         return js_add(js_add(js_add(mins, " mins "), secs), " secs")
 
     @property
@@ -395,7 +348,7 @@ class UOfKPageData(PageData):
             if credit is not None:
                 value = credit
             total = js_add(total, value)
-        return _js_floor(js_div(js_parse_int(total), 7))
+        return js_floor(js_div(js_parse_int(total), 7))
 
     @property
     def avg_food_logged(self) -> int | float:
@@ -403,7 +356,7 @@ class UOfKPageData(PageData):
         foods = self._foods()
         if len(foods) == 0:
             return 0
-        return _js_floor(len(foods) / 7)
+        return js_floor(len(foods) / 7)
 
     def _records(self) -> list[Any]:
         return js_list(self.field("fitbit_records"))
@@ -423,7 +376,7 @@ class UOfKPageData(PageData):
         total: Any = records[0]
         for record in records[1:]:
             total = js_add(total, js_prop(record, "sedentaryMinutes"))
-        return _js_floor(js_parse_int(total))
+        return js_floor(js_parse_int(total))
 
     @staticmethod
     def _inactive_ratio(record: Any) -> int | float:
@@ -433,7 +386,7 @@ class UOfKPageData(PageData):
             js_add(js_prop(record, "veryActiveMinutes"), js_prop(record, "lightlyActiveMinutes")),
             js_prop(record, "fairlyActiveMinutes"),
         )
-        return _js_floor(js_div(sedentary, active))
+        return js_floor(js_div(sedentary, active))
 
     @property
     def inactive_high(self) -> int | float:
@@ -445,7 +398,7 @@ class UOfKPageData(PageData):
         for record in records:
             value = self._inactive_ratio(record)
             high = value if _js_gt(value, high) else high
-        return _js_floor(js_parse_int(high))
+        return js_floor(js_parse_int(high))
 
     @property
     def inactive_low(self) -> int | float:
@@ -457,7 +410,7 @@ class UOfKPageData(PageData):
         for record in records:
             value = self._inactive_ratio(record)
             low = value if _js_lt(value, low) else low
-        return _js_floor(js_parse_int(low))
+        return js_floor(js_parse_int(low))
 
     @staticmethod
     def _sleep_minutes(sleep: Any, default: Any) -> Any:
@@ -495,8 +448,8 @@ class UOfKPageData(PageData):
 
     def mins_to_string(self, totalmins: Any) -> str:
         """``minsToString(totalmins)`` (302-306): ``Math.floor(m / 60) + 'h ' + m % 60 + 'm'``."""
-        hours = js_add(_js_floor(js_div(totalmins, 60)), "h ")
-        mins = js_add(_js_mod(totalmins, 60), "m")
+        hours = js_add(js_floor(js_div(totalmins, 60)), "h ")
+        mins = js_add(js_mod(totalmins, 60), "m")
         return js_add(hours, mins)
 
     @property
@@ -506,9 +459,9 @@ class UOfKPageData(PageData):
         if len(sleeps) == 0:
             return 0
         diff = js_div(self.totalsleep, len(sleeps))
-        hours = _js_floor(js_div(diff, 60))
-        mins = _js_mod(diff, 60)
-        return js_add(js_add(js_add(_js_floor(hours), "h "), _js_floor(mins)), " m")
+        hours = js_floor(js_div(diff, 60))
+        mins = js_mod(diff, 60)
+        return js_add(js_add(js_add(js_floor(hours), "h "), js_floor(mins)), " m")
 
     @property
     def totalsleep(self) -> Any:
@@ -1195,7 +1148,7 @@ class UOfKPageView(PageView):
                     start_time = js_prop(sleep, "startTime")
                     start = js_add(data.format_time("hh:mm a", start_time), " - ")
                     end = format_moment(
-                        _add_minutes(from_value(start_time), js_prop(sleep, "timeInBed")), "hh:mm a"
+                        add_minutes(from_value(start_time), js_prop(sleep, "timeInBed")), "hh:mm a"
                     )
                     rows.append(
                         TableRow(
