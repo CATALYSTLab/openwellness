@@ -201,7 +201,7 @@ def js_json(value: Any) -> Any:
     from openwellness_api.compat.coachapp.pages.components import js_plain
     from openwellness_api.compat.shared.js_json import JsJSONResponse
 
-    return json.loads(JsJSONResponse(js_plain(value)).body)
+    return json.loads(bytes(JsJSONResponse(js_plain(value)).body))
 
 
 # --------------------------------------------------------------------------- #
