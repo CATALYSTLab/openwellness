@@ -121,7 +121,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # logger, which needs its own stdout handler to reach Loki.
     install_google_health_audit_logger()
     # The webhook's `published` line is INFO too, and carries the body bytes
-    # that show the margin under the 64 KiB cap.
+    # that show the margin under the 256 KiB cap.
     install_notifications_logger()
     # D-12: the compat_error line is ERROR on openwellness_api.compat, which
     # needs its own stdout handler to reach Loki, like every

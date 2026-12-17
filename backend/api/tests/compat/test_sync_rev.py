@@ -56,14 +56,51 @@ def test_without_rev_copies_by_alias_removes_the_alias_and_reads_no_body_id() ->
     assert without_rev_copies(rows, DOC_ID_ALIAS) == [{"id": "_sync:rev:body", "name": "kept"}]
 
 
+_USE_KEYS = re.compile(r"\bUSE\s+KEYS\s*\(", re.IGNORECASE)
+_ID_FILTER = re.compile(r"meta\(\)\.id\s+(NOT\s+)?LIKE", re.IGNORECASE)
+
+
+def _outside_key_subqueries(statement: str) -> str:
+    """``statement`` without each ``USE KEYS (...)`` subquery, cut at its balanced closing parenthesis."""
+    kept, at = [], 0
+    for opening in _USE_KEYS.finditer(statement):
+        if opening.start() < at:
+            continue
+        kept.append(statement[at : opening.start()])
+        depth, at = 1, opening.end()
+        while at < len(statement) and depth:
+            depth += {"(": 1, ")": -1}.get(statement[at], 0)
+            at += 1
+    kept.append(statement[at:])
+    return "".join(kept)
+
+
+def _filters_by_document_id(statement: str) -> bool:
+    return bool(_ID_FILTER.search(_outside_key_subqueries(statement)))
+
+
+@pytest.mark.parametrize(
+    ("statement", "filters"),
+    [
+        ('SELECT * FROM k WHERE type="Weight" AND meta().id NOT LIKE "_sync:rev%"', True),
+        ('SELECT RAW d FROM k d USE KEYS (SELECT RAW meta().id FROM k WHERE meta().id NOT LIKE "_sync:rev%")', False),
+        (
+            'SELECT * FROM k USE KEYS (SELECT RAW meta().id FROM k WHERE type="Weight") '
+            'WHERE meta().id NOT LIKE "_sync:rev%"',
+            True,
+        ),
+        ('SELECT * FROM k use keys (SELECT RAW meta().id FROM k WHERE (a = 1)) WHERE b = 2', False),
+        ('SELECT * FROM k USE KEYS (\n  SELECT RAW meta().id FROM k\n)\nWHERE META().id LIKE "x%"', True),
+    ],
+)
+def test_the_guard_skips_only_the_key_subquery(statement: str, filters: bool) -> None:
+    assert _filters_by_document_id(statement) is filters
+
+
 def test_no_statement_filters_by_document_id_outside_a_key_subquery() -> None:
     """Inside ``USE KEYS (SELECT RAW ...)`` the filter plans on a secondary index alone (E18)."""
     from openwellness_api.compat.shared import n1ql_explain
 
-    offenders = [
-        name
-        for _, name, statement in n1ql_explain.collect()
-        if re.search(r"meta\(\)\.id\s+(NOT\s+)?LIKE", re.sub(r"USE KEYS \(.*\)", "", statement), re.IGNORECASE)
-    ]
+    offenders = [name for _, name, statement in n1ql_explain.collect() if _filters_by_document_id(statement)]
 
     assert offenders == []
