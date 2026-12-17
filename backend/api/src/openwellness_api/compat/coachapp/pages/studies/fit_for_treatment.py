@@ -281,6 +281,25 @@ class FitForTreatmentPageData(FitForSurgeryPageData):
         for row in weekly:
             row._fetch_week_row()
 
+    def _fetch_daily(self) -> None:
+        """``_fetchDaily`` (489-505): a row per day of ``datesByDay``, sharing the parent's goals."""
+        self.fetch_coach()
+        self.fetch_conditions()
+        self.fetch_user()
+        self.fetch_goals()
+        self.fetch_fitbit()
+        daily: list[FitForTreatmentPageData] = []
+        for day in self.dates_by_day:
+            moment = from_value(day)
+            start = None if moment is None else start_of_day(moment)
+            end = None if moment is None else end_of_day(moment)
+            row = self._row(start, end, self.owner)
+            assert isinstance(row, FitForTreatmentPageData)
+            row.goals = self.field("goals")
+            daily.append(row)
+            row._fetch_daily_row()
+        self.data_by_id["dailyTable"] = daily
+
     def _fetch_participants(self) -> None:
         """``_fetchParticipants`` (566-583): a row per participant of the page, over this iso week."""
         self.fetch_participants_paged()
@@ -437,6 +456,51 @@ class FitForTreatmentPageView(FitForSurgeryPageView):
             for d in js_list(self.data.data_by_id.get("weekly", MISSING))
         ]
         return self._chart(title, subtitle, metric == "fitbitMVPAMinutes", points)
+
+    def _generate_daily_table(self) -> dict[str, Any]:
+        """``_generateDailyTable`` (216-254): a row per day; ``Goal Met`` is ``totalSteps >= goal``."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(
+                [
+                    "Date",
+                    "Self Selected?",
+                    "Goal Type",
+                    "Goal Met",
+                    "Goal",
+                    "Total Steps",
+                    "Fitbit Steps",
+                    "Manual Steps",
+                    "Steps based On",
+                    "Symptom Rating",
+                ]
+            )
+        ]
+        for d in js_list(data.data_by_id.get("dailyTable", MISSING)):
+            date = d.format_date("YYYY-MM-DD", d._unix("start_date"))
+            total_steps = d.total_steps
+            goal = d.steps_goal_on(date)
+            goal_met = "Y" if js_ge(total_steps, goal) else "N"
+            rows.append(
+                TableRow(
+                    [
+                        date,
+                        d.is_self_selected(date),
+                        d.goal_type_on(date),
+                        goal_met,
+                        goal,
+                        total_steps,
+                        d.fitbit_steps_on_day,
+                        d.manual_steps,
+                        d.steps_based_on(date),
+                        d.symptom_rating_on(date),
+                    ]
+                )
+            )
+        comparedate = js_prop(data.field("settings"), "startDate")
+        title = f"Day By Day Breakdown - Week {js_string(data.calculatedweek(comparedate))} ({data.date_range()})"
+        return Table(title, rows).generate_displayed()
+
 
 class FitForTreatmentPageController(PageController):
     """``fitForTreatmentPageController`` (``fitForTreatmentPageController.js``)."""
