@@ -1,0 +1,112 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Condition"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "O100",
+          "Failed Run In 3"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee00000000001b01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee00000000001b01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee00000000001b01&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Steps",
+          "MVPA Type",
+          "MVPA Mins",
+          "Type"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-03",
+          4000,
+          "Fitbit",
+          null
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-04",
+          3000,
+          "Manual",
+          30,
+          "Walking"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-05",
+          6500,
+          "Fitbit",
+          null
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "2019-12-07",
+          null,
+          "Manual",
+          15,
+          "Yoga"
+        ]
+      }
+    ]
+  }
+]

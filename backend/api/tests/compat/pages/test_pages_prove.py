@@ -344,10 +344,22 @@ def seed_prove_empty(db: Any, cluster: FakeCluster) -> None:
 # Registry (D-26)
 # --------------------------------------------------------------------------- #
 
-# The D-26 overflow keys later plans port (11-24); cpap is accept-base.
-# 11-22 ported uOfK and fitForTreatment, 11-23 wells, 11-24 smarter; each
-# plan drops its own keys here.
-LATER_OVERFLOW = {"optin"}
+# Every D-26 key ported by the slot plans (11-14..11-16) and the overflow
+# plans (11-21..11-24); cpap is accept-base and stays on the base controller.
+ALL_PORTED = {
+    "evo",
+    "stellar",
+    "fitToThriveMind",
+    "myActivity",
+    "optToMove",
+    "fitForSurgery",
+    "prove",
+    "uOfK",
+    "fitForTreatment",
+    "wells",
+    "smarter",
+    "optin",
+}
 
 
 def test_every_study_key_not_ported_gets_the_base_controller() -> None:
@@ -356,7 +368,7 @@ def test_every_study_key_not_ported_gets_the_base_controller() -> None:
 
     unported = [name for name, _key in registry.STUDY_KEYS if name not in registry.PORTED]
     keys = dict(registry.STUDY_KEYS)
-    assert len(unported) == len(registry.STUDY_KEYS) - len(registry.PORTED)
+    assert unported == ["cpap"]
     for name in unported:
         study_id = STUDY_KEYS_ENV[keys[name]]
         controller = registry.controller_for(study_id)
@@ -365,28 +377,14 @@ def test_every_study_key_not_ported_gets_the_base_controller() -> None:
         assert controller.study_id == study_id
 
 
-def test_prove_and_the_slot_keys_are_ported_and_nothing_else_is_assumed() -> None:
-    # The six slot keys, prove, the 11-22 keys, wells and smarter; the later
-    # overflow plans may add only their own keys, and cpap stays on the base (D-26).
+def test_every_d26_key_but_cpap_is_ported() -> None:
+    # The six slot keys, prove, the 11-22 keys, wells, smarter and optin;
+    # cpap stays on the base (D-26 accept-base).
     from openwellness_api.compat.coachapp.pages import registry
 
-    assert set(registry.PORTED) - LATER_OVERFLOW == {
-        "evo",
-        "stellar",
-        "fitToThriveMind",
-        "myActivity",
-        "optToMove",
-        "fitForSurgery",
-        "prove",
-        "uOfK",
-        "fitForTreatment",
-        "wells",
-        "smarter",
-    }
-    assert set(registry.PORTED) <= {name for name, _ in registry.STUDY_KEYS}
-    unported = {name for name, _ in registry.STUDY_KEYS if name not in registry.PORTED}
-    assert "cpap" in unported
-    assert unported <= LATER_OVERFLOW | {"cpap"}
+    assert set(registry.PORTED) == ALL_PORTED
+    assert {name for name, _ in registry.STUDY_KEYS} == ALL_PORTED | {"cpap"}
+    assert len(registry.STUDY_KEYS) == len(ALL_PORTED) + 1
 
 
 def test_controller_for_gives_prove_its_controller_and_frames_links() -> None:

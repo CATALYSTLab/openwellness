@@ -1064,6 +1064,60 @@ async function main () {
     }
   }
   write('smarter_getters.json', smarterGetters)
+
+  // 13. D-26 overflow (11-24): optin (STUDY_SPECIFIC.mPower2Id). pages() for
+  //     its controller and the Moment-free OPPageData getters over fixed
+  //     fetched objects, as section 5 does for evo (optin is evo's copy).
+  //     unsetConditions reads the getters that call this.conditions.slice()
+  //     before any condition is fetched.
+  const OPPageController = require(path.join(pagesDir, 'optin', 'opPageController.js'))
+  const OPPageData = require(path.join(pagesDir, 'optin', 'opPageData.js'))
+  write('pages_links_optin.json', new OPPageController(studyId).pages())
+
+  const opCases = {
+    empty: { conditions: [], foods: [], weights: [] },
+    runIn: {
+      conditions: [{ week: 2, appGroup: 0, coaching: 0, mealReplacements: 0, notificationGroup: 1, weightDelta: -1.5 }],
+      foods: [{ calories: 500.4, fat: 20 }, { calories: 250, fat: 10.6 }],
+      weights: [{ weight: 180.2, weightType: 'Manual' }, { weight: 179.6, weightType: 'Aria' }]
+    },
+    app: {
+      conditions: [{ week: 2, appGroup: 3, weightDelta: 2 }, { week: 3, appGroup: 1, coaching: 1, mealReplacements: 1, notificationGroup: 2 }],
+      foods: [{ calories: '12', fat: 1 }],
+      weights: [{ weight: 181 }]
+    },
+    noApp: {
+      conditions: [{ appGroup: 3 }, { week: 4, appGroup: 2 }],
+      foods: [{ name: 'no numbers' }],
+      weights: [{}]
+    },
+    noGroup: { conditions: [{ week: 6, appGroup: '1' }], foods: [], weights: [{ weight: 0, weightType: '' }] },
+    nullCondition: { conditions: [null], foods: [], weights: [] }
+  }
+  const opGetters = {}
+  for (const [name, fetched] of Object.entries(opCases)) {
+    const d = new OPPageData({})
+    Object.assign(d, fetched)
+    opGetters[name] = {
+      calories: d.calories,
+      fat: d.fat,
+      week: attempt(() => d.week),
+      condition: d.condition,
+      group: show(d.group),
+      weight: show(d.weight),
+      weightType: show(d.weightType),
+      coaching: show(d.coaching),
+      mealReplacements: show(d.mealReplacements),
+      notificationGroup: show(d.notificationGroup),
+      weightDelta: show(d.weightDelta)
+    }
+  }
+  const unset = new OPPageData({})
+  opGetters.unsetConditions = {}
+  for (const getter of ['condition', 'group', 'coaching', 'mealReplacements', 'notificationGroup']) {
+    opGetters.unsetConditions[getter] = attempt(() => unset[getter])
+  }
+  write('optin_getters.json', opGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

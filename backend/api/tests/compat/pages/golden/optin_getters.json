@@ -1,0 +1,99 @@
+{
+  "empty": {
+    "calories": 0,
+    "fat": 0,
+    "week": "no condition",
+    "condition": "Unknown",
+    "group": 0,
+    "weight": 0,
+    "weightType": "-",
+    "coaching": "-",
+    "mealReplacements": "-",
+    "notificationGroup": "-",
+    "weightDelta": 0
+  },
+  "runIn": {
+    "calories": 750,
+    "fat": 30,
+    "week": 2,
+    "condition": "Run In 0",
+    "group": 0,
+    "weight": 179.6,
+    "weightType": "Aria",
+    "coaching": 0,
+    "mealReplacements": 0,
+    "notificationGroup": 1,
+    "weightDelta": -1.5
+  },
+  "app": {
+    "calories": 12,
+    "fat": 1,
+    "week": 2,
+    "condition": "App 1",
+    "group": 1,
+    "weight": 181,
+    "weightType": "<undefined>",
+    "coaching": 1,
+    "mealReplacements": 1,
+    "notificationGroup": 2,
+    "weightDelta": 2
+  },
+  "noApp": {
+    "calories": null,
+    "fat": null,
+    "week": "no condition",
+    "condition": "Unknown",
+    "group": 2,
+    "weight": "<undefined>",
+    "weightType": "<undefined>",
+    "coaching": "<undefined>",
+    "mealReplacements": "<undefined>",
+    "notificationGroup": "<undefined>",
+    "weightDelta": "<undefined>"
+  },
+  "noGroup": {
+    "calories": 0,
+    "fat": 0,
+    "week": 6,
+    "condition": "Unknown",
+    "group": "1",
+    "weight": 0,
+    "weightType": "",
+    "coaching": "<undefined>",
+    "mealReplacements": "<undefined>",
+    "notificationGroup": "<undefined>",
+    "weightDelta": "<undefined>"
+  },
+  "nullCondition": {
+    "calories": 0,
+    "fat": 0,
+    "week": {
+      "error": "TypeError"
+    },
+    "condition": "Unknown",
+    "group": 0,
+    "weight": 0,
+    "weightType": "-",
+    "coaching": "-",
+    "mealReplacements": "-",
+    "notificationGroup": "-",
+    "weightDelta": 0
+  },
+  "unsetConditions": {
+    "condition": {
+      "error": "TypeError"
+    },
+    "group": {
+      "error": "TypeError"
+    },
+    "coaching": {
+      "error": "TypeError"
+    },
+    "mealReplacements": {
+      "error": "TypeError"
+    },
+    "notificationGroup": {
+      "error": "TypeError"
+    }
+  }
+}

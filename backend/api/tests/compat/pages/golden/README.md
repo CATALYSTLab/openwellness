@@ -52,6 +52,8 @@ Rerunning it rewrites every file below; `git diff` must show no change.
 | `wells_getters.json` (11-23) | The `wellsPageData` getters and helpers (`wellsPageData.js:61-842`: `appGroup`, `calories`, `fat`, `totalcalories`, `totalfat`, `weight`, `goalWeight`, `calculateWeekNumber`, `fetchGoalFor`, `surveyMetric`, the four-way `successStat`, `efficiencyStat`, `timeinbedStat`, `timeasleepStat` and `wasoStat`, `numSessions`, `inbedtimeforday`, `successforday`, `asleepforday`, `convertToHoursandMins`, and `weightDate` and `surveyDate` with no records) over seven fixed sets (`wellsCases`: empty, full, naps only, odd values, a condition with no `appGroup`, a `null` condition, a screening condition). `avgTime`, `minTime`, `maxTime` and the dated getters call Moment on records and are covered by the page goldens. A thrown error is recorded as its class name. |
 | `pages_links_smarter.json` (11-24) | `new smarterPageController(id).pages()` (`pageController.js:107-122`) over `smarterPageData`'s `pageIDs` (section 12). |
 | `smarter_getters.json` (11-24) | The `smarterPageData` getters and helpers (`smarterPageData.js:59-257`: `totalcalories`, `totalfat`, `totalProtein`, `totalsatfat` (defined twice, 98-109 and 111-122, the same body; the later wins), `weight`, `weightDelta`, `appGroup()`, `calculateWeekNumber` with no settings, `percentGoalComplete`, `fitbitStatus`, `fetchGoalFor('calories')` and `daysLogged`) over six fixed sets (`smarterCases`, section 12: empty, full, the other app groups, a string `appGroup`, a condition with no `appGroup`, a `null` condition). A thrown error is recorded as its class name. |
+| `pages_links_optin.json` (11-24) | `new OPPageController(id).pages()` (`pageController.js:107-122`) over `OPPageData`'s `pageIDs` (section 13). |
+| `optin_getters.json` (11-24) | The `OPPageData` getters (`opPageData.js:30-183`: `calories`, `fat`, `week`, `condition`, `group`, `weight`, `weightType`, `coaching`, `mealReplacements`, `notificationGroup`, `weightDelta`) over six fixed sets (`opCases`, section 13: empty, a run-in condition, an app condition after a failed run-in, `appGroup` 2 (no label in optin), a string `appGroup`, a `null` condition), and `unsetConditions`: the five getters that call `this.conditions.slice(-1).pop()` before any condition is fetched, each a `TypeError`. `<undefined>` stands for `undefined`; a thrown error is recorded as its class name. |
 
 ## Derived by hand
 
@@ -1169,3 +1171,109 @@ committed) and then checked by hand against the frame lines below.
   rows two weeks later and gets 4, 0, 0.
 - `smarter_participants_empty.json`: only X900 seeded: the header alone and
   the two Paging items.
+
+## D-26 overflow: optin (11-24)
+
+`api/server/models/pages/optin/` (`opPageController.js`, `opPageData.js`,
+`opPageView.js`), frame `api` @ `59dc146`, keyed by `STUDY_SPECIFIC.mPower2Id`
+(`pageController.js` 27-80: `/studyID/optin`, `config.js` 119). optin is
+frame's copy of evo with named changes (`diff -w`: 190 changed lines in the
+PageData, 126 in the PageView), so `studies/optin.py` subclasses
+`studies/slot1_a.py`'s evo classes. Zone and windows as for evo: weekly
+`2019-12-02` to `2019-12-15`, daily pages `2019-12-02` to `2019-12-08`.
+`UserSettings.calculateWeekNumber` (`user-settings.js` 64-78) rounds, so a
+Sunday-ending window reaches the next week: the weekly parent reads weeks 2
+to 4, its rows weeks 2-3 and 3-4, a daily week weeks 2-3.
+
+Fixture `seed_optin` in `test_pages_optin.py`: O100, `startWeight` 200,
+UserSettings `startDate` Mon 2019-11-25 00:00. Conditions (`CONDITIONS`:
+week, `appGroup`, coaching, meal replacements, messages, weight delta): w2
+(1, 1, 0, 2, -1.5), w3 (3, 0, 1, 1, -2.25), w4 (1, 1, 1, 0, 0.5). Foods
+(`FOODS`): Oatmeal Tue 12-03 12:30 (500.4 cal, 20 g fat), Salad Thu 12-05
+08:15 (250, 10.6), Pasta Wed 12-11 19:00 (1000, 40). Fitbit records
+(`FITBIT`, steps, fairly, very): fr1 Tue 12-03 (4000, 10, 5), fr2 Thu 12-05
+(6500, 20, 0), fr3 Tue 12-10 (5000, 15, 10). Activities (`ACTIVITIES`, MET,
+MVPA): act1 Wed 12-04 07:00 (4, 30, Walking, 3000 steps), act2 Sat 12-07
+10:00 (2, 15, Yoga), act3 Tue 12-10 18:00 (3.5, 45, Running). Weights: w1 a
+manual 198.4 Tue 12-03 07:00, w2 an Aria FitbitWeight of 89.5 kg Fri 12-06
+07:30 (read as `89.5 * 2.2046` = 197.3117), w3 a manual 196 Thu 12-12. Goals
+(the base `fetchGoals`, `pageData.js` 691-698, `Goal.fetchObjectForParticipant`
+over the unix window): g1 Mon 12-02 09:00 (1500 cal, 50 g fat, weight 190,
+activity `"150"`), g2 Wed 12-11 09:00 (1400, 45, 188, `"160"`). Outside: the
+week 5 condition (past every window's last week), a food, fr4, act4 and a
+weight one past the window's end (Mon 12-16, or its 00:00); a food and fr5,
+another owner's, inside the window.
+
+- `optin_weekly.json` (the tracer, derived by hand before the port ran).
+  `_fetchWeekly` (`opPageData.js` 301-321) runs from `startDate`'s iso week
+  `while (curDate < end)`, `end` the end of `endDate`'s iso week: rows Mon
+  12-02 to Sun 12-08 23:59:59 and Mon 12-09 to Sun 12-15 23:59:59, each
+  `_fetchWeekRow` (361-371). The parent reads the participant and the
+  conditions (weeks 2 to 4); the participant table (339-352) prints `O100`
+  and `condition` (58-74) of the last, w4: `App 1`; group 1, so no Start
+  Intervention button. Each row (`generateWeekRowFrom`, 406-425):
+  - week: the first condition's `week` (42-51; the base's text): 2, then 3;
+  - `dateRange()`: `12/2/2019 - 12/8/2019`, `12/9/2019 - 12/15/2019`;
+  - calories and fat (30-36, 93-99), `parseInt` of the sums: week 2
+    500.4 + 250 = 750 and 20 + 10.6 = 30; week 3 1000 and 40;
+  - weight delta (177-183): the first condition's, w2 -1.5, then w3 -2.25;
+  - PA minutes: `totalMVPAMinutes` (`pageData.js` 206-223; evo prints the
+    manual minutes): week 2 15 + 20 + 30 = 65 (Yoga, MET 2, not counted);
+    week 3 25 + 45 = 70;
+  - coach, MR., messages: the last condition's (138-171): w3 (0, 1, 1), then
+    w4 (1, 1, 0);
+  - each row links `/pages/dailySummary?owner=<pid>&startDate=...&endDate=...`.
+
+  The golden is tied to the seeded window by two tests: one recomputes each
+  row's calories, fat and PA minutes from the seed constants (without the
+  port), checks each is non-zero and equal to the golden, that the condition
+  cells are each row's weeks, and that the must-not-count rows sit exactly
+  one past the window or belong to another owner; the other seeds the same
+  foods, records and activities two weeks later and gets 0, 0, 0 in both
+  rows.
+
+The other goldens were rendered through the port with a temporary test (not
+committed) and then checked by hand against the frame lines below.
+
+- `optin_weekly_empty.json`: O101 (`seed_optin_empty`, settings only). No
+  condition: `condition` is `Unknown` and `group` 0, so the Start
+  Intervention button (341-343); each row's week is `no condition`, the
+  totals 0, the weight delta 0 and coach, MR. and messages `-`.
+- `optin_dailySummary.json` (`_fetchDailySummary`, 274-296; per day of
+  `datesByDay`, `Moment(day).startOf('day')` to `endOf('day')`, a nutrition
+  row reading weights and foods, 350-355, and an activity row reading
+  Fitbit records and activities, 343-348): the parent's conditions are w2
+  and w3, so `Failed Run In 3`, group 3, and the goals table (245-273): 200,
+  190, 1500, 50, `parseInt('150')`, then w3's 0, 1, 1, titled with `week`
+  2. The nutrition table (279-303): `formattedStartDate` (105-107), the
+  day's last weight (`weight`, 113-119; 0 with none),
+  `weightType` (125-131; the readers set `Manual` or `Aria`, `-` with none),
+  calories and `fat + ' g'`: 12/3 198.4 `Manual` 500 `20 g`; 12/5 250 `10
+  g`; 12/6 197.3117 `Aria`. The activity table (309-332): total, then
+  frame's Fitbit minutes under `Manual Mins` and the manual minutes under
+  `Fitbit Mins` (kept), then Fitbit steps: 12/3 15, 15, 0, 4000; 12/4 30, 0,
+  30, 0; 12/5 20, 20, 0, 6500; Yoga (MET 2) adds nothing on 12/7.
+- `optin_dailySummary_runin.json`: O102 (`seed_optin_runin`), a week 2
+  condition with `appGroup` 0: `Run In 0`, group 0, so no goals table
+  (56-81); seven zero rows in each table.
+- `optin_dailyNutrition.json` (`_fetchDailyNutrition`, 249-269): the details
+  table (106-125, no Starting Weight): `190 lbs`; `latestWeight` is the
+  weight object, so both differences are `NaN lbs`; `1500 cals`, `50 g`. The
+  meals table (130-157), no participant zone, `dddd L` and `hh:mm a`: two
+  rows, `parseInt` of calories and fat. The three charts (172-194; evo's
+  text): goal lines of `fetchGoalFor` (1500, 50, 190), one point per day
+  labelled `ddd`, calories 500 and 250 averaging `parseInt(750 / 7)` = 107,
+  fat 20 and 10 averaging 4, and the weight chart `Current Weight -
+  197.3117` with 198.4 on Tuesday and 197.3117 on Friday.
+- `optin_dailyActivity.json` (`_fetchDailyActivity`, 223-244): the details
+  table (200-239) over `combinedActivity` (`pageData.js` 109-131) by date:
+  a Fitbit row is four cells (`fitbitDate`, steps, `Fitbit`, and
+  `mvpaMinutes`, which the spread drops, so `null`); a manual row five
+  (`YYYY-MM-DD`, steps, `Manual`, `mvpa`, `paName`): Yoga's steps are
+  `null`. Titled `Week 2 Details (12/2/2019 - 12/8/2019)`.
+- `optin_dailySummary_empty.json`, `optin_dailyNutrition_empty.json`,
+  `optin_dailyActivity_empty.json`: O101. `week` is `no condition` in every
+  title; group 0, so no goals table; zero rows. Nutrition: no goal and no
+  start weight, so `0 lbs`, `-1 - -1` = `0 lbs`, `-1 - 0` = `-1 lbs`, `0
+  cals`, `0 g`; the six-cell `No Food` row; charts of zeros with
+  `Current Weight - 0`. Activity: the four-cell `No Activity Data` row.
