@@ -1,0 +1,59 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Info",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Participant Id",
+          "Location",
+          "Assigned Coach",
+          "Start Date",
+          "Time Created",
+          "Google Id",
+          "Device Id",
+          "Participant Timezone"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "U100",
+          "5dd0c0ffee0000000000b001",
+          "Lexington",
+          "Grace Hopper",
+          "11/25/2019",
+          "2019-11-20T15:00:00.000Z",
+          null,
+          null,
+          "America/New_York"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is valid: ",
+          "Data Received",
+          "Provider"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "True (Google Health)",
+          "Dec 4th 5:00 AM",
+          "Google Health"
+        ]
+      }
+    ],
+    "googleHealthLinked": true
+  }
+]

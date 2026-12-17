@@ -691,3 +691,69 @@ the window.
   end + 1) and that each week's cells equal the totals of the seeded rows
   in that week, all non-zero; the other seeds the same rows two weeks
   later and gets a different body with every total 0.
+
+The other page goldens were rendered through the port, then checked by
+hand, cell by cell, against `ukPageData.js`, `ukPageView.js` and the fixture
+(as prove). The daily window Mon 12-02 to Sun 12-08 covers condition weeks
+2 and 3, so `week` is 2 and the latest condition is week 3 (`CV`); the
+latest goal is Mon 12-02's, so Incentive Earned is 10. The daily pages'
+participant table has no button (`false, false`), and five `DailyControl`
+tabs follow it (Summary, Nutrition, Activity, Sleep, Stress; 676-754).
+More of the fixture: UserSleep us1 `2019-12-03` (Mon 22:30 to Tue 06:15,
+465 minutes, 12 awoken, 20 to sleep) and us2 `2019-12-11` (390.5 minutes);
+FitbitSleep fs1 `2019-12-05` (`startTime` `2019-12-04T23:10:00.000`, 480 in
+bed, 430 asleep, 35 awake, 15 to fall asleep); UserStress st1 Tue 12-03
+20:00 (3), st2 Fri 12-06 21:15 (6), st3 Thu 12-12 (4); Sessions se1 Tue 12-03
+21:00 (type 0, 605 s), se2 Thu 12-05 07:30 (type 2, 900 s), se3 Fri 12-06
+12:00 (no `sessionType`), se4 Wed 12-11 20:00 (type 1).
+
+- `uOfK_dailySummary.json` (485-522; 35-45, 230-322): a row per day; CV
+  columns. Each day row reads no goal or condition. F&V, Fitbit fairly +
+  very plus the day's MET-3 activities; `totalInactiveMinutes` is `null`
+  (`NaN`) on a day with one Fitbit record (`reduce` with no initial value
+  returns the record, and `parseInt` of it is `NaN`) and 0 on a day with
+  none. The Apple at Sun 23:59:59 is on 12/8.
+- `uOfK_dailySummary_ss.json` (groups 2, 1, 1, so the latest is SS):
+  `avgsleep` per day (`7h 45 m` on 12/3, `7h 10 m` on 12/5), Sleep Goal
+  `-` (a day row has no goal), relaxation sessions per day, the day's
+  stress rating.
+- `uOfK_dailySummary_assessor.json` (groups 0, 3, 3, so `Eligible`, and an
+  admin whose `groups` hold `mbcAssessor`; `admin.js` 113-117): the eight
+  columns with `Sat Fat Grams` (`2 g` on 12/3; a missing `satFat` is 0).
+- `uOfK_dailyNutrition.json` (529-557; 47-57, 329-387): details `[5, 2, 0]`
+  (`floor(parseInt(15) / 7)`, `floor(3 / 7)`); meals in the participant's
+  zone (`America/New_York`, 365-368), so the Apple, Sun 23:59:59 CST, reads
+  `Monday 12/09/2019` `12:59 am`. `fetchUserFoods` runs before the
+  participant is fetched, so the window itself is the process zone's.
+- `uOfK_dailyActivity.json` (565-593; 59-70, 391-458): details `[150, 110,
+  '-', 550]`; the Fitbit rows (fr1, fr2), then every manual row whatever
+  its MET (act1, act2).
+- `uOfK_dailySleep.json` (595-618; 72-82, 462-532): details `[420,
+  '7h 27 m']` (`(465 + 430) / 2`); us1 `11:30 pm - 07:15 am` in the
+  participant's zone; fs1 `11:10 pm - 07:10 am` (`formatTime`, then
+  `Moment(startTime).add(480, 'minutes')`, local).
+- `uOfK_dailyStress.json` (628-645; 85-97, 535-619): details `[3, 4, 3, 6,
+  5]` (`Math.round(4.5)`); ratings at `LT` of `createdAt`; the sessions
+  holding a `sessionType` (se1 `Relax` `10 mins 5 secs`, se2 `Imagine`
+  `15 mins 0 secs`), each at `LT` only.
+- `uOfK_info.json` (449-458; 99-107): the base `generateParticipantInfo`
+  and `generateFitbitInfo` tables (as stellar's, without its conditions).
+- `uOfK_weekly_ss.json` (groups 2, 1, 1; 139-226): the SS columns. Week 2:
+  shortest `7h 10m` (fs1), longest `7h 45m` (us1), Mon 12-02's goal 420, 2
+  relaxation sessions, stress `Math.round(4.5)` = 5. Week 3: us2's 390.5
+  is `parseInt` to 390, `6h 30m` twice; goal 450; se4; stress 4. The whole
+  window's latest goal (Tue 12-10) has `rewardEarned` `null`, so `-`.
+- `_empty` for each page id but `info` (`seed_uofk_empty`, U101: settings
+  only): `Unknown`, `week` `no condition`, goals `-`, `goalMinutes` -1.
+  `weekly_empty`: group 0, so the `Start Intervention` button (633-637)
+  and three columns. `dailySummary_empty`: the plain seven columns (a root
+  admin is no `mbcAssessor`). `No Food`, `No Fitbit Activity Data` and `No
+  Manual Activity Data`, `No Sleep Data` (four cells), `No Stress Data`
+  and `No Stress Managment Data` (frame's spelling).
+
+`info` has no `_empty` golden: with no user, `generateParticipantInfo`
+throws, a D-12 400 (`test_uofk_page_errors_are_d12s_400`).
+
+Not ported: nothing. `ukPageController.js`, `ukPageData.js` and
+`ukPageView.js` are uOfK's only files, and the pages path reaches all of
+them.

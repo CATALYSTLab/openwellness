@@ -689,6 +689,15 @@ class UOfKPageData(PageData):
             inputs.append({**day_input, "startDate": start, "endDate": end})
         return inputs
 
+    def _fetch_info_page(self) -> None:
+        """``_fetchInfoPage`` (449-458)."""
+        self.fetch_participant()
+        self.fetch_user_settings()
+        self.fetch_conditions()
+        self.fetch_user()
+        self.fetch_coach()
+        self.fetch_fitbit()
+
     def _fetch_daily_summary(self) -> None:
         """``_fetchDailySummary`` (485-503): a row per day of ``datesByDay``, then the parent's reads."""
         summary: list[UOfKPageData] = []
@@ -944,6 +953,11 @@ class UOfKPageView(PageView):
         content.append(self.generate_daily_stress_sessions_table())
         content.append(self.generate_daily_relax_ex_sessions_table())
         self.content = content
+        return self.content
+
+    def _generate_participant_info(self) -> list[Any]:
+        """``_generateParticipantInfo`` (99-107): the base participant and Fitbit tables."""
+        self.content = [self.generate_participant_info(), self.generate_fitbit_info()]
         return self.content
 
     def _titled(self, middle: str) -> str:
