@@ -206,6 +206,11 @@ class WellsPageView(PageView):
         ]
         return self.content
 
+    def _generate_participant_info(self) -> list[Any]:
+        """``_generateParticipantInfo`` (112-121): the base participant and Fitbit tables."""
+        self.content = [self.generate_participant_info(), self.generate_fitbit_info()]
+        return self.content
+
     # ------------------------------------------------------- shared tables
 
     def generate_participant_information_table(

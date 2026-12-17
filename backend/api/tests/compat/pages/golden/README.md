@@ -989,3 +989,11 @@ created 12-04 02:00Z; 3, 2, 4) and sv2 (2019-12-06, created 12-07 03:30Z;
   `appGroup` 0): `Screening` and the `Start Intervention` button first
   (`wellsPageView.js` 211-213; the Randomize branch at 215 tests the same
   condition and is never reached); weeks 2 and 3 with no data.
+- `wells_info.json` (W100, `seed_wells`; rendered through the port, checked
+  by hand): `_generateParticipantInfo` (`wellsPageView.js` 112-121) is the
+  base participant table and the base Fitbit table (no condition table:
+  `generateConditionInfo` is commented out). Participant Info: `W100`, its
+  id, `Chicago` (the user's `location`), `Grace Hopper`, `11/25/2019`
+  (`settings.startDate` in UTC, `L`), the user's `timeCreated`, no Google or
+  device id (`null`), `America/New_York`. Fitbit Details: `True (Google
+  Health)`, `Dec 4th 5:00 AM`, `Google Health`, with `googleHealthLinked`.

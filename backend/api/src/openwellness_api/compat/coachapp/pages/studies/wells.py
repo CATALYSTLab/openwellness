@@ -737,6 +737,15 @@ class WellsPageData(PageData):
         self.fetch_user_foods()
 
 
+    def _fetch_info(self) -> None:
+        """``_fetchInfo`` (881-890)."""
+        self.fetch_participant()
+        self.fetch_user_settings()
+        self.fetch_conditions()
+        self.fetch_user()
+        self.fetch_coach()
+        self.fetch_fitbit()
+
     def _day_inputs(self) -> list[dict[str, Any]]:
         """One input per ``datesByDay`` day: ``Moment(day).startOf('day')`` to ``.endOf('day')``."""
         day_input = self.fetch_inputs()
