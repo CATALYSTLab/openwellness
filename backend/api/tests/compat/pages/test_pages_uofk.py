@@ -643,3 +643,268 @@ def test_uofk_getters_match_frame() -> None:
         got["minsToString"] = [data.mins_to_string(value) for value in _MINS]
         got["convertToDuration"] = [data.convert_to_duration(value) for value in _DURATIONS]
         assert js_json(got) == cases[name], name
+
+
+# --------------------------------------------------------------------------- #
+# The other page ids
+# --------------------------------------------------------------------------- #
+
+DAILY_PAGES = ["dailySummary", "dailyNutrition", "dailyActivity", "dailySleep", "dailyStress"]
+ALL_PAGES = ["weekly", *DAILY_PAGES, "info"]
+# The goldens' variant suffixes: no data, the SS group, an mbcAssessor admin.
+VARIANTS = ("_empty", "_ss", "_assessor")
+
+
+def _query(page_id: str) -> str:
+    return TWO_WEEKS if page_id == "weekly" else WEEK_1
+
+
+def test_one_golden_per_page_id() -> None:
+    from openwellness_api.compat.coachapp.pages import registry
+
+    page_ids = list(registry.PORTED["uOfK"].page_data_cls({}).page_ids)
+    names = {path.stem for path in GOLDEN.glob("uOfK_*.json")}
+    page_goldens = {name for name in names if name[len("uOfK_") :] in page_ids}
+    without_variants = [name for name in names if not name.endswith(VARIANTS) and name != "uOfK_getters"]
+
+    assert page_goldens == {f"uOfK_{page_id}" for page_id in page_ids}
+    assert len(without_variants) == len(page_ids)
+
+
+@pytest.mark.parametrize("page_id", [*DAILY_PAGES, "info"])
+def test_uofk_pages_answer_frames_body(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    bucket, cluster = couch
+    seed_uofk(frame_db, bucket, cluster)
+
+    resp = get_page(client, frame_seed, page_id, f"owner={UOFK_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"uOfK_{page_id}.json")
+
+
+@pytest.mark.parametrize("page_id", ["weekly", "dailySummary"])
+def test_uofk_ss_group_answers_frames_body(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    # ukPageView.js 139-226 and 250-266: the SS (appGroup 1) columns.
+    bucket, cluster = couch
+    seed_uofk(frame_db, bucket, cluster, groups=(2, 1, 1))
+
+    resp = get_page(client, frame_seed, page_id, f"owner={UOFK_PID}&{_query(page_id)}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"uOfK_{page_id}_ss.json")
+
+
+def test_uofk_daily_summary_for_an_mbc_assessor_answers_frames_body(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # ukPageView.js 268-292: neither CV nor SS (Eligible here) and the admin
+    # is in mbcAssessor, so saturated fat is shown.
+    bucket, cluster = couch
+    seed_uofk(frame_db, bucket, cluster, groups=(0, 3, 3))
+    assessor = frame_seed.seed_admin(True, groups={"root": "Root", "mbcAssessor": "MBC Assessor"})
+
+    resp = client.get(
+        f"/api/pages/dailySummary?owner={UOFK_PID}&{WEEK_1}",
+        headers={"Authorization": frame_seed.seed_session(assessor)},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden("uOfK_dailySummary_assessor.json")
+
+
+@pytest.mark.parametrize("page_id", ["weekly", *DAILY_PAGES])
+def test_uofk_pages_with_no_data_answer_frames_empty_body(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+) -> None:
+    _, cluster = couch
+    seed_uofk_empty(frame_db, cluster)
+
+    resp = get_page(client, frame_seed, page_id, f"owner={UOFK_EMPTY_PID}&{_query(page_id)}")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == golden(f"uOfK_{page_id}_empty.json")
+
+
+def test_uofk_daily_summary_day_ends_at_its_last_second(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # Adjacency: each day row is Moment(day).startOf('day') to .endOf('day')
+    # (ukPageData.js 488-490). A food at Tue 12-03 23:59:59 is Tuesday's; one
+    # at Wed 12-04 00:00:00 is Wednesday's.
+    bucket, cluster = couch
+    seed_uofk(frame_db, bucket, cluster)
+    seed_food(bucket, UOFK_PID, "Late", MON_1202 + 2 * DAY - 1, calories=1, fat=1, fvCredit=10)
+    seed_food(bucket, UOFK_PID, "Early", MON_1202 + 2 * DAY, calories=1, fat=1, fvCredit=20)
+
+    resp = get_page(client, frame_seed, "dailySummary", f"owner={UOFK_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    fv = {row["content"][0]: row["content"][1] for row in body[-1]["content"][1:]}
+    expected = {row["content"][0]: row["content"][1] for row in golden("uOfK_dailySummary.json")[-1]["content"][1:]}
+    assert expected["12/3/2019"] == 4  # Oatmeal only
+    assert expected["12/4/2019"] == 0
+    assert fv == {**expected, "12/3/2019": 4 + 10, "12/4/2019": 20}
+
+
+def test_uofk_answers_an_unknown_page_id_with_the_empty_content(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    bucket, cluster = couch
+    seed_uofk(frame_db, bucket, cluster)
+    view_calls, query_calls = len(bucket.calls), len(cluster.calls)
+
+    resp = get_page(client, frame_seed, "participants", f"owner={UOFK_PID}&{WEEK_1}")
+
+    assert resp.status_code == 200
+    assert resp.json() == []
+    assert (len(bucket.calls), len(cluster.calls)) == (view_calls, query_calls)
+
+
+def test_uofk_holds_no_n1ql_constant_and_the_pages_statements_are_distinct() -> None:
+    from openwellness_api.compat.shared import n1ql_explain
+
+    pages = "openwellness_api.compat.coachapp.pages"
+    collected = [(module, name, text) for module, name, text in n1ql_explain.collect() if module.startswith(pages)]
+
+    # Every uOfK read is a base reader; it adds no statement.
+    assert [name for module, name, _ in collected if module == f"{pages}.studies.uofk"] == []
+    texts = [text for _, _, text in collected]
+    assert texts
+    assert len(set(texts)) == len(texts)
+
+
+@pytest.mark.parametrize("page_id", ALL_PAGES)
+def test_uofk_a_failing_user_stress_read_is_d12s_400_with_one_line(
+    page_id: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    bucket, cluster = couch
+    seed_uofk(frame_db, bucket, cluster)
+    original = bucket.view_query
+
+    def failing(design: str, view: str, options: Any) -> Any:
+        if (design, view) == USER_STRESS_VIEW:
+            raise RuntimeError(SECRET)
+        return original(design, view, options)
+
+    bucket.view_query = failing  # type: ignore[method-assign]
+
+    resp = get_page(client, frame_seed, page_id, f"owner={UOFK_PID}&{_query(page_id)}")
+
+    if page_id not in ("weekly", "dailySummary", "dailyStress"):
+        # Only the week rows, the summary's day rows and dailyStress read UserStress.
+        assert resp.status_code == 200
+        assert capture.lines() == []
+        return
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step=page_data error=ReadFailed record={UOFK_ID}"
+    ]
+    assert SECRET not in resp.text
+    for record in capture.records:
+        assert SECRET not in record.getMessage()
+
+
+@pytest.mark.parametrize(
+    ("page_id", "query", "step", "error"),
+    [
+        # Object.prototype names validate, then this[f]() throws TypeError.
+        ("constructor", f"owner={UOFK_PID}&{WEEK_1}", "page_data", "TypeError"),
+        # _validateInputFor (670-681): no owner.
+        ("weekly", f"studyId={UOFK_ID}&{WEEK_1}", "page_data", "PageInputError"),
+        # An owner with no participant: the participant table reads its number.
+        ("weekly", f"studyId={UOFK_ID}&owner={UOFK_OTHER_PID}&{TWO_WEEKS}", "page_view", "TypeError"),
+        ("dailySummary", f"studyId={UOFK_ID}&owner={UOFK_OTHER_PID}&{WEEK_1}", "page_view", "TypeError"),
+        # info for a participant with no user: generateParticipantInfo reads it.
+        ("info", f"studyId={UOFK_ID}&owner={UOFK_EMPTY_PID}&{WEEK_1}", "page_view", "TypeError"),
+    ],
+)
+def test_uofk_page_errors_are_d12s_400(
+    page_id: str,
+    query: str,
+    step: str,
+    error: str,
+    client: TestClient,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    couch: tuple[FakeBucket, FakeCluster],
+    capture: _Capture,
+) -> None:
+    bucket, cluster = couch
+    seed_uofk(frame_db, bucket, cluster)
+    seed_uofk_empty(frame_db, cluster)
+    seed_settings(cluster, UOFK_OTHER_PID)
+
+    resp = get_page(client, frame_seed, page_id, query)
+
+    assert resp.status_code == 400
+    assert resp.content == PAGE_ERROR_BYTES
+    assert capture.lines() == [
+        f"compat_error route=/api/pages/{{pageId}} step={step} error={error} record={UOFK_ID}"
+    ]
+
+
+def test_uofk_page_reads_only_read(
+    client: TestClient, frame_seed: FrameSeed, frame_db: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # R3 is a read batch: every statement a uOfK page issues is a SELECT,
+    # and the Mongo collections are unchanged.
+    bucket, cluster = couch
+    seed_uofk(frame_db, bucket, cluster)
+    headers = {"Authorization": frame_seed.root_session()}
+    before = {name: list(frame_db[name].find()) for name in frame_db.list_collection_names()}
+
+    for page_id in ALL_PAGES:
+        resp = client.get(f"/api/pages/{page_id}?owner={UOFK_PID}&{_query(page_id)}", headers=headers)
+        assert resp.status_code == 200, page_id
+
+    assert cluster.calls
+    assert all(statement.lstrip().upper().startswith("SELECT") for statement, _ in cluster.calls)
+    after = {name: list(frame_db[name].find()) for name in frame_db.list_collection_names()}
+    # The route's auth touches the frame session's lastActive; every other
+    # collection is unchanged.
+    assert {k: v for k, v in after.items() if k != "sessions"} == {k: v for k, v in before.items() if k != "sessions"}
+
+
+def test_add_minutes_follows_moments_add() -> None:
+    # ukPageView.js 518: Moment(startTime).add(timeInBed, 'minutes'), moment 2.30.
+    from openwellness_api.compat.coachapp.pages.moment import format_moment, from_value
+    from openwellness_api.compat.coachapp.pages.studies.uofk import _add_minutes
+    from openwellness_api.compat.shared.joi import MISSING
+
+    start = from_value("2019-12-04T23:10:00.000")
+    assert start is not None
+
+    def shown(minutes: Any) -> str:
+        return format_moment(_add_minutes(start, minutes), "YYYY-MM-DD hh:mm:ss a")
+
+    assert shown(480) == "2019-12-05 07:10:00 am"
+    assert shown("30") == "2019-12-04 11:40:00 pm"
+    assert shown(1.5) == "2019-12-04 11:11:30 pm"
+    # undefined, null and NaN add nothing; an infinite value is an invalid date.
+    for nothing in (MISSING, None, "x", float("nan")):
+        assert _add_minutes(start, nothing) == start
+    assert _add_minutes(start, float("inf")) is None
+    assert _add_minutes(None, 5) is None
