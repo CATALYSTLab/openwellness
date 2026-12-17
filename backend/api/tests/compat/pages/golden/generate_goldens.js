@@ -834,6 +834,95 @@ async function main () {
     ukGetters[name] = got
   }
   write('uOfK_getters.json', ukGetters)
+
+  // 10. D-26 overflow (11-22): fitForTreatment. pages() for its controller
+  //     and the Moment-free fitForTreatmentPageData getters over fixed
+  //     fetched objects. Conditions are raw rows ({spring: body, id}),
+  //     newest first, as Condition.fetchForParticipant returns them. No case
+  //     sets settings, so calculatedweek returns "error" before any Moment;
+  //     averageDailySteps and combinedSteps call Moment only per activity,
+  //     so no case has one. todaysSteps, daysGoalMet and the other
+  //     calculatedweek branch call Moment and are derived by hand.
+  const FFTPageController = require(path.join(pagesDir, 'fitForTreatment', 'fitForTreatmentPageController.js'))
+  const FFTPageData = require(path.join(pagesDir, 'fitForTreatment', 'fitForTreatmentPageData.js'))
+  write('pages_links_fitForTreatment.json', new FFTPageController(studyId).pages())
+
+  const fftCases = {
+    empty: { conditions: [], fitbitRecords: [], activities: [], goals: {}, surveyResults: {} },
+    full: {
+      conditions: [
+        { spring: { appGroup: 0, coaching: false, hasEmr: true, hasPartner: false }, id: 'c2' },
+        { spring: { appGroup: 1, coaching: true, hasEmr: 0, hasPartner: 'yes' }, id: 'c1' }
+      ],
+      participant: { isDropped: true },
+      user: { location: 'Lexington' },
+      fitbitRecords: [
+        { fitbitDate: '2019-12-02', steps: 5200, fairlyActiveMinutes: 10, veryActiveMinutes: 5 },
+        { fitbitDate: '2019-12-03', steps: 4999, fairlyActiveMinutes: 0, veryActiveMinutes: 0 },
+        { fitbitDate: '2019-12-02', steps: 300, fairlyActiveMinutes: 1, veryActiveMinutes: 0 }
+      ],
+      activities: [],
+      goals: { [day]: { steps: 5000, activity: '30' } },
+      surveyResults: {
+        [day]: { symptomRating: 2, goalWasMet: true, goalType: 2, calculatedSteps: 4800 },
+        '2019-12-05': { symptomRating: 5, goalWasMet: false, goalType: 1, calculatedSteps: 5500 }
+      }
+    },
+    odd: {
+      conditions: [{ wave: 7, spring: null }],
+      participant: null,
+      user: null,
+      fitbitRecords: [{ fitbitDate: '2019-12-02', steps: '7' }, { fitbitDate: '2019-12-03', steps: null }],
+      activities: [],
+      goals: { [day]: { steps: 0 } },
+      surveyResults: { [day]: { symptomRating: 1, goalWasMet: '', goalType: 4, calculatedSteps: 0 } }
+    },
+    springless: {
+      conditions: [{ id: 'c3' }],
+      participant: {},
+      user: {},
+      fitbitRecords: [{ fitbitDate: '2019-12-04', steps: 5000 }],
+      activities: [],
+      goals: {},
+      surveyResults: {}
+    },
+    falsy: {
+      conditions: [{ spring: { appGroup: 0, coaching: 0, hasEmr: '', hasPartner: null } }],
+      fitbitRecords: [],
+      activities: [],
+      goals: {},
+      surveyResults: {}
+    }
+  }
+  const fftDays = [day, '2019-12-04', '2019-12-05', '2019-12-09']
+  const fftGetters = {}
+  for (const [name, fetched] of Object.entries(fftCases)) {
+    const d = new FFTPageData({})
+    delete d.settings
+    Object.assign(d, fetched)
+    fftGetters[name] = {
+      isInactive: attempt(() => d.isInactive),
+      location: show(attempt(() => d.location)),
+      wave: attempt(() => d.wave),
+      percentGoalComplete: attempt(() => d.percentGoalComplete),
+      latestCondition: show(attempt(() => d.latestCondition)),
+      condition: ['appGroup', 'hasEmr', 'coaching', 'hasPartner', 'other'].map((t) => attempt(() => d.condition(t))),
+      twentyoneDayAvgSteps: attempt(() => d.twentyoneDayAvgSteps),
+      twentyoneDayProportion: attempt(() => d.twentyoneDayProportion),
+      fitbitStepsOnDay: attempt(() => d.fitbitStepsOnDay),
+      isSelfSelected: fftDays.map((x) => attempt(() => d.isSelfSelected(x))),
+      stepsBasedOn: fftDays.map((x) => attempt(() => d.stepsBasedOn(x))),
+      stepsGoalOn: fftDays.map((x) => attempt(() => d.stepsGoalOn(x))),
+      symptomRatingOn: fftDays.map((x) => attempt(() => d.symptomRatingOn(x))),
+      goalTypeOn: fftDays.map((x) => show(attempt(() => d.goalTypeOn(x)))),
+      numSurveys: attempt(() => d.numSurveys),
+      averageSymptomRating: attempt(() => d.averageSymptomRating),
+      averageDailySteps: attempt(() => d.averageDailySteps),
+      combinedSteps: attempt(() => d.combinedSteps),
+      calculatedweek: attempt(() => d.calculatedweek(1574661600))
+    }
+  }
+  write('fitForTreatment_getters.json', fftGetters)
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })
