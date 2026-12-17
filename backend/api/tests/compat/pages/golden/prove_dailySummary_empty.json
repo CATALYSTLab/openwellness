@@ -1,0 +1,417 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Condition",
+          "Call?"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "P101",
+          "Unknown",
+          "ERROR"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000a003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000a003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week no condition - Day by Day Nutrition Summary",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Weight",
+          "Calories",
+          "Fat",
+          "Protein"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/2/2019",
+          "0 lbs",
+          0,
+          "0 g",
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/3/2019",
+          "0 lbs",
+          0,
+          "0 g",
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/4/2019",
+          "0 lbs",
+          0,
+          "0 g",
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/5/2019",
+          "0 lbs",
+          0,
+          "0 g",
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/6/2019",
+          "0 lbs",
+          0,
+          "0 g",
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/7/2019",
+          "0 lbs",
+          0,
+          "0 g",
+          "0 g"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/8/2019",
+          "0 lbs",
+          0,
+          "0 g",
+          "0 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week no condition - Day by Day Activity Summary",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Number of Sessions",
+          "Minutes @ Low",
+          "Minutes @ High",
+          "Logged Minutes",
+          "Steps"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/2/2019",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/3/2019",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/4/2019",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/5/2019",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/6/2019",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/7/2019",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/8/2019",
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  [
+    {
+      "type": "Chart",
+      "title": "24 Hour Actigraph",
+      "content": [
+        {
+          "type": "ChartSubtitle",
+          "title": "12/2/2019"
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            0
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            0
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    },
+    {
+      "type": "Chart",
+      "title": "24 Hour Actigraph",
+      "content": [
+        {
+          "type": "ChartSubtitle",
+          "title": "12/3/2019"
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            0
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            0
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    },
+    {
+      "type": "Chart",
+      "title": "24 Hour Actigraph",
+      "content": [
+        {
+          "type": "ChartSubtitle",
+          "title": "12/4/2019"
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            0
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            0
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    },
+    {
+      "type": "Chart",
+      "title": "24 Hour Actigraph",
+      "content": [
+        {
+          "type": "ChartSubtitle",
+          "title": "12/5/2019"
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            0
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            0
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    },
+    {
+      "type": "Chart",
+      "title": "24 Hour Actigraph",
+      "content": [
+        {
+          "type": "ChartSubtitle",
+          "title": "12/6/2019"
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            0
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            0
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    },
+    {
+      "type": "Chart",
+      "title": "24 Hour Actigraph",
+      "content": [
+        {
+          "type": "ChartSubtitle",
+          "title": "12/7/2019"
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            0
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            0
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    },
+    {
+      "type": "Chart",
+      "title": "24 Hour Actigraph",
+      "content": [
+        {
+          "type": "ChartSubtitle",
+          "title": "12/8/2019"
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            0
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            0
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    }
+  ]
+]

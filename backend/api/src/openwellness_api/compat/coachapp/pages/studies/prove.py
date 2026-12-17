@@ -43,17 +43,48 @@ from typing import Any, ClassVar, Final
 from ....shared.deps import CompatDeps
 from ....shared.joi import MISSING
 from ...summary import js_add
-from ..components import Button, Table, TableHeader, TableRow, js_truthy
+from ..components import (
+    Button,
+    Chart,
+    ChartData,
+    ChartGoalLine,
+    ChartSubtitle,
+    Table,
+    TableHeader,
+    TableRow,
+    js_truthy,
+)
 from ..controller import PageController
 from ..couch import ReadFailed, js_string_key, keyspace_of, require_docs, view_rows
 from ..ftmb import _top_level_properties as top_level_properties
 from ..ftmb import js_ge
 from ..link import Link
 from ..model_views import model_object
-from ..moment import add_days, end_of_day, end_of_isoweek, format_moment, from_value, js_to_number, start_of_isoweek
-from ..page_data import JsObject, PageData, js_prop
+from ..moment import (
+    add_days,
+    end_of_day,
+    end_of_isoweek,
+    format_moment,
+    from_unix,
+    from_value,
+    js_to_number,
+    start_of_day,
+    start_of_isoweek,
+)
+from ..page_data import JsObject, PageData, js_parse_int, js_prop
 from ..page_view import PageView
-from . import PageInputError, call_page_method, js_list, js_strict_eq, moment_input, page_method
+from . import (
+    PageInputError,
+    call_page_method,
+    daily_controls,
+    js_div,
+    js_list,
+    js_strict_eq,
+    js_sub,
+    moment_input,
+    page_method,
+    sum_field,
+)
 
 __all__ = [
     "PROVE_KEY",
@@ -71,6 +102,11 @@ PROVE_KEY: Final = "prove"
 SESSION_SURVEY_VIEW: Final = ("surveyResult", "byOwnerAndConfirmedEndAndMinutesAndCreatedAt")
 # paSessionSurvey.js 31-32: the last two key parts' upper bound.
 _KEY_MAX: Final = 99999999999999
+
+# paPageView.js 510-525: DailyControl.types, in orderedTypes order.
+_SUMMARY: Final = "Summary"
+_NUTRITION: Final = "Nutrition"
+_ACTIVITY: Final = "Activity"
 
 # paPageData.js 44-57: appGroup -> condition label.
 _CONDITIONS: Final[tuple[tuple[int, str], ...]] = (
@@ -220,6 +256,11 @@ class ProvePageData(PageData):
     # ----------------------------------------------------------------- getters
 
     @property
+    def calories(self) -> int | float:
+        """``calories`` (32-38): ``parseInt`` of the foods' calorie sum."""
+        return js_parse_int(sum_field(self.field("foods"), "calories"))
+
+    @property
     def condition(self) -> str:
         """``condition`` (44-57): the latest condition's ``appGroup`` label, else ``'Unknown'``."""
         latest = self.latest_condition
@@ -229,6 +270,32 @@ class ProvePageData(PageData):
                 if js_strict_eq(group, value):
                     return label
         return "Unknown"
+
+    @property
+    def fat(self) -> int | float:
+        """``fat`` (63-69)."""
+        return js_parse_int(sum_field(self.field("foods"), "fat"))
+
+    @property
+    def formatted_start_date(self) -> str:
+        """``formattedStartDate`` (75-77): ``startDate.format('M/D/YYYY')``."""
+        return format_moment(self._moment("start_date"), "M/D/YYYY")
+
+    def _goal_intensity(self, name: str) -> int | float:
+        goal = self.latest_goal
+        if js_truthy(goal):
+            return js_parse_int(js_prop(goal, name))
+        return 0
+
+    @property
+    def goal_high_intensity(self) -> int | float:
+        """``goalHighIntensity`` (83-89): ``parseInt`` of the latest goal's ``highIntensity``, else 0."""
+        return self._goal_intensity("highIntensity")
+
+    @property
+    def goal_low_intensity(self) -> int | float:
+        """``goalLowIntensity`` (95-101): ``parseInt`` of the latest goal's ``lowIntensity``, else 0."""
+        return self._goal_intensity("lowIntensity")
 
     @property
     def group(self) -> Any:
@@ -277,6 +344,16 @@ class ProvePageData(PageData):
         return total
 
     @property
+    def num_sessions(self) -> Any:
+        """``numSessions`` (152-154): ``surveys.length``."""
+        return js_prop(self._surveys(), "length")
+
+    @property
+    def protein(self) -> int | float:
+        """``protein`` (160-166)."""
+        return js_parse_int(sum_field(self.field("foods"), "protein"))
+
+    @property
     def should_call(self) -> str:
         """``shouldCall`` (174-188): the last DailyState's flags, ``'ERROR'`` with none."""
         states = js_list(self.field("daily_states"))
@@ -303,6 +380,20 @@ class ProvePageData(PageData):
         return total
 
     @property
+    def total_confirmed_steps(self) -> Any:
+        """``totalConfirmedSteps`` (211-214): the surveys' ``steps || 0`` (no guard: unfetched throws)."""
+        total: Any = 0
+        for survey in js_list(self._surveys()):
+            steps = js_prop(survey, "steps")
+            total = js_add(total, steps if js_truthy(steps) else 0)
+        return total
+
+    @property
+    def total_minutes(self) -> Any:
+        """``totalMinutes`` (220-222): the number of Actigraph records."""
+        return js_prop(self.field("a_records"), "length")
+
+    @property
     def total_steps(self) -> Any:
         """``totalSteps`` (228-231): the Actigraph records' ``steps || 0`` (overrides the base's)."""
         total: Any = 0
@@ -310,6 +401,39 @@ class ProvePageData(PageData):
             steps = js_prop(record, "steps")
             total = js_add(total, steps if js_truthy(steps) else 0)
         return total
+
+    @property
+    def wave(self) -> Any:
+        """``wave`` (233-239): the latest condition's ``wave``, else -1."""
+        latest = self.latest_condition
+        if js_truthy(latest):
+            return js_prop(latest, "wave")
+        return -1
+
+    def _last_weight(self) -> Any:
+        """``this.weights.slice(-1)[0]``."""
+        weights = self.field("weights")
+        if not isinstance(weights, list):
+            raise TypeError("this.weights.slice is not a function")
+        return weights[-1] if weights else MISSING
+
+    @property
+    def weight(self) -> Any:
+        """``weight`` (245-251): the last weight's ``weight``, else 0."""
+        last = self._last_weight()
+        if js_truthy(last):
+            return js_prop(last, "weight")
+        return 0.0
+
+    @property
+    def weight_type(self) -> str:
+        """``weightType`` (257-267): `` (Aria)`` for a FitbitWeight, `` (Manual)`` for any other, ``''`` with none."""
+        last = self._last_weight()
+        if js_truthy(last):
+            if js_strict_eq(js_prop(last, "type"), "FitbitWeight"):
+                return " (Aria)"
+            return " (Manual)"
+        return ""
 
     @property
     def weight_delta(self) -> Any:
@@ -382,6 +506,46 @@ class ProvePageData(PageData):
         self.fetch_conditions()
         self.fetch_daily_states()
 
+    def _day_inputs(self) -> list[dict[str, Any]]:
+        """One input per ``datesByDay`` day: ``Moment(day).startOf('day')`` to ``.endOf('day')``."""
+        day_input = self.fetch_inputs()
+        inputs: list[dict[str, Any]] = []
+        for day in self.dates_by_day:
+            moment = from_value(day)
+            start = None if moment is None else start_of_day(moment)
+            end = None if moment is None else end_of_day(moment)
+            inputs.append({**day_input, "startDate": start, "endDate": end})
+        return inputs
+
+    def _fetch_daily_summary(self) -> None:
+        """``_fetchDailySummary`` (387-410): a nutrition and an activity row per day, then the parent's reads."""
+        nutrition: list[ProvePageData] = []
+        activity: list[ProvePageData] = []
+        for day_input in self._day_inputs():
+            nutrition_row = type(self)(day_input)
+            nutrition.append(nutrition_row)
+            nutrition_row._fetch_daily_summary_nutrition_row()
+            activity_row = type(self)(day_input)
+            activity.append(activity_row)
+            activity_row._fetch_daily_summary_activity_row()
+        self.data_by_id["dailyNutrition"] = nutrition
+        self.data_by_id["dailyActivity"] = activity
+        self.fetch_user_settings()
+        self.fetch_participant()
+        self.fetch_conditions()
+        self.fetch_goals()
+        self.fetch_daily_states()
+
+    def _fetch_daily_summary_activity_row(self) -> None:
+        """``_fetchDailySummaryActivityRow`` (452-457)."""
+        self.fetch_actigraph_records()
+        self.fetch_session_surveys()
+
+    def _fetch_daily_summary_nutrition_row(self) -> None:
+        """``_fetchDailySummaryNutritionRow`` (463-468)."""
+        self.fetch_weights()
+        self.fetch_user_foods()
+
     def _fetch_week_row(self) -> None:
         """``_fetchWeekRow`` (488-497)."""
         self.fetch_user_settings()
@@ -422,6 +586,102 @@ class ProvePageView(PageView):
             self.generate_weekly_information_table(),
         ]
         return self.content
+
+    def _generate_daily_summary(self) -> list[Any]:
+        """``_generateDailySummary`` (58-70).
+
+        ``[].concat([table], tabs, [nutrition, activity, charts])``: the
+        charts stay one nested array, as ``concat`` flattens one level.
+        """
+        content: list[Any] = [self.generate_participant_information_table(False, False)]
+        content.extend(self.generate_tabbed_controls(_SUMMARY))
+        content.extend(
+            [
+                self.generate_daily_summary_nutrition_table(),
+                self.generate_daily_summary_activity_table(),
+                self.generate_daily_summary_charts(),
+            ]
+        )
+        self.content = content
+        return self.content
+
+    def generate_chart_data_from(self, a_records: Any) -> list[ChartData]:
+        """``generateChartDataFrom`` (114-123): a point per record at its local time, intensity or -1.
+
+        ``fetchLocalTimeString()`` (``actigraphRecord.js`` 107-109) is
+        ``new Moment(this.timestampSubjectTZ).format('hh:mm a')``.
+        """
+        content: list[ChartData] = []
+        for record in js_list(a_records):
+            title = format_moment(from_value(js_prop(record, "timestampSubjectTZ")), "hh:mm a")
+            intensity = js_prop(record, "intensity")
+            content.append(ChartData(title, [title, intensity if js_truthy(intensity) else -1]))
+        return content
+
+    def generate_daily_summary_activity_table(self) -> dict[str, Any]:
+        """``generateDailySummaryActivityTable`` (316-341): one row per day."""
+        rows: list[Any] = [
+            TableHeader(
+                ["Date", "Number of Sessions", "Minutes @ Low", "Minutes @ High", "Logged Minutes", "Steps"]
+            )
+        ]
+        for datum in self.data.data_by_id["dailyActivity"]:
+            rows.append(
+                TableRow(
+                    [
+                        datum.formatted_start_date,
+                        datum.num_sessions,
+                        datum.low_intensity_minutes,
+                        datum.high_intensity_minutes,
+                        datum.total_confirmed_minutes,
+                        datum.total_confirmed_steps,
+                    ]
+                )
+            )
+        title = js_add(js_add("Week ", self.data.week), " - Day by Day Activity Summary")
+        return Table(title, rows).generate_displayed()
+
+    def generate_daily_summary_charts(self) -> list[dict[str, Any]]:
+        """``generateDailySummaryCharts`` (347-354): a chart per day."""
+        return [self.generate_daily_summary_chart_for(datum) for datum in self.data.data_by_id["dailyActivity"]]
+
+    def generate_daily_summary_chart_for(self, datum: ProvePageData) -> dict[str, Any]:
+        """``generateDailySummaryChartFor`` (361-370): the day's Actigraph, the parent's goal lines."""
+        content: list[Any] = [
+            ChartSubtitle(datum.formatted_start_date),
+            ChartGoalLine("High", [self.data.goal_high_intensity]),
+            ChartGoalLine("Low", [self.data.goal_low_intensity]),
+        ]
+        content.extend(self.generate_chart_data_from(datum.field("a_records")))
+        return Chart("24 Hour Actigraph", content, Chart.types["actigraph"]).generate_displayed()
+
+    def generate_daily_summary_nutrition_table(self) -> dict[str, Any]:
+        """``generateDailySummaryNutritionTable`` (376-400): one row per day."""
+        rows: list[Any] = [TableHeader(["Date", "Weight", "Calories", "Fat", "Protein"])]
+        for datum in self.data.data_by_id["dailyNutrition"]:
+            rows.append(
+                TableRow(
+                    [
+                        datum.formatted_start_date,
+                        js_add(js_add(datum.weight, " lbs"), datum.weight_type),
+                        datum.calories,
+                        js_add(datum.fat, " g"),
+                        js_add(datum.protein, " g"),
+                    ]
+                )
+            )
+        title = js_add(js_add("Week ", self.data.week), " - Day by Day Nutrition Summary")
+        return Table(title, rows).generate_displayed()
+
+    def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
+        """``generateTabbedControls`` (442-445) over prove's ``DailyControl`` (503-573)."""
+        data = self.data
+        tabs = (
+            (_SUMMARY, data.daily_summary_page_id),
+            (_NUTRITION, data.daily_nutrition_page_id),
+            (_ACTIVITY, data.daily_activity_page_id),
+        )
+        return daily_controls(data, current, tabs)
 
     def generate_add_goal_button(self) -> Button:
         """``generateAddGoalButton`` (98-107): reads the participant's ``studyId`` and ``couchId``, links ``goals/add``."""
