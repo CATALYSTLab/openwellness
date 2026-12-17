@@ -63,6 +63,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Final
 
+from ...summary import js_add
 from ..components import Button, Table, TableHeader, TableRow, js_truthy
 from ..controller import PageController
 from ..link import Link
@@ -235,6 +236,19 @@ class SmarterPageView(StellarPageView):
         for datum in self.data.data_by_id["weekly"]:
             rows.append(self.generate_week_row_from(datum))
         return Table("Weekly Breakdown", rows).generate_displayed()
+
+    def _week_label(self) -> Any:
+        """smarter's nutrition and weight titles print ``data.calculateWeekNumber()`` (380, 424, 462, 498)."""
+        return self.data.calculate_week_number()
+
+    def generate_daily_nutrition_details_table(self) -> dict[str, Any]:
+        """``generateDailyNutritionDetailsTable`` (369-382): stellar's without the Protein Goal."""
+        data = self.data
+        rows: list[Any] = [
+            TableHeader(["Cal Goal", "Fat Goal"]),
+            TableRow([js_add(data.goal_calories, " cals"), js_add(data.goal_fat, " g")]),
+        ]
+        return Table(self._details_title(), rows).generate_displayed()
 
     def generate_tabbed_controls(self, current: str) -> list[dict[str, Any]]:
         """``generateTabbedControls`` (530-533) over smarter's ``DailyControl`` (549-619)."""
