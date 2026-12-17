@@ -50,6 +50,10 @@ A participants row (``_fetchParticipants``, 282-297) is built from ``{}``
 plus the dates and owner, so frame's row has no ``cbAdmin``; none of the
 row's reads uses it. Here the row carries the parent's ``cb_admin``, which
 the ported readers take as their dependencies.
+
+Rows are built as ``type(self)``, so a subclass's rows run its getters:
+smarter (:mod:`.smarter`, 11-24) is frame's copy of stellar and subclasses
+these classes.
 """
 
 from __future__ import annotations
@@ -462,7 +466,7 @@ class StellarPageData(PageData):
             "endDate": end_of_isoweek(now),
         }
         for participant in js_list(js_prop(self.participants_page, "data")):
-            row = StellarPageData({**row_input, "owner": js_prop(participant, "couchId")})
+            row = type(self)({**row_input, "owner": js_prop(participant, "couchId")})
             row.participant = participant
             self.participant_data.append(row)
         for row in self.participant_data:
@@ -489,7 +493,7 @@ class StellarPageData(PageData):
         current = start
         while current is not None and end is not None and current < end:
             week_input = {**week_input, "startDate": current, "endDate": end_of_isoweek(current)}
-            row = StellarPageData(week_input)
+            row = type(self)(week_input)
             row.settings = self.field("settings")
             weekly.append(row)
             row._fetch_week_row()
@@ -536,7 +540,7 @@ class StellarPageData(PageData):
         """``_fetchDailySummary`` (381-401): a row per day."""
         summary: list[StellarPageData] = []
         for day_input in self._day_inputs():
-            row = StellarPageData(day_input)
+            row = type(self)(day_input)
             summary.append(row)
             row._fetch_daily_summary_row()
         self.data_by_id["dailySummary"] = summary
@@ -573,7 +577,7 @@ class StellarPageData(PageData):
         self.fetch_activities()
         chart: list[StellarPageData] = []
         for day_input in self._day_inputs():
-            datum = StellarPageData(day_input)
+            datum = type(self)(day_input)
             chart.append(datum)
             datum._fetch_daily_activity_charts_data()
         self.data_by_id["dailyActivityChart"] = chart
@@ -598,7 +602,7 @@ class StellarPageData(PageData):
         self.fetch_weights()
         chart: list[StellarPageData] = []
         for day_input in self._day_inputs():
-            datum = StellarPageData(day_input)
+            datum = type(self)(day_input)
             chart.append(datum)
             datum._fetch_daily_nutrition_charts_daily_data()
         self.data_by_id["dailyNutritionChart"] = chart
@@ -916,10 +920,17 @@ class StellarPageView(PageView):
                     )
         return Table(self._week_title(" Activity Details ("), rows).generate_displayed()
 
+    def _week_label(self) -> Any:
+        """The week stellar's nutrition and weight titles print: ``data.week``, the first condition's.
+
+        smarter's copy prints ``data.calculateWeekNumber()`` there instead.
+        """
+        return self.data.week
+
     def _details_title(self) -> Any:
         """``Week ${data.week} Details (${data.dateRange()})``: ``week`` is the first condition's."""
         data = self.data
-        return js_add(js_add(js_add(js_add("Week ", data.week), " Details ("), data.date_range()), ")")
+        return js_add(js_add(js_add(js_add("Week ", self._week_label()), " Details ("), data.date_range()), ")")
 
     def _in_participant_zone(self, seconds: Any) -> Any:
         """``Moment.unix(seconds).tz(participant.tz)`` when ``tz`` is truthy, else ``Moment.unix(seconds)``."""
@@ -965,7 +976,7 @@ class StellarPageView(PageView):
                         ]
                     )
                 )
-        title = js_add(js_add("Week ", data.week), " Meals by Day")
+        title = js_add(js_add("Week ", self._week_label()), " Meals by Day")
         return Table(title, rows).generate_displayed()
 
     def generate_daily_weight_details_table(self) -> dict[str, Any]:
@@ -1004,7 +1015,8 @@ class StellarPageView(PageView):
                     )
                 )
         title = js_add(
-            js_add(js_add(js_add("Week ", data.week), " Weights Logged - "), len(weights)), " weights logged this week"
+            js_add(js_add(js_add("Week ", self._week_label()), " Weights Logged - "), len(weights)),
+            " weights logged this week",
         )
         return Table(title, rows).generate_displayed()
 
