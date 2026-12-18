@@ -18,6 +18,8 @@ frame's ``meta().id NOT LIKE "_sync:rev%"`` is applied to the rows, not in the
 statements, which keeps ``#primary`` out of their plans
 (:mod:`...shared.sync_rev`); a ``{keyspace}.*`` statement selects the key as
 ``_ow_doc_id`` for that, and the rows returned do not hold it.
+``Session.fetch`` and ``SurveyResult.query`` have no such filter in frame, so
+:func:`sessions_between` and :func:`survey_results_between` return every row.
 
 Statements and reads:
 
