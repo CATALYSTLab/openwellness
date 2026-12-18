@@ -50,7 +50,7 @@ What every study PageData and PageView does the same way lives here:
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
@@ -161,7 +161,7 @@ def ms_to_seconds(moment: datetime | None) -> int | float:
 def moment_input(value: Any, deps: Any = MISSING) -> datetime | None:
     """``Moment(value)``: ``undefined`` is now (the route's ``deps.clock``), else :func:`..moment.from_value`."""
     if value is MISSING:
-        clock = getattr(deps, "clock", None)
+        clock: Callable[[], datetime] | None = getattr(deps, "clock", None)
         now = clock() if callable(clock) else datetime.now(frame_zone())
         return now.astimezone(frame_zone())
     return from_value(value)
