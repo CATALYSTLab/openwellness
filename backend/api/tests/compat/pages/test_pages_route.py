@@ -14,11 +14,14 @@ the base PageView's ``generateContent`` returns its empty ``content``
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import pytest
 from bson import ObjectId
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pymongo.errors import ServerSelectionTimeoutError
 
 from tests.compat.conftest import FrameSeed
 from tests.compat.pages.conftest import seed_participant
@@ -166,6 +169,46 @@ def test_an_owner_participant_without_a_study_is_hapis_500(
 
     assert resp.status_code == 500
     assert resp.json() == INTERNAL
+
+
+def test_a_failed_participant_read_is_hapis_500_and_one_line(
+    compat_app: FastAPI,
+    frame_seed: FrameSeed,
+    frame_db: Any,
+    pages_study: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # The pre's findById rejects (Mongo timed out or unreachable): hapi's 500.
+    secret = "mongo.internal:27017 timed out"
+
+    class Participants:
+        def find_one(self, *_args: Any, **_kwargs: Any) -> Any:
+            raise ServerSelectionTimeoutError(secret)
+
+    class Db:
+        def __getitem__(self, name: str) -> Any:
+            return Participants() if name == "participants" else frame_db[name]
+
+    deps = compat_app.state.compat_deps
+    compat_app.state.compat_deps = dataclasses.replace(deps, db=Db())
+    client = TestClient(compat_app, raise_server_exceptions=False)
+
+    with caplog.at_level("ERROR", logger="openwellness_api.compat"):
+        resp = _get(
+            client,
+            f"/api/pages/info?owner={ObjectId()}&studyId={pages_study}",
+            frame_seed.root_session(),
+        )
+
+    assert resp.status_code == 500
+    assert resp.headers["content-type"] == JSON_UTF8
+    assert resp.json() == INTERNAL
+    lines = [r.getMessage() for r in caplog.records if r.name == "openwellness_api.compat"]
+    assert lines == [
+        "compat_error route=/api/pages/{pageId} step=participant "
+        "error=ServerSelectionTimeoutError record=-"
+    ]
+    assert secret not in caplog.text
 
 
 @pytest.mark.parametrize(

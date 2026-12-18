@@ -168,7 +168,10 @@ def _participant(deps: CompatDeps, owner: Any) -> dict[str, Any] | None:
         oid = mongoose_object_id(owner)
     except InvalidId as exc:
         raise _Internal("participant", exc) from None
-    found: dict[str, Any] | None = deps.db["participants"].find_one({"_id": oid})
+    try:
+        found: dict[str, Any] | None = deps.db["participants"].find_one({"_id": oid})
+    except Exception as exc:
+        raise _Internal("participant", exc) from exc
     return found
 
 
