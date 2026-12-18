@@ -247,7 +247,7 @@ class FakeCluster:
         """Kind missing or null, ``surveyDate`` between the dates; body, ``id`` and ``_rev``."""
         found = [
             item
-            for item in self._typed("SurveyResult", params["owner"])
+            for item in self._typed("SurveyResult", params["owner"], not_sync_rev=False)
             if _in_range(item[1].get("surveyDate"), params["start"], params["end"])
             and item[1].get("kind") is None
         ]

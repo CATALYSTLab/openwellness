@@ -826,6 +826,22 @@ def test_fetch_survey_results_keys_rows_by_date_and_a_later_row_wins(
     }
 
 
+def test_fetch_survey_results_keeps_a_revision_copy_as_frame_does(
+    deps: Any, couch: tuple[FakeBucket, FakeCluster]
+) -> None:
+    # SurveyResult.query has no ``meta().id NOT LIKE "_sync:rev%"`` (surveyResult.js 113-135).
+    _, cluster = couch
+    _survey(cluster, "sr-1", OWNER, "2019-12-03", 10)
+    _survey(cluster, "_sync:rev:sr-1:34:1-abc", OWNER, "2019-12-04", 10)
+
+    got = _data(deps).fetch_survey_results()
+
+    assert {day: row["id"] for day, row in got.items()} == {
+        "2019-12-03": "sr-1",
+        "2019-12-04": "_sync:rev:sr-1:34:1-abc",
+    }
+
+
 def test_fetch_survey_results_bounds_are_inclusive(deps: Any, couch: tuple[FakeBucket, FakeCluster]) -> None:
     _, cluster = couch
     _survey(cluster, "first", OWNER, "2019-12-02", 1)
