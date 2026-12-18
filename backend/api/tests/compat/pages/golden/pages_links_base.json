@@ -1,0 +1,14 @@
+{
+  "_links": {
+    "self": {
+      "href": "/api/studies/{studyId}/pages"
+    },
+    "curies": [
+      {
+        "name": "default",
+        "href": "",
+        "templated": true
+      }
+    ]
+  }
+}

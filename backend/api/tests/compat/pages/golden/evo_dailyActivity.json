@@ -1,0 +1,91 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Condition"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "E100",
+          "App 1"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000e001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000e001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000e001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Manual Activity Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Type",
+          "MVPA Mins",
+          "MVPA Type"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Wed, Dec 4, 2019 7:00 AM",
+          "Walking",
+          30,
+          "Manual"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Sat, Dec 7, 2019 10:00 AM",
+          "Yoga",
+          15,
+          "Manual"
+        ]
+      }
+    ]
+  }
+]

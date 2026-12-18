@@ -1,0 +1,85 @@
+[
+  {
+    "type": "Table",
+    "title": "Select Participant",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Week",
+          "Inactive?",
+          "Todays Steps",
+          "21 Day Avg. Steps",
+          "21 Day Proportion Over 5000",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "T200",
+          "Lovelace, Ada",
+          4,
+          "No",
+          7500,
+          "842.86",
+          "2 of 21 : 0.10%",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee0000000000e004/goals/list",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "T201",
+          "Unknown",
+          1,
+          "Yes",
+          "-",
+          0,
+          "0 of 21 : 0.00%",
+          "No Fitbit credentials"
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee0000000000e005/goals/list",
+            "types": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Paging",
+    "content": {
+      "total": 1,
+      "current": 1,
+      "prev": 0,
+      "hasPrev": false,
+      "next": 2,
+      "hasNext": false
+    },
+    "pagingType": "Pages"
+  },
+  {
+    "type": "Paging",
+    "content": {
+      "limit": 20,
+      "begin": 1,
+      "end": 2,
+      "total": 2
+    },
+    "pagingType": "Items"
+  }
+]

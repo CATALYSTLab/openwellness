@@ -1,0 +1,87 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Info",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Participant Id",
+          "Location",
+          "Assigned Coach",
+          "Start Date",
+          "Time Created",
+          "Google Id",
+          "Device Id",
+          "Participant Timezone"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "O100",
+          "5dd0c0ffee0000000000c001",
+          "Skokie",
+          "Ada Lovelace",
+          "11/25/2019",
+          "2019-11-20T15:00:00.000Z",
+          null,
+          null,
+          "None"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Participant Conditions",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Buddy",
+          "Buddy id",
+          "eCoach",
+          "eCoach id",
+          "Mind",
+          "PAMind"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "True",
+          "pg-o-buddy",
+          "True",
+          "pg-o-ecoach",
+          "False",
+          "True"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is valid: ",
+          "Data Received",
+          "Provider"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "True (Google Health)",
+          "Dec 4th 5:00 AM",
+          "Google Health"
+        ]
+      }
+    ],
+    "googleHealthLinked": true
+  }
+]

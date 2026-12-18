@@ -1,0 +1,90 @@
+{
+  "empty": {
+    "totalcalories": 0,
+    "totalfat": 0,
+    "totalProtein": 0,
+    "totalsatfat": 0,
+    "weight": 0,
+    "weightDelta": "NaN",
+    "conditionPA": "No Condition",
+    "conditionOB": "No Condition",
+    "conditionSM": "No Condition",
+    "conditionOther": "No Condition",
+    "percentGoalComplete": "-",
+    "fitbitStatus": "No Fitbit credentials",
+    "goalFor": "-",
+    "smokingIntention": [
+      "Preparing",
+      "Reducing",
+      "Quitting",
+      "-",
+      "-"
+    ]
+  },
+  "full": {
+    "totalcalories": 500,
+    "totalfat": 15,
+    "totalProtein": 20,
+    "totalsatfat": 3,
+    "weight": 180.1,
+    "weightDelta": "5.1000",
+    "conditionPA": "High",
+    "conditionOB": 0,
+    "conditionSM": "Quitting",
+    "conditionOther": "-",
+    "percentGoalComplete": "23 %",
+    "fitbitStatus": "Google Health sync stale",
+    "goalFor": "-",
+    "smokingIntention": [
+      "Preparing",
+      "Reducing",
+      "Quitting",
+      "-",
+      "-"
+    ]
+  },
+  "zeroGoal": {
+    "totalcalories": 5,
+    "totalfat": 1,
+    "totalProtein": 2,
+    "totalsatfat": 1,
+    "weight": 0,
+    "weightDelta": "NaN",
+    "conditionPA": "Low",
+    "conditionOB": "-",
+    "conditionSM": "-",
+    "conditionOther": "-",
+    "percentGoalComplete": "Infinity %",
+    "fitbitStatus": "",
+    "goalFor": "-",
+    "smokingIntention": [
+      "Preparing",
+      "Reducing",
+      "Quitting",
+      "-",
+      "-"
+    ]
+  },
+  "nullCondition": {
+    "totalcalories": null,
+    "totalfat": null,
+    "totalProtein": 0,
+    "totalsatfat": 0,
+    "weight": "x",
+    "weightDelta": "NaN",
+    "conditionPA": "No Condition",
+    "conditionOB": "No Condition",
+    "conditionSM": "No Condition",
+    "conditionOther": "No Condition",
+    "percentGoalComplete": "NaN %",
+    "fitbitStatus": "Google Health",
+    "goalFor": "-",
+    "smokingIntention": [
+      "Preparing",
+      "Reducing",
+      "Quitting",
+      "-",
+      "-"
+    ]
+  }
+}

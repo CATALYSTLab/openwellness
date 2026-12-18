@@ -1,0 +1,82 @@
+[
+  [
+    "Date",
+    "Goal",
+    "Goal Type",
+    "Self Selected?",
+    "Fitbit Steps",
+    "Manual Steps",
+    "Steps Based On",
+    "Symptom Rating"
+  ],
+  [
+    "12/2/2019",
+    1664,
+    "-10%",
+    true,
+    4000,
+    0,
+    1849,
+    3
+  ],
+  [
+    "12/3/2019",
+    null,
+    null,
+    false,
+    0,
+    0,
+    null,
+    null
+  ],
+  [
+    "12/4/2019",
+    1479,
+    "-20%",
+    true,
+    0,
+    0,
+    1700,
+    4
+  ],
+  [
+    "12/5/2019",
+    null,
+    null,
+    false,
+    0,
+    0,
+    null,
+    null
+  ],
+  [
+    "12/6/2019",
+    null,
+    null,
+    false,
+    1849,
+    800,
+    null,
+    null
+  ],
+  [
+    "12/7/2019",
+    3210,
+    "Edge Case",
+    true,
+    2500,
+    0,
+    3210,
+    2
+  ],
+  [
+    "12/8/2019",
+    null,
+    null,
+    true,
+    0,
+    700,
+    2000,
+    1
+  ]
+]

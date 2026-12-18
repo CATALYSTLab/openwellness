@@ -1,0 +1,164 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Condition",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "W101",
+          "Unknown",
+          "No Condition",
+          "No Fitbit credentials"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Sleep",
+    "_links": [
+      {
+        "rel": "Sleep",
+        "action": "GET",
+        "href": "/pages/dailySleep?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Starting Weight",
+          "Latest Weight",
+          "Total Wt Change",
+          "Wt Goal",
+          "Wt Loss To Go",
+          "Cal Goal",
+          "Fat Goal"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "-1 lbs",
+          "No weight logged this week",
+          "",
+          "null lbs",
+          "",
+          "0 cals",
+          "0 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Weights Logged - 0 weights logged this week",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Type",
+          "Weight",
+          "Logged at Time",
+          "Created at Time"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "No weights Logged this week"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2  Meals by Day",
+    "content": [
+      {
+        "type": "TableRow",
+        "content": [
+          "No Food",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Survey Results - 0 Surveys this week",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Survey Date",
+          "Survey Created At",
+          "Full",
+          "Hungry",
+          "Desire"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "No Survey Results"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,133 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Coach",
+          "Buddy",
+          "eCoach",
+          "Last Message",
+          "Mind",
+          "PAMind",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "T100",
+          "Lovelace, Ada",
+          "True",
+          "True",
+          "-",
+          "True",
+          "False",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Buddy",
+    "_links": [
+      {
+        "rel": "Buddy",
+        "action": "GET",
+        "href": "/pages/dailyBuddy?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Pamind",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyPamind?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Mind",
+    "_links": [
+      {
+        "rel": "Mind",
+        "action": "GET",
+        "href": "/pages/dailyMind?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 PA Mind Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Type",
+          "Name",
+          "Intensity",
+          "Start Time",
+          "Duration",
+          "Reflection"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Audio",
+          "Stretch",
+          null,
+          "Fri 6th 12:00 PM",
+          "0 mins",
+          null
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Video",
+          "Walk and breathe",
+          2,
+          "Thu 5th 6:00 PM",
+          "21 mins",
+          "-"
+        ]
+      }
+    ]
+  }
+]

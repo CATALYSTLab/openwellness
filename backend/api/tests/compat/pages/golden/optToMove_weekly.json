@@ -1,0 +1,95 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Coach",
+          "Buddy",
+          "eCoach",
+          "Last Message",
+          "Mind",
+          "PAMind",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "O100",
+          "Lovelace, Ada",
+          "True",
+          "True",
+          "Fri Dec 6th 2:05 PM",
+          "False",
+          "True",
+          "Data received Dec 4th 5:00 AM (Google Health)"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly Breakdown",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week",
+          "Dates",
+          "Moderate",
+          "Vigorous",
+          "Active Zone Mins",
+          "Goal",
+          "% Goal Met",
+          "Steps"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "12/2/2019 - 12/8/2019",
+          22,
+          11,
+          45,
+          100,
+          "45 %",
+          10200
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c001&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          3,
+          "12/9/2019 - 12/15/2019",
+          8,
+          4,
+          30,
+          90,
+          "33 %",
+          2500
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c001&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,146 @@
+{
+  "empty": {
+    "latestCondition": null,
+    "conditionBuddy": "No Condition",
+    "conditionECoach": "No Condition",
+    "conditionMind": "No Condition",
+    "conditionPAMind": "No Condition",
+    "conditionOther": "No Condition",
+    "shortCondition": "- - - -",
+    "wave": "-",
+    "buddygroup": 0,
+    "ecoachgroup": 0,
+    "hrModerate": 0,
+    "hrVigorous": 0,
+    "hrMvpa": 0,
+    "hrOther": "-",
+    "buddyHrMvpa": {
+      "error": "TypeError"
+    },
+    "weight": 0,
+    "weightDelta": 0,
+    "lastWeeksfitbitSteps": 0,
+    "lastWeeksHRmins": 0,
+    "percentGoalComplete": "-",
+    "goalFor": "-",
+    "lastMessageTs": "-",
+    "weekNumber": "error",
+    "convoHasUnread": [
+      "-",
+      {
+        "error": "TypeError"
+      },
+      {
+        "error": "TypeError"
+      }
+    ]
+  },
+  "full": {
+    "latestCondition": {
+      "buddy": "pg-b",
+      "eCoach": "pg-e",
+      "mind": true,
+      "paMind": false,
+      "wave": 2
+    },
+    "conditionBuddy": "True",
+    "conditionECoach": "True",
+    "conditionMind": "True",
+    "conditionPAMind": "False",
+    "conditionOther": "False",
+    "shortCondition": "Bd Ec Md -",
+    "wave": 2,
+    "buddygroup": "pg-b",
+    "ecoachgroup": "pg-e",
+    "hrModerate": 35,
+    "hrVigorous": 15,
+    "hrMvpa": 55,
+    "hrOther": "-",
+    "buddyHrMvpa": 35,
+    "weight": 180,
+    "weightDelta": 1.5,
+    "lastWeeksfitbitSteps": 350,
+    "lastWeeksHRmins": 10,
+    "percentGoalComplete": "37 %",
+    "goalFor": "-",
+    "lastMessageTs": "-",
+    "weekNumber": "error",
+    "convoHasUnread": [
+      "-",
+      {
+        "error": "TypeError"
+      },
+      {
+        "error": "TypeError"
+      }
+    ]
+  },
+  "noSpring": {
+    "conditionBuddy": "-",
+    "conditionECoach": "-",
+    "conditionMind": "-",
+    "conditionPAMind": "-",
+    "conditionOther": "-",
+    "shortCondition": "- - - -",
+    "wave": "-",
+    "buddygroup": 0,
+    "ecoachgroup": 0,
+    "hrModerate": "-",
+    "hrVigorous": "-",
+    "hrMvpa": "-",
+    "hrOther": "-",
+    "buddyHrMvpa": {
+      "error": "TypeError"
+    },
+    "lastWeeksfitbitSteps": "-",
+    "lastWeeksHRmins": "-",
+    "percentGoalComplete": "NaN %",
+    "goalFor": "-",
+    "lastMessageTs": "-",
+    "weekNumber": "error",
+    "convoHasUnread": [
+      "-",
+      {
+        "error": "TypeError"
+      },
+      {
+        "error": "TypeError"
+      }
+    ]
+  },
+  "nullSpring": {
+    "latestCondition": null,
+    "conditionBuddy": "No Condition",
+    "conditionECoach": "No Condition",
+    "conditionMind": "No Condition",
+    "conditionPAMind": "No Condition",
+    "conditionOther": "No Condition",
+    "shortCondition": "- - - -",
+    "wave": "-",
+    "buddygroup": 0,
+    "ecoachgroup": 0,
+    "hrModerate": "05",
+    "hrVigorous": 2,
+    "hrMvpa": "02",
+    "hrOther": "-",
+    "buddyHrMvpa": {
+      "error": "TypeError"
+    },
+    "weight": 0,
+    "lastWeeksfitbitSteps": "09",
+    "lastWeeksHRmins": null,
+    "percentGoalComplete": "-",
+    "goalFor": "-",
+    "lastMessageTs": "-",
+    "weekNumber": "error",
+    "convoHasUnread": [
+      "-",
+      {
+        "error": "TypeError"
+      },
+      {
+        "error": "TypeError"
+      }
+    ]
+  }
+}

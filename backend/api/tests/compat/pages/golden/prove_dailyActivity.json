@@ -1,0 +1,184 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Condition",
+          "Call?"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "P100",
+          "Exercise",
+          "No"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Low Intensity Threshold",
+          "Minutes @ Low",
+          "High Intensity Threshold",
+          "Minutes @ High",
+          "Goal",
+          "Logged Minutes"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          40,
+          45,
+          100,
+          17,
+          150,
+          70
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Sessions",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Time",
+          "Minutes @ Low",
+          "Minutes @ High",
+          "LoggedMinutes"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/3/2019",
+          "07:00 am - 07:40 am",
+          25,
+          12,
+          40
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/8/2019",
+          "11:20 pm - 11:59 pm",
+          20,
+          5,
+          30
+        ]
+      }
+    ]
+  },
+  [
+    {
+      "type": "Chart",
+      "title": "12/3/2019",
+      "content": [
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            100
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            40
+          ]
+        },
+        {
+          "type": "ChartData",
+          "title": "07:05 am",
+          "content": [
+            "07:05 am",
+            2
+          ]
+        },
+        {
+          "type": "ChartData",
+          "title": "07:06 am",
+          "content": [
+            "07:06 am",
+            1
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    },
+    {
+      "type": "Chart",
+      "title": "12/8/2019",
+      "content": [
+        {
+          "type": "ChartGoalLine",
+          "title": "High",
+          "content": [
+            100
+          ]
+        },
+        {
+          "type": "ChartGoalLine",
+          "title": "Low",
+          "content": [
+            40
+          ]
+        }
+      ],
+      "chartType": "Actigraph"
+    }
+  ]
+]

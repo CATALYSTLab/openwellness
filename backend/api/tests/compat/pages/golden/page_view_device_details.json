@@ -1,0 +1,22 @@
+{
+  "type": "Table",
+  "title": "Device Info",
+  "content": [
+    {
+      "type": "TableHeader",
+      "content": [
+        "Mobile Device Details",
+        "Platform",
+        "Time Created"
+      ]
+    },
+    {
+      "type": "TableRow",
+      "content": [
+        "-",
+        "-",
+        "-"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "noCredentials": {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is invalid",
+          "Missing"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "",
+          "No Fitbit credentials"
+        ]
+      }
+    ]
+  },
+  "googleValid": {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is valid: ",
+          "Data Received",
+          "Provider"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "True (Google Health)",
+          "Dec 1st 3:04 PM",
+          "Google Health"
+        ]
+      }
+    ],
+    "googleHealthLinked": true
+  },
+  "googleNeverReceived": {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is valid: ",
+          "Data Received",
+          "Provider"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "True (Google Health)",
+          "",
+          "Google Health"
+        ]
+      }
+    ],
+    "googleHealthLinked": true
+  },
+  "googleStale": {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is invalid",
+          "Missing",
+          "Data Received"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "",
+          "Google Health sync stale",
+          "Nov 2nd 9:00 AM"
+        ]
+      }
+    ],
+    "googleHealthLinked": true
+  },
+  "unavailable": {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is invalid",
+          "Missing"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "",
+          "Fitbit status unavailable (read error)"
+        ]
+      }
+    ]
+  },
+  "legacyWithDevice": {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is valid: ",
+          "- Device Number",
+          "Device Version",
+          "Device Type",
+          "Last Sync Time",
+          "Battery",
+          "Battery Level",
+          "Subscription Id"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "True",
+          1,
+          "Inspire HR",
+          "TRACKER",
+          "2022-02-13T23:40:47.000",
+          "Empty",
+          6,
+          "sub-1"
+        ]
+      }
+    ]
+  },
+  "legacyMissingScopes": {
+    "type": "Table",
+    "title": "Fitbit Details",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit is invalid",
+          "Missing",
+          "Subscription Id"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "",
+          "Missing Fitbit scopes: SLEEP=READ",
+          "Invalid - Missing Key"
+        ]
+      }
+    ]
+  }
+}

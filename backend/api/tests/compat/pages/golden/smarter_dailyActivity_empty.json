@@ -1,0 +1,115 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Coach",
+          "Condition",
+          "Meal Replacements",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "M101",
+          "Unknown",
+          "No Condition",
+          "",
+          "No Fitbit credentials"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee00000000001a03&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee00000000001a03&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee00000000001a03&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Activity Summary (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Fitbit Mins",
+          "Manual Mins",
+          "MVPA Total",
+          "Activity Goal",
+          "% Goal Met"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          0,
+          0,
+          0,
+          -1,
+          "-"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Activity Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Type",
+          "Date",
+          "Steps",
+          "MVPA",
+          "Actvity Name"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "No Activity Data",
+          "",
+          "",
+          ""
+        ]
+      }
+    ]
+  }
+]

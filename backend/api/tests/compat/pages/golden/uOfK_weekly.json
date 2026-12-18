@@ -1,0 +1,88 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Condition",
+          "Incentive Earned"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "U100",
+          "CV",
+          "-"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly Breakdown",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week #",
+          "Date Range",
+          "Days Logged",
+          "Low F&V",
+          "High F&V",
+          "MVPA",
+          "MVPA Goal",
+          "Inactive High %",
+          "Inactive Low %"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "12/2/2019 - 12/8/2019",
+          4,
+          4,
+          6,
+          110,
+          150,
+          5,
+          0
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          3,
+          "12/9/2019 - 12/15/2019",
+          2,
+          1,
+          2,
+          85,
+          180,
+          7,
+          0
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000b001&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  }
+]

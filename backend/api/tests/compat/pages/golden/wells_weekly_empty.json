@@ -1,0 +1,81 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Condition",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "W101",
+          "Unknown",
+          "No Condition",
+          "No Fitbit credentials"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly Breakdown",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week",
+          "Date Range",
+          "Avg Sleep Success %",
+          "Calories",
+          "MVPA",
+          "Steps"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "12/2/2019 - 12/8/2019",
+          "No Sessions",
+          0,
+          0,
+          0
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c003&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          3,
+          "12/9/2019 - 12/15/2019",
+          "No Sessions",
+          0,
+          0,
+          0
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000c003&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  }
+]

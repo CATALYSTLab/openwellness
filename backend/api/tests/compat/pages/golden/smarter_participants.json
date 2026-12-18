@@ -1,0 +1,65 @@
+[
+  {
+    "type": "Table",
+    "title": "Select Participant",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "ID#",
+          "Coach",
+          "Week",
+          "MVPA Mins",
+          "Steps",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "M200",
+          "Lovelace, Ada",
+          4,
+          55,
+          5000,
+          "No Fitbit credentials"
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee00000000001a07/goals/list",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "M201",
+          "Unknown",
+          1,
+          0,
+          0,
+          "No Fitbit credentials"
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee00000000001a08/goals/list",
+            "types": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Paging",
+    "pagingType": "Pages"
+  },
+  {
+    "type": "Paging",
+    "pagingType": "Items"
+  }
+]

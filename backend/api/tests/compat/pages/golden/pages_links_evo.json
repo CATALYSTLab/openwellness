@@ -1,0 +1,26 @@
+{
+  "_links": {
+    "self": {
+      "href": "/api/studies/{studyId}/pages"
+    },
+    "curies": [
+      {
+        "name": "ev",
+        "href": "/rels/evo/rel",
+        "templated": true
+      }
+    ],
+    "ev:weekly": {
+      "href": "/api/studies/{studyId}/pages/weekly"
+    },
+    "ev:dailySummary": {
+      "href": "/api/studies/{studyId}/pages/dailySummary"
+    },
+    "ev:dailyNutrition": {
+      "href": "/api/studies/{studyId}/pages/dailyNutrition"
+    },
+    "ev:dailyActivity": {
+      "href": "/api/studies/{studyId}/pages/dailyActivity"
+    }
+  }
+}

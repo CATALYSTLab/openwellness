@@ -1,0 +1,242 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Wave",
+          "Coach",
+          "Randomization",
+          "Randomization Week",
+          "Site"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "M101",
+          "-",
+          "Unknown",
+          "Unknown",
+          "-",
+          "Unknown"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Day By Day Breakdown - Week no condition (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Date",
+          "Goal",
+          "Steps",
+          "Activity"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/2/2019",
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/3/2019",
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/4/2019",
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/5/2019",
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/6/2019",
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/7/2019",
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "12/8/2019",
+          -1,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Chart",
+    "title": "Physical Activity",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "TOTAL MVPA PER DAY"
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          0
+        ]
+      }
+    ],
+    "chartType": "Line"
+  },
+  {
+    "type": "Chart",
+    "title": "Steps",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "TOTAL STEPS PER DAY"
+      },
+      {
+        "type": "ChartData",
+        "title": "Mon",
+        "content": [
+          "Mon",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Tue",
+        "content": [
+          "Tue",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Wed",
+        "content": [
+          "Wed",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Thu",
+        "content": [
+          "Thu",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Fri",
+        "content": [
+          "Fri",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sat",
+        "content": [
+          "Sat",
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": "Sun",
+        "content": [
+          "Sun",
+          0
+        ]
+      }
+    ],
+    "chartType": "Bar"
+  }
+]

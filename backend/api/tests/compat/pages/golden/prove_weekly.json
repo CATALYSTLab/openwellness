@@ -1,0 +1,97 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "Button",
+        "title": "Add Goal",
+        "_links": [
+          {
+            "rel": "addGoal",
+            "action": "GET",
+            "href": "goals/add",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Num",
+          "Condition",
+          "Call?"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "P100",
+          "Exercise + Nutrition",
+          "Yes"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly Breakdown",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week Num",
+          "Date Range",
+          "Total Logged",
+          "Low Min.",
+          "High Min.",
+          "Goal",
+          "Steps",
+          "Weight Delta"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "12/2/2019 - 12/8/2019",
+          70,
+          45,
+          17,
+          150,
+          215,
+          -2.25
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a001&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          3,
+          "12/9/2019 - 12/15/2019",
+          45,
+          28,
+          15,
+          180,
+          150,
+          0.5
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000a001&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  }
+]

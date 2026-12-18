@@ -1,0 +1,156 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Condition",
+          "Incentive Earned"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "U100",
+          "CV",
+          10
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Sleep",
+    "_links": [
+      {
+        "rel": "Sleep",
+        "action": "GET",
+        "href": "/pages/dailySleep?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Stress",
+    "_links": [
+      {
+        "rel": "Stress",
+        "action": "GET",
+        "href": "/pages/dailyStress?owner=5dd0c0ffee0000000000b001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "F&V Goal",
+          "F&V Avg",
+          "Log Avg"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          5,
+          2,
+          0
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week 2 Meals by Day",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Day & Date",
+          "Time",
+          "Food",
+          "Calories",
+          "Fat Grams",
+          "F&V"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Tuesday 12/03/2019",
+          "01:30 pm",
+          "Oatmeal",
+          "300 cal",
+          "10 g",
+          4
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Thursday 12/05/2019",
+          "09:15 am",
+          "Salad",
+          "250 cal",
+          "10 g",
+          5
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Monday 12/09/2019",
+          "12:59 am",
+          "Apple",
+          "95 cal",
+          "0 g",
+          6
+        ]
+      }
+    ]
+  }
+]

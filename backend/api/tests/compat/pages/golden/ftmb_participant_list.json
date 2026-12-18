@@ -1,0 +1,59 @@
+{
+  "rows": {
+    "named": {
+      "avgSymptom": "3.00",
+      "numSurveys": 3,
+      "steps": 9849,
+      "mvpa": 92,
+      "socialGroup": "Walkers"
+    },
+    "unnamed": {
+      "avgSymptom": "3.00",
+      "numSurveys": 3,
+      "steps": 9849,
+      "mvpa": 92,
+      "socialGroup": null
+    },
+    "noInfo": {
+      "avgSymptom": "3.00",
+      "numSurveys": 3,
+      "steps": 9849,
+      "mvpa": 92,
+      "socialGroup": null
+    },
+    "none": {
+      "avgSymptom": "3.00",
+      "numSurveys": 3,
+      "steps": 9849,
+      "mvpa": 92,
+      "socialGroup": null
+    }
+  },
+  "headers": {
+    "daily": [
+      "Date",
+      "Goal",
+      "Goal Type",
+      "Self Selected?",
+      "Fitbit Steps",
+      "Manual Steps",
+      "Steps Based On",
+      "Symptom Rating"
+    ],
+    "weekly": [
+      "Week",
+      "Date",
+      "Days Goal Met",
+      "MVPA",
+      "Avg. Daily Steps",
+      "Avg. Symptom Rating"
+    ],
+    "participantList": [
+      "avgSymptom",
+      "numSurveys",
+      "steps",
+      "mvpa",
+      "socialGroup"
+    ]
+  }
+}

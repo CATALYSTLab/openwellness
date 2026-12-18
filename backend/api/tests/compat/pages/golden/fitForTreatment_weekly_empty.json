@@ -1,0 +1,143 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant Number",
+          "Coach",
+          "Site",
+          "App",
+          "Emr",
+          "Coaching",
+          "Partner",
+          "Fitbit Status"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "T101",
+          "Unknown",
+          "Unknown",
+          "No Condition",
+          "No Condition",
+          "No Condition",
+          "No Condition",
+          "No Fitbit credentials"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week",
+          "Date",
+          "Days Goal Met",
+          "MVPA",
+          "Avg. Daily Steps",
+          "Avg. Symptom Rating"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          2,
+          "12/2/2019 - 12/8/2019",
+          0,
+          0,
+          "0 over 0 days",
+          "0.0"
+        ],
+        "_links": [
+          {
+            "rel": "daily",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000e002&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          3,
+          "12/9/2019 - 12/15/2019",
+          0,
+          0,
+          "0 over 0 days",
+          "0.0"
+        ],
+        "_links": [
+          {
+            "rel": "daily",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000e002&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Chart",
+    "title": "Physical Activity",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "FITBIT MVPA PER WEEK"
+      },
+      {
+        "type": "ChartData",
+        "title": 2,
+        "content": [
+          2,
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": 3,
+        "content": [
+          3,
+          0
+        ]
+      }
+    ],
+    "chartType": "Line"
+  },
+  {
+    "type": "Chart",
+    "title": "Steps",
+    "content": [
+      {
+        "type": "ChartSubtitle",
+        "title": "TOTAL STEPS PER WEEK"
+      },
+      {
+        "type": "ChartData",
+        "title": 2,
+        "content": [
+          2,
+          0
+        ]
+      },
+      {
+        "type": "ChartData",
+        "title": 3,
+        "content": [
+          3,
+          0
+        ]
+      }
+    ],
+    "chartType": "Bar"
+  }
+]

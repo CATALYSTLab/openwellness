@@ -1,0 +1,165 @@
+{
+  "empty": {
+    "isInactive": "Unknown",
+    "location": "Unknown",
+    "randomization": "Unknown",
+    "randomizationWeek": "-",
+    "wave": "-",
+    "week": "no condition",
+    "percentGoalComplete": "0",
+    "isSelfSelected": [
+      "N",
+      "N",
+      "N"
+    ],
+    "stepsBasedOn": [
+      "-",
+      "-",
+      "-"
+    ],
+    "stepsGoalOn": [
+      "-",
+      "-"
+    ],
+    "symptomRatingOn": [
+      "-",
+      "-",
+      "-"
+    ],
+    "goalTypeOn": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "numSurveys": 0,
+    "averageSymptomRating": "0.0",
+    "averageDailySteps": "0 over 0 days",
+    "combinedSteps": {}
+  },
+  "full": {
+    "isInactive": "No",
+    "location": "Rockford",
+    "randomization": "Coaching",
+    "randomizationWeek": 4,
+    "wave": 1,
+    "week": 2,
+    "percentGoalComplete": "53",
+    "isSelfSelected": [
+      "Y",
+      "N",
+      "N"
+    ],
+    "stepsBasedOn": [
+      4800,
+      "-",
+      "-"
+    ],
+    "stepsGoalOn": [
+      5000,
+      "-"
+    ],
+    "symptomRatingOn": [
+      2,
+      "-",
+      "-"
+    ],
+    "goalTypeOn": [
+      "+10%",
+      null,
+      "-20%",
+      null
+    ],
+    "numSurveys": 2,
+    "averageSymptomRating": "3.50",
+    "averageDailySteps": "4250 over 2 days",
+    "combinedSteps": {
+      "2019-12-02": 300,
+      "2019-12-03": 3000
+    }
+  },
+  "sevenDays": {
+    "isInactive": "Yes",
+    "randomization": "Responder",
+    "randomizationWeek": "-",
+    "wave": "-",
+    "week": 4,
+    "percentGoalComplete": "NaN",
+    "isSelfSelected": [
+      "Y",
+      "N",
+      "N"
+    ],
+    "stepsBasedOn": [
+      null,
+      "-",
+      "-"
+    ],
+    "stepsGoalOn": [
+      "-",
+      "-"
+    ],
+    "symptomRatingOn": [
+      "3",
+      "-",
+      "-"
+    ],
+    "goalTypeOn": [
+      "<undefined>",
+      null,
+      null,
+      null
+    ],
+    "numSurveys": 1,
+    "averageSymptomRating": "3.00",
+    "averageDailySteps": "1500 over 7 days",
+    "combinedSteps": "<Moment>"
+  },
+  "odd": {
+    "isInactive": "Unknown",
+    "location": "Unknown",
+    "randomization": "Responder",
+    "randomizationWeek": "-",
+    "wave": "-",
+    "week": "no condition",
+    "percentGoalComplete": "NaN",
+    "isSelfSelected": [
+      "Y",
+      "Y",
+      "N"
+    ],
+    "stepsBasedOn": [
+      0,
+      null,
+      "-"
+    ],
+    "stepsGoalOn": [
+      0,
+      "-"
+    ],
+    "symptomRatingOn": [
+      1,
+      null,
+      "-"
+    ],
+    "goalTypeOn": [
+      "Edge Case",
+      "<undefined>",
+      null,
+      null
+    ],
+    "numSurveys": 2,
+    "averageSymptomRating": "NaN",
+    "averageDailySteps": "70 over 1 days",
+    "combinedSteps": {
+      "2019-12-02": "7"
+    }
+  },
+  "nullSurvey": {
+    "isSelfSelected": "Y",
+    "goalTypeOn": {
+      "error": "TypeError"
+    },
+    "averageSymptomRating": "0.0"
+  }
+}

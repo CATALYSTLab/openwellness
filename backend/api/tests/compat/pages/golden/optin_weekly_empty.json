@@ -1,0 +1,98 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "Button",
+        "title": "Start Intervention",
+        "_links": [
+          {
+            "rel": "startIntervention",
+            "action": "GET",
+            "href": "startIntervention",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Condition"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "O101",
+          "Unknown"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Weekly Breakdown",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Week #",
+          "Date Range",
+          "Calories",
+          "Fat",
+          "Weight Delta",
+          "PA Mins",
+          "Coach",
+          "MR.",
+          "Messages"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "no condition",
+          "12/2/2019 - 12/8/2019",
+          0,
+          0,
+          0,
+          0,
+          "-",
+          "-",
+          "-"
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee00000000001b03&startDate=2019-12-02&endDate=2019-12-08",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "no condition",
+          "12/9/2019 - 12/15/2019",
+          0,
+          0,
+          0,
+          0,
+          "-",
+          "-",
+          "-"
+        ],
+        "_links": [
+          {
+            "rel": "dailySummary",
+            "action": "GET",
+            "href": "/pages/dailySummary?owner=5dd0c0ffee00000000001b03&startDate=2019-12-09&endDate=2019-12-15",
+            "types": []
+          }
+        ]
+      }
+    ]
+  }
+]

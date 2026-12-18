@@ -1,0 +1,165 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Coach",
+          "PA",
+          "Obesity",
+          "Smoking",
+          "Fitbit Status",
+          "Timezone"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "S101",
+          "Unknown",
+          "No Condition",
+          "No Condition",
+          "No Condition",
+          "No Fitbit credentials",
+          "None"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000f003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000f003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000f003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Smoking",
+    "_links": [
+      {
+        "rel": "Smoking",
+        "action": "GET",
+        "href": "/pages/dailySmoking?owner=5dd0c0ffee0000000000f003&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week no condition Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Cal Goal",
+          "Fat Goal",
+          "Protein Goal"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "0 cals",
+          "0 g",
+          "0 g"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week no condition Meals by Day",
+    "content": [
+      {
+        "type": "TableRow",
+        "content": [
+          "No Food",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week no condition Details (12/2/2019 - 12/8/2019)",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Starting Weight",
+          "Latest Weight",
+          "Total Wt Change",
+          "Wt Goal",
+          "Wt Loss To Go"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "-1 lbs",
+          "No weights this week",
+          "",
+          "0 lbs",
+          ""
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Week no condition Weights Logged - 0 weights logged this week",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Type",
+          "Weight",
+          "Logged at Time"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "No weights Logged this week"
+        ]
+      }
+    ]
+  }
+]

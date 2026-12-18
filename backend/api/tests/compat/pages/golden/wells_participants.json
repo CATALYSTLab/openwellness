@@ -1,0 +1,73 @@
+[
+  {
+    "type": "Table",
+    "title": "Select Participant",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "ID Number",
+          "Coach",
+          "Week",
+          "Condition"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "W200",
+          "Lovelace, Ada",
+          4,
+          "Lifestyle + Sleep Ex."
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee0000000000c007/goals/list",
+            "types": []
+          }
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "W201",
+          "Unknown",
+          1,
+          "No Condition"
+        ],
+        "_links": [
+          {
+            "rel": "participant",
+            "action": "GET",
+            "href": "/dashboard/participant/5dd0c0ffee0000000000c008/goals/list",
+            "types": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Paging",
+    "content": {
+      "total": 1,
+      "current": 1,
+      "prev": 0,
+      "hasPrev": false,
+      "next": 2,
+      "hasNext": false
+    },
+    "pagingType": "Pages"
+  },
+  {
+    "type": "Paging",
+    "content": {
+      "limit": 20,
+      "begin": 1,
+      "end": 2,
+      "total": 2
+    },
+    "pagingType": "Items"
+  }
+]

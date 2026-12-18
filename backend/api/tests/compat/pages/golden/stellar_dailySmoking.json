@@ -1,0 +1,156 @@
+[
+  {
+    "type": "Table",
+    "title": "Participant Information",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Participant #",
+          "Coach",
+          "PA",
+          "Obesity",
+          "Smoking",
+          "Fitbit Status",
+          "Timezone"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "S100",
+          "Hopper, Grace",
+          "High",
+          0,
+          "Reducing",
+          "Data received Dec 4th 5:00 AM (Google Health)",
+          "None"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Summary",
+    "_links": [
+      {
+        "rel": "Summary",
+        "action": "GET",
+        "href": "/pages/dailySummary?owner=5dd0c0ffee0000000000f001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Activity",
+    "_links": [
+      {
+        "rel": "Activity",
+        "action": "GET",
+        "href": "/pages/dailyActivity?owner=5dd0c0ffee0000000000f001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Nutrition",
+    "_links": [
+      {
+        "rel": "Nutrition",
+        "action": "GET",
+        "href": "/pages/dailyNutrition?owner=5dd0c0ffee0000000000f001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "TabbedControl",
+    "title": "Smoking",
+    "_links": [
+      {
+        "rel": "self",
+        "action": "GET",
+        "href": "/pages/dailySmoking?owner=5dd0c0ffee0000000000f001&startDate=2019-12-02&endDate=2019-12-08",
+        "types": []
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Smoking Intentions",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Start Date",
+          "Intention",
+          "Max",
+          "Quit Date",
+          "Max Streak"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Monday 12/02/2019",
+          "Preparing",
+          "-",
+          "-",
+          1
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Tuesday 12/03/2019",
+          "Reducing",
+          10,
+          "-",
+          2
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Friday 12/06/2019",
+          "Quitting",
+          "0",
+          "Monday 12/09/2019",
+          0
+        ]
+      }
+    ]
+  },
+  {
+    "type": "Table",
+    "title": "Cigarettes Logged - 3 total logged this week",
+    "content": [
+      {
+        "type": "TableHeader",
+        "content": [
+          "Smoked at Time"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Tuesday 12/03/2019 08:00 am"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Tuesday 12/03/2019 08:30 pm"
+        ]
+      },
+      {
+        "type": "TableRow",
+        "content": [
+          "Saturday 12/07/2019 11:45 am"
+        ]
+      }
+    ]
+  }
+]

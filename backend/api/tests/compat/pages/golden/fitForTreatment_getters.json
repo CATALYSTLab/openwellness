@@ -1,0 +1,280 @@
+{
+  "empty": {
+    "isInactive": "Unknown",
+    "location": "Unknown",
+    "wave": "-",
+    "percentGoalComplete": "0",
+    "latestCondition": null,
+    "condition": [
+      "No Condition",
+      "No Condition",
+      "No Condition",
+      "No Condition",
+      "No Condition"
+    ],
+    "twentyoneDayAvgSteps": 0,
+    "twentyoneDayProportion": 0,
+    "fitbitStepsOnDay": "-",
+    "isSelfSelected": [
+      "N",
+      "N",
+      "N",
+      "N"
+    ],
+    "stepsBasedOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "stepsGoalOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "symptomRatingOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "goalTypeOn": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "numSurveys": 0,
+    "averageSymptomRating": "0.0",
+    "averageDailySteps": "0 over 0 days",
+    "combinedSteps": {},
+    "calculatedweek": "error"
+  },
+  "full": {
+    "isInactive": "Yes",
+    "location": "Lexington",
+    "wave": "-",
+    "percentGoalComplete": "53",
+    "latestCondition": {
+      "appGroup": 1,
+      "coaching": true,
+      "hasEmr": 0,
+      "hasPartner": "yes"
+    },
+    "condition": [
+      "True",
+      "-",
+      "True",
+      "True",
+      "-"
+    ],
+    "twentyoneDayAvgSteps": "499.95",
+    "twentyoneDayProportion": 1,
+    "fitbitStepsOnDay": 10499,
+    "isSelfSelected": [
+      "Y",
+      "N",
+      "Y",
+      "N"
+    ],
+    "stepsBasedOn": [
+      4800,
+      "-",
+      5500,
+      "-"
+    ],
+    "stepsGoalOn": [
+      5000,
+      "-",
+      "-",
+      "-"
+    ],
+    "symptomRatingOn": [
+      2,
+      "-",
+      5,
+      "-"
+    ],
+    "goalTypeOn": [
+      "+10%",
+      null,
+      "-20%",
+      null
+    ],
+    "numSurveys": 2,
+    "averageSymptomRating": "3.50",
+    "averageDailySteps": "5250 over 2 days",
+    "combinedSteps": {
+      "2019-12-02": 300,
+      "2019-12-03": 4999
+    },
+    "calculatedweek": "error"
+  },
+  "odd": {
+    "isInactive": "Unknown",
+    "location": "Unknown",
+    "wave": 7,
+    "percentGoalComplete": "NaN",
+    "latestCondition": null,
+    "condition": [
+      "No Condition",
+      "No Condition",
+      "No Condition",
+      "No Condition",
+      "No Condition"
+    ],
+    "twentyoneDayAvgSteps": "NaN",
+    "twentyoneDayProportion": 0,
+    "fitbitStepsOnDay": "07null",
+    "isSelfSelected": [
+      "Y",
+      "N",
+      "N",
+      "N"
+    ],
+    "stepsBasedOn": [
+      0,
+      "-",
+      "-",
+      "-"
+    ],
+    "stepsGoalOn": [
+      0,
+      "-",
+      "-",
+      "-"
+    ],
+    "symptomRatingOn": [
+      1,
+      "-",
+      "-",
+      "-"
+    ],
+    "goalTypeOn": [
+      "Edge Case",
+      null,
+      null,
+      null
+    ],
+    "numSurveys": 1,
+    "averageSymptomRating": "1.00",
+    "averageDailySteps": "NaN over 2 days",
+    "combinedSteps": {
+      "2019-12-02": "7",
+      "2019-12-03": null
+    },
+    "calculatedweek": "error"
+  },
+  "springless": {
+    "isInactive": "No",
+    "location": "<undefined>",
+    "wave": "-",
+    "percentGoalComplete": "NaN",
+    "latestCondition": "<undefined>",
+    "condition": [
+      "-",
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "twentyoneDayAvgSteps": "238.10",
+    "twentyoneDayProportion": 1,
+    "fitbitStepsOnDay": 5000,
+    "isSelfSelected": [
+      "N",
+      "N",
+      "N",
+      "N"
+    ],
+    "stepsBasedOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "stepsGoalOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "symptomRatingOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "goalTypeOn": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "numSurveys": 0,
+    "averageSymptomRating": "0.0",
+    "averageDailySteps": "5000 over 1 days",
+    "combinedSteps": {
+      "2019-12-04": 5000
+    },
+    "calculatedweek": "error"
+  },
+  "falsy": {
+    "isInactive": "Unknown",
+    "location": "Unknown",
+    "wave": "-",
+    "percentGoalComplete": "0",
+    "latestCondition": {
+      "appGroup": 0,
+      "coaching": 0,
+      "hasEmr": "",
+      "hasPartner": null
+    },
+    "condition": [
+      "-",
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "twentyoneDayAvgSteps": 0,
+    "twentyoneDayProportion": 0,
+    "fitbitStepsOnDay": "-",
+    "isSelfSelected": [
+      "N",
+      "N",
+      "N",
+      "N"
+    ],
+    "stepsBasedOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "stepsGoalOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "symptomRatingOn": [
+      "-",
+      "-",
+      "-",
+      "-"
+    ],
+    "goalTypeOn": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "numSurveys": 0,
+    "averageSymptomRating": "0.0",
+    "averageDailySteps": "0 over 0 days",
+    "combinedSteps": {},
+    "calculatedweek": "error"
+  }
+}

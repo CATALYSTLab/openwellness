@@ -1,0 +1,47 @@
+{
+  "type": "Table",
+  "content": [
+    {
+      "type": "TableHeader",
+      "content": [
+        "Participant #",
+        "Coach",
+        "Week",
+        "Randomization Week",
+        "Inactive?",
+        "Condition",
+        "Steps",
+        "MVPA",
+        "Wave"
+      ]
+    },
+    {
+      "type": "TableRow",
+      "content": [
+        "M100",
+        "Unknown",
+        367,
+        3,
+        "No",
+        "Coaching",
+        5000,
+        25,
+        1
+      ]
+    },
+    {
+      "type": "TableRow",
+      "content": [
+        "M101",
+        "Unknown",
+        "no condition",
+        "-",
+        "Yes",
+        "Unknown",
+        0,
+        0,
+        "-"
+      ]
+    }
+  ]
+}
